@@ -6,7 +6,19 @@
 use rcm_engine::ui::eframe::egui::{Color32, Ui};
 use rcm_engine::ui::{self, Content};
 use rcm_engine::serde_json::Value;
-use rcm_engine::view::{format, resolve, show, truthy, Button, Press};
+use rcm_engine::view::{format, lookup, resolve, show, truthy, Button, Press};
+
+/// The lookup tables of the bindings that carry a map, in the view's JSON.
+static MAPS: std::sync::LazyLock<Vec<Value>> = std::sync::LazyLock::new(|| vec![
+    rcm_engine::serde_json::from_str(r##"{"else": "#ffffff", "map": {"hidden": "#6d3f8f"}}"##).expect("a map"),
+    rcm_engine::serde_json::from_str(r#"{"else": "", "map": {"ace": "A", "eight": "8", "five": "5", "four": "4", "jack": "J", "king": "K", "nine": "9", "queen": "Q", "seven": "7", "six": "6", "ten": "10", "three": "3", "two": "2"}}"#).expect("a map"),
+    rcm_engine::serde_json::from_str(r##"{"else": "#1a1a1a", "map": {"diamonds": "#c62828", "hearts": "#c62828"}}"##).expect("a map"),
+    rcm_engine::serde_json::from_str(r#"{"else": true, "map": {"hidden": false}}"#).expect("a map"),
+    rcm_engine::serde_json::from_str(r#"{"map": {"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"}}"#).expect("a map"),
+    rcm_engine::serde_json::from_str(r##"{"else": "#d9cfe0", "map": {"true": "#6d3f8f"}}"##).expect("a map"),
+    rcm_engine::serde_json::from_str(r#"{"else": true, "map": {"true": false}}"#).expect("a map"),
+    rcm_engine::serde_json::from_str(r#"{"else": "", "map": {"blackjack": "Blackjack!", "lose": "Lose", "push": "Push", "win": "Win"}}"#).expect("a map"),
+]);
 
 /// Every button of the view and of the embedded views: the event and context it sends, the
 /// bindings that enable it, and the component it is for (target). The egui view and the replay
@@ -46,8 +58,11 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
             for (i, it) in items.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     let item = Some(it);
-                    ui::boxed(ui, None, Some(paint(resolve("fill", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
-                        ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
+                    ui::boxed(ui, None, Some(paint(lookup(resolve("rank", vm, item), &MAPS[0]).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
+                        ui::text_coloured(ui, &show(lookup(resolve("rank", vm, item), &MAPS[1])), "h3", paint(lookup(resolve("suit", vm, item), &MAPS[2]).as_str().unwrap_or_default()));
+                        if truthy(lookup(resolve("rank", vm, item), &MAPS[3])) {
+                            ui::text_coloured(ui, &show(lookup(resolve("suit", vm, item), &MAPS[4])), "h3", paint(lookup(resolve("suit", vm, item), &MAPS[2]).as_str().unwrap_or_default()));
+                        }
                     });
                 });
             }
@@ -61,14 +76,17 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
             for (i, it) in items.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     let item = Some(it);
-                    ui::boxed(ui, Some("hand"), Some(paint("#ffffff")), Some(paint(resolve("frame", vm, item).as_str().unwrap_or_default())), 10.0f32, None, |ui| {  // hand
+                    ui::boxed(ui, Some("hand"), Some(paint("#ffffff")), Some(paint(lookup(resolve("active", vm, item), &MAPS[5]).as_str().unwrap_or_default())), 10.0f32, None, |ui| {  // hand
                         ui.horizontal(|ui| {  // handCards
                             let items = resolve("cards", vm, item).as_array().map(Vec::as_slice).unwrap_or_default();
                             for (i, it) in items.iter().enumerate() {
                                 ui.push_id(i, |ui| {
                                     let item = Some(it);
-                                    ui::boxed(ui, None, Some(paint(resolve("fill", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
-                                        ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
+                                    ui::boxed(ui, None, Some(paint(lookup(resolve("rank", vm, item), &MAPS[0]).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
+                                        ui::text_coloured(ui, &show(lookup(resolve("rank", vm, item), &MAPS[1])), "h3", paint(lookup(resolve("suit", vm, item), &MAPS[2]).as_str().unwrap_or_default()));
+                                        if truthy(lookup(resolve("rank", vm, item), &MAPS[3])) {
+                                            ui::text_coloured(ui, &show(lookup(resolve("suit", vm, item), &MAPS[4])), "h3", paint(lookup(resolve("suit", vm, item), &MAPS[2]).as_str().unwrap_or_default()));
+                                        }
                                     });
                                 });
                             }
@@ -78,7 +96,12 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                             if truthy(resolve("soft", vm, item)) {
                                 ui::text(ui, "(soft)", "caption");
                             }
-                            ui::text(ui, &show(resolve("label", vm, item)), "h3");
+                            if truthy(resolve("bust", vm, item)) {
+                                ui::text(ui, "Bust", "h3");
+                            }
+                            if truthy(lookup(resolve("bust", vm, item), &MAPS[6])) {
+                                ui::text(ui, &show(lookup(resolve("result", vm, item), &MAPS[7])), "h3");
+                            }
                         });
                     });
                 });

@@ -1,0 +1,4 @@
+{
+ "$comment": "gen-qml --native: user-defined view components drawn by hand-written QML types instead of being expanded. Each type declares a property per input of the definition (and a signal per event).",
+ "Peg": {"type": "Peg", "file": "Peg.qml"}
+}

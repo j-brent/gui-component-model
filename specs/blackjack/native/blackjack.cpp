@@ -25,15 +25,6 @@ std::pair<int, bool> value(const Cards& cards) {
 
 bool natural(const Cards& cards) { return cards.size() == 2 && value(cards).first == 21; }
 
-const char* label(::bj::Outcome r) {
-    switch (r) {
-        case ::bj::blackjack: return "Blackjack!";
-        case ::bj::win: return "Win";
-        case ::bj::lose: return "Lose";
-        case ::bj::push: return "Push";
-        default: return "";
-    }
-}
 
 }  // namespace
 
@@ -78,45 +69,38 @@ void settle(::bj::Data& out, const ::bj::Data& d) {
     }
 }
 
-static void cardView(::bj::CardView& v, const ::bj::Card& c, bool up) {
-    static const char* faces[] = {"", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"};
-    static const char* symbols[] = {"\u2663", "\u2666", "\u2665", "\u2660"};
-    bool red = c.suit() == ::bj::hearts || c.suit() == ::bj::diamonds;
-    v.set_face(up ? faces[c.rank()] : "");
-    v.set_suit(up ? symbols[c.suit()] : "");
-    v.set_colour(up && red ? "red" : "black");
-    v.set_fill(up ? "#ffffff" : "#6d3f8f");
-    v.set_down(!up);
-}
-
 void table(::bj::Table& out, const ::bj::Data& d, const rcm::Ctx& state) {
     bool playing = state.state("PlayerTurn");
     bool holeDown = playing && d.dealer_size() == 2;
     Cards shown;
     for (int i = 0; i < d.dealer_size(); ++i) {
-        bool up = !(holeDown && i == 1);
-        cardView(*out.add_dealer(), d.dealer(i), up);
-        if (up) *shown.Add() = d.dealer(i);
+        auto* c = out.add_dealer();
+        if (holeDown && i == 1) {
+            c->set_rank(::bj::hidden);
+            c->set_suit(::bj::clubs);
+        } else {
+            *c = d.dealer(i);
+            *shown.Add() = d.dealer(i);
+        }
     }
     out.set_dealer_total(value(shown).first);
     for (int i = 0; i < d.hands_size(); ++i) {
         const auto& h = d.hands(i);
         auto [total, soft] = value(h.cards());
-        bool active = playing && i == d.active();
         auto* v = out.add_hands();
-        for (const auto& c : h.cards()) cardView(*v->add_cards(), c, true);
+        *v->mutable_cards() = h.cards();
         v->set_total(total);
         v->set_soft(soft);
-        v->set_active(active);
-        v->set_frame(active ? "#6d3f8f" : "#d9cfe0");
-        v->set_label(total > 21 ? "Bust" : label(h.result()));
+        v->set_active(playing && i == d.active());
+        v->set_result(h.result());
+        v->set_bust(total > 21);
     }
 }
 
 bool holeCardHidden(const ::bj::Data& d, const rcm::Ctx& state) {
     ::bj::Table t;
     table(t, d, state);
-    return t.dealer_size() == 2 && t.dealer(1).down();
+    return t.dealer_size() == 2 && t.dealer(1).rank() == ::bj::hidden;
 }
 
 }  // namespace blackjack::native

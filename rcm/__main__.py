@@ -8,12 +8,16 @@
   python -m rcm gen-qml SPEC.yaml VIEW OUT_DIR       generate a Python + QML app from a view
   python -m rcm gen-cpp SPEC.yaml VIEW OUT_DIR       generate a C++/QML app (CMake project)
   python -m rcm gen-egui SPEC.yaml VIEW OUT_DIR      generate a Rust + egui app (Cargo project)
+      [--native MAP.json]                           (gen-qml) draw the named user-defined view components with
+                                                    hand-written QML types instead of expanding them
       [--sim SIM.yaml]                              ... with a simulator component looped to the app's
                                                     ports in live mode, and its panel (rcm/loopback.py)
   python -m rcm live   SPEC.yaml SIM.yaml SCRIPT.yaml
                                                     play a live script against the simulator, print both traces
   python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
                                                     record the view-model after every step
+  python -m rcm contract SPEC.yaml [OUT_DIR]        write each component's view contract (JSON Schema)
+  python -m rcm expand SPEC.yaml VIEW OUT.json      the view with user-defined view components expanded
 """
 import json
 import sys
@@ -86,6 +90,11 @@ def main(argv):
     update = "--update" in args
     args = [a for a in args if a != "--update"]
     sim = None
+    native = None
+    if "--native" in args:
+        i = args.index("--native")
+        native = args[i + 1]
+        args = args[:i] + args[i + 2:]
     if "--sim" in args:
         i = args.index("--sim")
         sim = args[i + 1]
@@ -98,17 +107,36 @@ def main(argv):
             print(f"  {name:<14} {kind:<8} {body}")
         from .view import load_views, validate_view
         bad = 0
-        for vname, v in load_views(d).items():
+        xerrs = []
+        views = load_views(d, xerrs)
+        if xerrs:
+            print("\nexpanding user-defined view components: " + f"{len(xerrs)} problem(s)")
+            for e in xerrs:
+                print("  " + e)
+            bad += 1
+        for vname, v in views.items():
             errs = validate_view(d, v)
             print(f"\nview '{vname}': " + ("ok" if not errs else f"{len(errs)} problem(s)"))
             for e in errs:
                 print("  " + e)
             bad += bool(errs)
         return 1 if bad else 0
+    if cmd == "contract":
+        from .contract import write
+        for f in write(args[0], args[1] if len(args) > 1 else None):
+            print(f"wrote {f}")
+        return 0
+    if cmd == "expand":
+        from .view import load_views
+        v = load_views(ComponentDef(args[0]))[args[1]]
+        Path(args[2]).write_text(json.dumps(v, indent=1, ensure_ascii=False) + "\n")
+        print(f"wrote {args[2]} ({len(v['components'])} built-in view components)")
+        return 0
     if cmd == "gen-qml":
         from .gen_qml import generate
-        out = generate(args[0], args[1], args[2], sim=sim)
-        print(f"generated {out}/Main.qml, main.py, clickmap.json" + (", the simulator panel" if sim else ""))
+        out = generate(args[0], args[1], args[2], sim=sim, native=native)
+        print(f"generated {out}/Main.qml, main.py, clickmap.json" + (", the simulator panel" if sim else "")
+              + (", with native view components" if native else ""))
         return 0
     if cmd == "gen-cpp":
         from .gen_cpp import generate

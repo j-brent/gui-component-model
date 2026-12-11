@@ -6,7 +6,7 @@
 use rcm_engine::ui::eframe::egui::{Color32, Ui};
 use rcm_engine::ui::{self, Content};
 use rcm_engine::serde_json::Value;
-use rcm_engine::view::{format, resolve, show, truthy, Button, Press};
+use rcm_engine::view::{format, lookup, resolve, show, truthy, Button, Press};
 
 /// Every button of the view and of the embedded views: the event and context it sends, the
 /// bindings that enable it, and the component it is for (target). The egui view and the replay
@@ -35,6 +35,11 @@ pub fn colour_of(name: &str) -> Color32 {
     }
 }
 
+/// A colour of Box or Text: "#rrggbb", or a palette name.
+fn paint(s: &str) -> Color32 {
+    ui::hex(s).unwrap_or_else(|| colour_of(s))
+}
+
 /// The top view.
 pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
     let item: Option<&Value> = None;
@@ -51,7 +56,8 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                             for (i, it) in items.iter().enumerate() {
                                 ui.push_id(i, |ui| {
                                     let item = Some(it);
-                                    ui::swatch(ui, colour_of(resolve("", vm, item).as_str().unwrap_or_default()), false);
+                                    ui::boxed(ui, None, Some(paint(resolve("", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 22.0f32, Some(rcm_engine::ui::eframe::egui::vec2(22.0f32, 22.0f32)), |ui| {  // peg
+                                    });
                                 });
                             }
                         });
@@ -66,7 +72,8 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                 for (i, it) in items.iter().enumerate() {
                     ui.push_id(i, |ui| {
                         let item = Some(it);
-                        ui::swatch(ui, colour_of(resolve("", vm, item).as_str().unwrap_or_default()), true);
+                        ui::boxed(ui, None, Some(paint(resolve("", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 30.0f32, Some(rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32)), |ui| {  // draftPeg
+                        });
                     });
                 }
                 if items.is_empty() { ui::placeholder(ui, "Pick four colours"); }
@@ -74,12 +81,12 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
         }
         if truthy(resolve("/state/Playing", vm, item)) {
             ui::centered_row(ui, "palette", |ui| {  // palette
-                ui::button(ui, &BUTTONS[0], vm, item, Content::Swatch(colour_of("red")), "", out);  // pRed
-                ui::button(ui, &BUTTONS[1], vm, item, Content::Swatch(colour_of("green")), "", out);  // pGreen
-                ui::button(ui, &BUTTONS[2], vm, item, Content::Swatch(colour_of("blue")), "", out);  // pBlue
-                ui::button(ui, &BUTTONS[3], vm, item, Content::Swatch(colour_of("yellow")), "", out);  // pYellow
-                ui::button(ui, &BUTTONS[4], vm, item, Content::Swatch(colour_of("white")), "", out);  // pWhite
-                ui::button(ui, &BUTTONS[5], vm, item, Content::Swatch(colour_of("black")), "", out);  // pBlack
+                ui::button(ui, &BUTTONS[0], vm, item, Content::Boxed { fill: Some(paint("red")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pRed
+                ui::button(ui, &BUTTONS[1], vm, item, Content::Boxed { fill: Some(paint("green")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pGreen
+                ui::button(ui, &BUTTONS[2], vm, item, Content::Boxed { fill: Some(paint("blue")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pBlue
+                ui::button(ui, &BUTTONS[3], vm, item, Content::Boxed { fill: Some(paint("yellow")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pYellow
+                ui::button(ui, &BUTTONS[4], vm, item, Content::Boxed { fill: Some(paint("white")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pWhite
+                ui::button(ui, &BUTTONS[5], vm, item, Content::Boxed { fill: Some(paint("black")), border: Some(paint("#3a2a42")), radius: 30.0f32, size: rcm_engine::ui::eframe::egui::vec2(30.0f32, 30.0f32) }, "", out);  // pBlack
             });
         }
         if truthy(resolve("/state/Playing", vm, item)) {
@@ -100,7 +107,8 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                 for (i, it) in items.iter().enumerate() {
                     ui.push_id(i, |ui| {
                         let item = Some(it);
-                        ui::swatch(ui, colour_of(resolve("", vm, item).as_str().unwrap_or_default()), false);
+                        ui::boxed(ui, None, Some(paint(resolve("", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 22.0f32, Some(rcm_engine::ui::eframe::egui::vec2(22.0f32, 22.0f32)), |ui| {  // secretPeg
+                        });
                     });
                 }
             });

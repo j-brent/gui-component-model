@@ -11,7 +11,6 @@ ApplicationWindow {
     title: "Machine"
     color: "#f6f1f7"
     property var vm: bridge ? bridge.vm : ({})
-    function colourOf(c) { return ({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "#cccccc" }
 
     RowLayout {
         anchors.fill: parent

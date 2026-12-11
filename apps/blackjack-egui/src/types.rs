@@ -81,29 +81,19 @@ pub struct Shuffled {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(crate = "rcm_engine::serde", default, deny_unknown_fields)]
-pub struct CardView {
-    pub face: String,
-    pub suit: String,
-    pub colour: String,
-    pub fill: String,
-    pub down: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "rcm_engine::serde", default, deny_unknown_fields)]
 pub struct HandView {
-    pub cards: Vec<CardView>,
+    pub cards: Vec<Card>,
     pub total: i32,
     pub soft: bool,
     pub active: bool,
-    pub label: String,
-    pub frame: String,
+    pub result: Outcome,
+    pub bust: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(crate = "rcm_engine::serde", default, deny_unknown_fields)]
 pub struct Table {
-    pub dealer: Vec<CardView>,
+    pub dealer: Vec<Card>,
     pub dealer_total: i32,
     pub hands: Vec<HandView>,
 }

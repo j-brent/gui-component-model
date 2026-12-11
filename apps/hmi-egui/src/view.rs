@@ -6,7 +6,7 @@
 use rcm_engine::ui::eframe::egui::{Color32, Ui};
 use rcm_engine::ui::{self, Content};
 use rcm_engine::serde_json::Value;
-use rcm_engine::view::{format, resolve, show, truthy, Button, Press};
+use rcm_engine::view::{format, lookup, resolve, show, truthy, Button, Press};
 
 /// Every button of the view and of the embedded views: the event and context it sends, the
 /// bindings that enable it, and the component it is for (target). The egui view and the replay

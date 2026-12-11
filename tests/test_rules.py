@@ -49,7 +49,8 @@ except SpecError as e:
 
 # 5. Typed specs: CEL bodies are type-checked when the spec loads ...
 import shutil, tempfile  # noqa: E401,E402
-MM = Path(__file__).resolve().parent.parent / "specs" / "mastermind"
+ROOT = Path(__file__).resolve().parent.parent
+MM = ROOT / "specs" / "mastermind"
 tmp = Path(tempfile.mkdtemp())
 for f in ("mastermind.yaml", "mastermind.proto", "mastermind.py"):
     shutil.copy(MM / f, tmp / f)
@@ -72,21 +73,87 @@ except Exception as e:
 
 # 6. Views are checked against the component's view-model and accepted events.
 import json  # noqa: E402
-from rcm.view import validate_view  # noqa: E402
+from rcm.view import expand, validate_view  # noqa: E402
 d = ComponentDef(MM / "mastermind.yaml")
-view = json.loads((MM / "views" / "neutral.view.json").read_text())
-check("the neutral view is valid", validate_view(d, view) == [])
-bad = json.loads(json.dumps(view))
+src = json.loads((MM / "views" / "neutral.view.json").read_text())
+xerrs = []
+view = expand(src, MM / "views", xerrs)
+check("the neutral view expands and is valid", xerrs == [] and validate_view(d, view) == [])
+bad = json.loads(json.dumps(src))
 for c in bad["components"]:
     if c["id"] == "guessScore":
         c["formatString"] = "black ${blak}"
     if c["id"] == "submit":
         c["action"]["event"]["name"] = "Send"
     if c["id"] == "pRed":
-        c["action"]["event"]["context"]["colour"] = "purple"
-errs = "\n".join(validate_view(d, bad))
+        c["on"]["press"]["event"]["context"]["colour"] = "purple"
+xerrs = []
+errs = "\n".join(validate_view(d, expand(bad, MM / "views", xerrs)) + xerrs)
 check("view: misspelt field is reported", "${blak}" in errs)
 check("view: undeclared event is reported", "'Send'" in errs)
 check("view: payload of the wrong type is reported", "purple" in errs)
+
+# 7. User-defined view components: inputs and events are checked at each use.
+bad = json.loads(json.dumps(src))
+for c in bad["components"]:
+    if c["id"] == "pGreen":
+        c["colur"] = "green"                       # misspelt input
+    if c["id"] == "pBlue":
+        del c["on"]                                # press not wired
+    if c["id"] == "pYellow":
+        c["on"]["tap"] = c["on"]["press"]          # an event ColourButton does not emit
+    if c["id"] == "pWhite":
+        c["enabled"] = "yes"                       # a string for a bool input
+    if c["id"] == "draftPeg":
+        c["size"] = {"@path": "/data/nope"}        # a binding to nothing
+xerrs = []
+errs = "\n".join(xerrs + validate_view(d, expand(bad, MM / "views", xerrs)))
+check("view component: unknown input is reported", "no input 'colur'" in errs)
+check("view component: unwired event is reported", "pBlue: ColourButton emits 'press' but this use does not wire it" in errs)
+check("view component: undeclared event is reported", "does not emit 'tap'" in errs)
+check("view component: literal of the wrong type is reported", "input 'enabled' of ColourButton takes a bool" in errs)
+check("view component: a bound input is checked after expansion", "'/data/nope' does not exist" in errs)
+bad = json.loads(json.dumps(src))
+bad["components"][0]["visible"] = {"@path": "/state/Playing", "map": ["x"]}
+check("view: a map that is not an object is reported", "a map is an object" in "\n".join(
+    validate_view(d, expand(bad, MM / "views", []))))
+
+# 8. Every view-model of every golden script fits the component's view contract.
+from jsonschema import Draft202012Validator  # noqa: E402
+from referencing import Registry, Resource  # noqa: E402
+from rcm.contract import contract  # noqa: E402
+from rcm.runtime import load_yaml  # noqa: E402
+from rcm.view import PreviewRuntime  # noqa: E402
+
+
+def contracts(cd, out):
+    out[f"{cd.name}.view-contract.json"] = contract(cd)
+    for ch in cd.children_defs.values():
+        contracts(ch, out)
+    return out
+
+
+for spec in sorted((ROOT / "specs").glob("*/*.yaml")):
+    if spec.parent.name == "hmi" and spec.name != "hmi.yaml":
+        continue                                  # workout and sim are components, not apps with scripts
+    cd = ComponentDef(spec)
+    cs = contracts(cd, {})
+    on_disk = {f.name: json.loads(f.read_text()) for f in (spec.parent / "contract").glob("*.json")}
+    reg = Registry().with_resources([(k, Resource.from_contents(v)) for k, v in cs.items()])
+    val = Draft202012Validator(cs[f"{cd.name}.view-contract.json"], registry=reg)
+    n = bad_frames = 0
+    for script in sorted((spec.parent / "scripts").glob("*.yaml")):
+        rt = PreviewRuntime(spec)
+        for step in load_yaml(script.read_text()) or []:
+            if "view" in step:
+                rt.send(step["view"], step.get("with"), "view")
+            elif "port" in step:
+                rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
+            elif "advance" in step:
+                rt.advance(step["advance"])
+        n += len(rt.frames)
+        bad_frames += sum(1 for f in rt.frames if not val.is_valid(f["vm"]))
+    check(f"{cd.name}: the checked-in view contract is up to date", all(on_disk.get(k) == v for k, v in cs.items()))
+    check(f"{cd.name}: all {n} view-models fit the view contract", n > 0 and bad_frames == 0)
 
 sys.exit(0 if ok else 1)

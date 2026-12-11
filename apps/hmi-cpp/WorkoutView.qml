@@ -8,7 +8,6 @@ Item {
     property var vm: null
     implicitWidth: body.implicitWidth
     implicitHeight: body.implicitHeight
-    function colourOf(c) { return ({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "#cccccc" }
     ColumnLayout {
         id: body
         spacing: 10

@@ -91,25 +91,29 @@ Choices the reference did not make:
 
 Every target translated all 13 CEL bodies; none fell back to native. The native bodies are about 60 lines in each of Python, C++ and Rust. CEL reads an enum field as its number, so the bodies compare ranks with numbers (1 is the ace). A comment in the spec says this.
 
-## The view: one new view-model path, no new catalog element
+## The view: one new view-model path, and the card as a user-defined view component
 
-**`/derived/<name>`.** The view has to show totals, and the hole card has to be face down while the player plays. Neither may be stored. The spec therefore declares `derived: {table: table}`. `table` is a payload function of the data and the active states, and returns a `Table` message: per card its face, suit, text colour, fill (white, or the accent when face down) and whether it is face down; per hand its total, soft flag, label and frame colour; and the dealer's visible total. Every host computes it for the view-model after each step. It is never stored, and it does not appear in traces. This is the model's version of a selector. It is backwards compatible:
+**`/derived/<name>`.** The view has to show totals, and the hole card has to be face down while the player plays. Neither may be stored. The spec therefore declares `derived: {table: table}`. `table` is a payload function of the data and the active states, and returns a `Table` message:
 
-- Specs without `derived` get exactly the same view-model as before.
-- In C++ it is a new member of `Spec`.
-- In Rust it is a new field on the root `State`, so the `Spec` literal in older generated code still compiles.
+- the dealer's cards, with `dealer[1]` given rank `hidden` while the player plays;
+- the total of the dealer's cards that are face up;
+- per hand: its cards, total, soft flag, whether it is active, its result and whether it is bust.
 
-**The card is built from generic primitives.** The catalog gains only one generic container, **`Box`**: a rectangle with optional `fill`, `border`, `radius`, `width` and `height`, all bindable, holding children like a Column. **`Text`** gains an optional bindable `color`. The playing card is then an ordinary component of the Blackjack view file, defined once:
+Every host computes it for the view-model after each step. It is never stored, and it does not appear in traces. This is the model's version of a selector. Specs without `derived` get exactly the same view-model as before.
+
+**No presentation in the model.** The first version of `table` also returned card colours, frame colours and display labels such as "Blackjack!". That put presentation into the model, so it was taken out (see *The view contract*). The view now does that work with lookup tables on its bindings, and the card is a user-defined view component, `PlayingCard` (`views/components/playing-card.vc.json`). It takes a rank and a suit as inputs:
 
 ```json
-{"id": "card", "component": "Box", "fill": {"@path": "fill"}, "border": "#3a2a42", "radius": 6,
- "width": 46, "height": 64, "children": ["cardText"]},
-{"id": "cardText", "component": "Text", "variant": "h3", "formatString": "${face}${suit}", "color": {"@path": "colour"}}
+{"id": "card", "component": "Box", "border": "#3a2a42", "radius": 6, "width": 46, "height": 64,
+ "fill": {"@input": "rank", "map": {"hidden": "#6d3f8f"}, "else": "#ffffff"}, "children": ["rank", "pip"]},
+{"id": "rank", "component": "Text", "variant": "h3",
+ "text": {"@input": "rank", "map": {"ace": "A", "two": "2", "…": "…", "king": "K"}, "else": ""},
+ "color": {"@input": "suit", "map": {"hearts": "#c62828", "diamonds": "#c62828"}, "else": "#1a1a1a"}}
 ```
 
-Both the dealer's row and each hand reuse it through a list template, `{"path": "/derived/table/dealer", "componentId": "card"}`, so no new concept was needed. The active hand is highlighted by a `Box` whose `border` is bound to the hand's `frame`. The QML generator, the egui generator and the page's preview renderer all draw `Box` and the Text colour. The generated Mastermind and HMI views are byte for byte unchanged. On egui the card suits need the emoji fonts, so `rcm_engine` now switches on egui's `monochrome_emoji_fonts` (for every app).
+The view uses it once, `{"id": "card", "component": "PlayingCard", "rank": {"@path": "rank"}, "suit": {"@path": "suit"}}`, and repeats it over the dealer's cards and each hand's cards through list templates. A hand's frame is a `Box` whose border is looked up from `active`, and its words come from `result` and `bust`. On egui the card suits need the emoji fonts, so `rcm_engine` switches on egui's `monochrome_emoji_fonts` (for every app).
 
-**What reaches the view.** The view reads cards only from `/derived/table`. The view-model still contains `/data`, including the deck, so a view that does not follow this convention could show the hole card. Hiding information from the view is therefore a property of the view, not of the core. The invariant `holeCardHidden` checks that the projection turns `dealer[1]` face down in every step of `PlayerTurn`. The colours in the projection (card fill, hand frame) are presentation values in a view-only function. A later palette of named tokens could replace them.
+**What reaches the view.** The view reads cards only from `/derived/table`. The view-model still contains `/data`, including the deck, so a view that does not follow this convention could show the hole card. Hiding information from the view is therefore a property of the view, not of the core. The invariant `holeCardHidden` checks that the projection hides `dealer[1]` in every step of `PlayerTurn`.
 
 ## What the invariants caught
 

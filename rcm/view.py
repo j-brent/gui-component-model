@@ -11,6 +11,17 @@ A view reads one JSON document, the *view-model*, and sends only declared events
 
 Inside a list template, a path without a leading "/" is relative to the item,
 and "" is the item itself (A2UI's relative-path rule, plus our "" convention).
+
+A binding may carry a lookup table, for presentation that depends on a value:
+  {"@path": "suit", "map": {"hearts": "#c62828", "diamonds": "#c62828"}, "else": "#1a1a1a"}
+The value is turned into a string (enum names as in the JSON form, "true"/"false", numbers in
+decimal) and looked up; without a match the result is "else", or the value itself without "else".
+
+User-defined view components: a view file may import definitions,
+  "imports": {"Peg": "components/peg.vc.json"}
+and use them like built-in ones. A definition declares its inputs and its events and is built
+from other view components; its body reads only {"@input": name} and sends only
+{"emit": event}. `expand` replaces every use by the definition's body (see content/08b-view-components.md).
 """
 from __future__ import annotations
 
@@ -22,7 +33,9 @@ from google.protobuf.descriptor import FieldDescriptor
 
 from .runtime import ComponentDef, Event, Runtime
 
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Swatch", "Card", "Divider", "Embed", "Box"}
+# the built-in view components every renderer draws; user-defined ones expand into these
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed"}
+INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
 
 
 def view_model(comp):
@@ -114,7 +127,11 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
 
     def bindings(obj):
         if isinstance(obj, dict):
+            if "@input" in obj:
+                errs.append(f"{{'@input': {obj['@input']!r}}} outside a view component definition")
             if "@path" in obj:
+                if "map" in obj and not (isinstance(obj["map"], dict) and all(isinstance(k, str) for k in obj["map"])):
+                    errs.append(f"'{obj['@path']}': a map is an object from strings to values")
                 yield obj["@path"]
             for k, v in obj.items():
                 if k != "children":
@@ -180,9 +197,184 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
     return errs
 
 
-def load_views(d: ComponentDef):
-    return {name: json.loads((d.path.parent / p).read_text())
-            for name, p in (d.spec.get("views") or {}).items()}
+def load_views(d: ComponentDef, errors: list | None = None, expanded: bool = True):
+    """The component's views by name, with user-defined view components expanded.
+    Expansion problems go to `errors` when given, else raise SystemExit."""
+    out = {}
+    for name, p in (d.spec.get("views") or {}).items():
+        f = d.path.parent / p
+        v = json.loads(f.read_text())
+        if expanded:
+            errs = []
+            v = expand(v, f.parent, errs)
+            if errs and errors is None:
+                raise SystemExit(f"view '{name}' ({f}):\n  " + "\n  ".join(errs))
+            if errors is not None:
+                errors.extend(f"view '{name}': {e}" for e in errs)
+        out[name] = v
+    return out
+
+
+# ---------------------------------------------------------------- user-defined view components
+
+def _lookup(table, value, has_else, default):
+    key = "true" if value is True else "false" if value is False else str(value)
+    if key in table:
+        return table[key]
+    return default if has_else else value
+
+
+def _subst(x, inputs, errs, where):
+    """Replace every {"@input": n} by the use's value for n. A replaced value is not visited
+    again, so a definition's inputs and those of the components it uses never mix."""
+    if isinstance(x, list):
+        return [_subst(v, inputs, errs, where) for v in x]
+    if not isinstance(x, dict):
+        return x
+    if "@input" in x:
+        n = x["@input"]
+        if n not in inputs:
+            errs.append(f"{where}: input '{n}' is not declared")
+            return None
+        v = inputs[n]
+        if "map" not in x:
+            return v
+        if isinstance(v, dict) and "@path" in v:
+            if "map" in v:
+                errs.append(f"{where}: input '{n}' already carries a map")
+                return v
+            return {**v, "map": x["map"], **({"else": x["else"]} if "else" in x else {})}
+        if isinstance(v, dict) and "@input" in v:       # inside a definition: map the outer input
+            return {**v, "map": x["map"], **({"else": x["else"]} if "else" in x else {})}
+        return _lookup(x["map"], v, "else" in x, x.get("else"))
+    return {k: _subst(v, inputs, errs, where) for k, v in x.items()}
+
+
+def _fits(t, v):
+    if isinstance(v, dict) and ("@path" in v or "@input" in v):
+        return True                                  # bound: the expanded view's check covers paths
+    return {"string": isinstance(v, str), "colour": isinstance(v, str),
+            "number": isinstance(v, (int, float)) and not isinstance(v, bool),
+            "bool": isinstance(v, bool)}.get(t, True)
+
+
+def load_definitions(imports, base: Path, errs, seen=None, keep=frozenset()):
+    """name -> flattened definition (only built-in components left in its body)."""
+    seen = seen or ()
+    out = {}
+    for name, rel in (imports or {}).items():
+        f = (base / rel).resolve()
+        if f in seen:
+            errs.append(f"{name}: definitions import each other ({' -> '.join(x.name for x in seen + (f,))})")
+            continue
+        try:
+            d = json.loads(f.read_text())
+        except Exception as e:
+            errs.append(f"{name}: cannot read {rel}: {e}")
+            continue
+        if d.get("name") != name:
+            errs.append(f"{name}: {rel} defines '{d.get('name')}'")
+        if name in CATALOG:
+            errs.append(f"{name}: a user-defined view component may not take the name of a built-in one")
+        for k, spec in (d.get("inputs") or {}).items():
+            if spec.get("type", "any") not in INPUT_TYPES:
+                errs.append(f"{name}.{k}: type '{spec.get('type')}' is not one of {sorted(INPUT_TYPES)}")
+        inner = load_definitions(d.get("imports"), f.parent, errs, seen + (f,), keep)
+        body = {"root": d.get("root", "root"), "components": d.get("components", [])}
+        # a definition reads only its inputs: no view-model paths inside
+        for c in body["components"]:
+            if "@path" in json.dumps({k: v for k, v in c.items() if k != "children"}) or \
+               isinstance(c.get("children"), dict) or "formatString" in c:
+                errs.append(f"{name}.{c.get('id')}: a definition reads only its inputs "
+                            "(no @path, list templates or formatString)")
+            em = ((c.get("action") or {}).get("emit"))
+            if em is not None and em not in (d.get("events") or []):
+                errs.append(f"{name}.{c.get('id')}: emits '{em}', which {name} does not declare")
+        flat_errs = []
+        body = _expand_components(body, inner, flat_errs, inside=name, keep=keep)
+        errs.extend(flat_errs)
+        out[name] = {**d, **body}
+    return out
+
+
+def _instantiate(use, d, errs):
+    """The components that replace one use of definition d; the root keeps the use's id."""
+    uid, name = use["id"], d["name"]
+    ins = d.get("inputs") or {}
+    allowed = {"id", "component", "on", "visible"} | set(ins)
+    for k in use:
+        if k not in allowed:
+            errs.append(f"{uid}: {name} has no input '{k}' (inputs: {', '.join(ins) or 'none'})")
+    on = use.get("on") or {}
+    for e in on:
+        if e not in (d.get("events") or []):
+            errs.append(f"{uid}: {name} does not emit '{e}' (events: {', '.join(d.get('events') or []) or 'none'})")
+    values = {}
+    for k, spec in ins.items():
+        if k in use:
+            values[k] = use[k]
+            if not _fits(spec.get("type", "any"), use[k]):
+                errs.append(f"{uid}: input '{k}' of {name} takes a {spec.get('type')}, got {json.dumps(use[k])}")
+        elif "default" in spec:
+            values[k] = spec["default"]
+        else:
+            errs.append(f"{uid}: {name} needs input '{k}'")
+            values[k] = None
+    rename = {c["id"]: (uid if c["id"] == d["root"] else f"{uid}_{c['id']}") for c in d["components"]}
+    out = []
+    for c in d["components"]:
+        c2 = _subst(c, values, errs, f"{uid}")
+        c2["id"] = rename[c["id"]]
+        if "child" in c2:
+            c2["child"] = rename.get(c2["child"], c2["child"])
+        if isinstance(c2.get("children"), list):
+            c2["children"] = [rename.get(x, x) for x in c2["children"]]
+        act = c2.get("action")
+        if isinstance(act, dict) and "emit" in act:
+            if act["emit"] in on:
+                c2["action"] = on[act["emit"]]
+            else:
+                del c2["action"]
+                errs.append(f"{uid}: {name} emits '{act['emit']}' but this use does not wire it (on: {{...}})")
+        if c["id"] == d["root"] and "visible" in use:
+            if "visible" in c2:
+                c2["visible"] = use["visible"] if c2["visible"] is True else c2["visible"]
+                if c2["visible"] is not use["visible"]:
+                    errs.append(f"{uid}: both the use and {name}'s root set 'visible'")
+            else:
+                c2["visible"] = use["visible"]
+        out.append(c2)
+    return out
+
+
+def _expand_components(view, defs, errs, inside=None, keep=frozenset()):
+    comps = []
+    for c in view.get("components", []):
+        k = c.get("component")
+        if k in keep:
+            comps.append(c)                          # drawn natively by the target (gen-qml --native)
+        elif k in defs:
+            comps += _instantiate(c, defs[k], errs)
+        else:
+            if k not in CATALOG:
+                errs.append(f"{(inside + '.') if inside else ''}{c.get('id')}: '{k}' is neither built in "
+                            f"{sorted(CATALOG)} nor imported")
+            comps.append(c)
+    ids = [c["id"] for c in comps]
+    for i in sorted({i for i in ids if ids.count(i) > 1}):
+        errs.append(f"{(inside + ': ') if inside else ''}id '{i}' occurs twice after expansion")
+    return {**{k: v for k, v in view.items() if k not in ("components", "imports")}, "components": comps}
+
+
+def expand(view: dict, base: Path, errs: list, keep=frozenset()) -> dict:
+    """The view with every user-defined view component replaced by built-in ones, except those
+    named in `keep`, which a target draws with its own native component."""
+    defs = load_definitions(view.get("imports"), Path(base), errs, keep=keep)
+    return _expand_components(view, defs, errs, keep=keep)
+
+
+def view_file(d: ComponentDef, name: str) -> Path:
+    return d.path.parent / (d.spec.get("views") or {})[name]
 
 
 # ---------------------------------------------------------------- previews

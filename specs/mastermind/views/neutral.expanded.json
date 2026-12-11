@@ -1,0 +1,391 @@
+{
+ "$comment": "Neutral view for Mastermind. Shape follows A2UI v1.0 (flat component list, children by id or a list template, {\"@path\": json-pointer} bindings, event actions). Our additions: `visible`, `checks` as a list of bindings, `imports` of user-defined view components (Peg, ColourButton; see components/), and the view-model paths of the view contract (contract/Mastermind.view-contract.json).",
+ "component": "Mastermind",
+ "catalog": [
+  "Text",
+  "Row",
+  "Column",
+  "List",
+  "Button",
+  "Box"
+ ],
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "board",
+    "draft",
+    "palette",
+    "controls",
+    "won",
+    "lost",
+    "secret",
+    "newGame"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Mastermind"
+  },
+  {
+   "id": "board",
+   "component": "List",
+   "children": {
+    "path": "/data/guesses",
+    "componentId": "guessRow"
+   }
+  },
+  {
+   "id": "guessRow",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "guessPegs",
+    "guessScore"
+   ]
+  },
+  {
+   "id": "guessPegs",
+   "component": "Row",
+   "children": {
+    "path": "pegs",
+    "componentId": "peg"
+   }
+  },
+  {
+   "id": "peg",
+   "component": "Box",
+   "fill": {
+    "@path": ""
+   },
+   "border": "#3a2a42",
+   "width": 22,
+   "height": 22,
+   "radius": 22
+  },
+  {
+   "id": "guessScore",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "black ${black} · white ${white}"
+  },
+  {
+   "id": "draft",
+   "component": "Row",
+   "visible": {
+    "@path": "/state/Playing"
+   },
+   "children": {
+    "path": "/data/draft",
+    "componentId": "draftPeg"
+   },
+   "placeholder": "Pick four colours"
+  },
+  {
+   "id": "draftPeg",
+   "component": "Box",
+   "fill": {
+    "@path": ""
+   },
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "palette",
+   "component": "Row",
+   "visible": {
+    "@path": "/state/Playing"
+   },
+   "children": [
+    "pRed",
+    "pGreen",
+    "pBlue",
+    "pYellow",
+    "pWhite",
+    "pBlack"
+   ]
+  },
+  {
+   "id": "pRed",
+   "component": "Button",
+   "child": "pRed_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "red"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pRed_peg",
+   "component": "Box",
+   "fill": "red",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "pGreen",
+   "component": "Button",
+   "child": "pGreen_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "green"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pGreen_peg",
+   "component": "Box",
+   "fill": "green",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "pBlue",
+   "component": "Button",
+   "child": "pBlue_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "blue"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pBlue_peg",
+   "component": "Box",
+   "fill": "blue",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "pYellow",
+   "component": "Button",
+   "child": "pYellow_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "yellow"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pYellow_peg",
+   "component": "Box",
+   "fill": "yellow",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "pWhite",
+   "component": "Button",
+   "child": "pWhite_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "white"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pWhite_peg",
+   "component": "Box",
+   "fill": "white",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "pBlack",
+   "component": "Button",
+   "child": "pBlack_peg",
+   "action": {
+    "event": {
+     "name": "Place",
+     "context": {
+      "colour": "black"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Place"
+    }
+   ]
+  },
+  {
+   "id": "pBlack_peg",
+   "component": "Box",
+   "fill": "black",
+   "border": "#3a2a42",
+   "width": 30,
+   "height": 30,
+   "radius": 30
+  },
+  {
+   "id": "controls",
+   "component": "Row",
+   "visible": {
+    "@path": "/state/Playing"
+   },
+   "children": [
+    "undo",
+    "submit"
+   ]
+  },
+  {
+   "id": "undo",
+   "component": "Button",
+   "child": "undoLabel",
+   "variant": "borderless",
+   "action": {
+    "event": {
+     "name": "Undo"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Undo"
+    }
+   ]
+  },
+  {
+   "id": "undoLabel",
+   "component": "Text",
+   "text": "Undo"
+  },
+  {
+   "id": "submit",
+   "component": "Button",
+   "child": "submitLabel",
+   "variant": "primary",
+   "action": {
+    "event": {
+     "name": "Submit"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Submit"
+    }
+   ]
+  },
+  {
+   "id": "submitLabel",
+   "component": "Text",
+   "text": "Submit guess"
+  },
+  {
+   "id": "won",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Solved!",
+   "visible": {
+    "@path": "/state/Won"
+   }
+  },
+  {
+   "id": "lost",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Out of tries. The code was:",
+   "visible": {
+    "@path": "/state/Lost"
+   }
+  },
+  {
+   "id": "secret",
+   "component": "Row",
+   "visible": {
+    "@path": "/state/Lost"
+   },
+   "children": {
+    "path": "/data/secret",
+    "componentId": "secretPeg"
+   }
+  },
+  {
+   "id": "secretPeg",
+   "component": "Box",
+   "fill": {
+    "@path": ""
+   },
+   "border": "#3a2a42",
+   "width": 22,
+   "height": 22,
+   "radius": 22
+  },
+  {
+   "id": "newGame",
+   "component": "Button",
+   "child": "newGameLabel",
+   "variant": "primary",
+   "visible": {
+    "@path": "/enabled/NewGame"
+   },
+   "action": {
+    "event": {
+     "name": "NewGame"
+    }
+   }
+  },
+  {
+   "id": "newGameLabel",
+   "component": "Text",
+   "text": "New game"
+  }
+ ]
+}

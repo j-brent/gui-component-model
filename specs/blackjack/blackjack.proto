@@ -35,25 +35,19 @@ message Empty {}
 message Shuffle  { int32 n = 1; }
 message Shuffled { repeated int32 order = 1; }
 
-// The view's projection of the table (derived, never stored): what a player may see, in the
-// words and colours a view shows. The view composes each card from generic boxes and texts.
-message CardView {
-  string face   = 1;          // "A", "2" ... "10", "J", "Q", "K"; "" when face down
-  string suit   = 2;          // "♣", "♦", "♥", "♠"; "" when face down
-  string colour = 3;          // "red" for hearts and diamonds, else "black"
-  string fill   = 4;          // the card's colour: white face up, the accent when face down
-  bool   down   = 5;          // shown face down (the hole card while the player plays)
-}
+// The view's projection of the table (derived, never stored): what the player may see, and
+// nothing about how it looks. A face-down card is a Card with rank hidden (and suit clubs).
+// Colours, symbols and words are the view's business: see views/components/card.vc.json.
 message HandView {
-  repeated CardView cards = 1;
-  int32  total  = 2;          // best total: an ace counts 11 when that does not bust
-  bool   soft   = 3;          // an ace counts 11 in total
-  bool   active = 4;          // the hand being played
-  string label  = 5;          // "Blackjack!", "Win", "Lose", "Bust", "Push", or ""
-  string frame  = 6;          // border colour: the accent for the active hand
+  repeated Card cards = 1;
+  int32   total  = 2;          // best total: an ace counts 11 when that does not bust
+  bool    soft   = 3;          // an ace counts 11 in total
+  bool    active = 4;          // the hand being played
+  Outcome result = 5;          // none until the round is over
+  bool    bust   = 6;          // total > 21
 }
 message Table {
-  repeated CardView dealer = 1;
-  int32  dealer_total = 2;    // total of the dealer cards shown face up
-  repeated HandView hands = 3;
+  repeated Card     dealer       = 1;   // dealer[1] has rank hidden while the player plays
+  int32             dealer_total = 2;   // total of the dealer cards face up
+  repeated HandView hands        = 3;
 }

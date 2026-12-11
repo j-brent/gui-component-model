@@ -1,42 +1,37 @@
 {
-  "$comment": "Neutral view for Blackjack (A2UI-shaped; see content/08-views.md and 14-blackjack.md). Only generic catalog elements: a playing card is the ordinary component `card` (a Box whose fill is bound to the card, with a Text), reused through list templates for the dealer's and the player's hands. Cards are read only from /derived/table, the projection that turns the hole card face down while the player plays.",
-  "component": "Blackjack",
-  "catalog": ["Text", "Row", "Column", "List", "Button", "Box"],
-  "root": "root",
-  "components": [
-    {"id": "root", "component": "Column", "align": "center", "children": ["title", "dealerName", "dealerCards", "dealerTotal", "hands", "waiting", "shuffling", "playing", "dealing", "over", "controls", "deal"]},
-    {"id": "title", "component": "Text", "variant": "h2", "text": "Blackjack"},
-
-    {"id": "dealerName", "component": "Text", "variant": "caption", "text": "Dealer"},
-    {"id": "dealerCards", "component": "Row", "children": {"path": "/derived/table/dealer", "componentId": "card"}, "placeholder": "No cards yet"},
-    {"id": "dealerTotal", "component": "Text", "variant": "caption", "formatString": "Dealer shows ${/derived/table/dealer_total}", "visible": {"@path": "/derived/table/dealer/0"}},
-
-    {"id": "card", "component": "Box", "fill": {"@path": "fill"}, "border": "#3a2a42", "radius": 6, "width": 46, "height": 64, "children": ["cardText"]},
-    {"id": "cardText", "component": "Text", "variant": "h3", "formatString": "${face}${suit}", "color": {"@path": "colour"}},
-
-    {"id": "hands", "component": "List", "children": {"path": "/derived/table/hands", "componentId": "hand"}},
-    {"id": "hand", "component": "Box", "fill": "#ffffff", "border": {"@path": "frame"}, "radius": 10, "children": ["handCards", "handInfo"]},
-    {"id": "handCards", "component": "Row", "children": {"path": "cards", "componentId": "card"}},
-    {"id": "handInfo", "component": "Row", "children": ["handTotal", "handSoft", "handLabel"]},
-    {"id": "handTotal", "component": "Text", "formatString": "Total ${total}"},
-    {"id": "handSoft", "component": "Text", "variant": "caption", "text": "(soft)", "visible": {"@path": "soft"}},
-    {"id": "handLabel", "component": "Text", "variant": "h3", "text": {"@path": "label"}},
-
-    {"id": "waiting", "component": "Text", "variant": "caption", "text": "Press Deal to start.", "visible": {"@path": "/state/WaitingForDeal"}},
-    {"id": "shuffling", "component": "Text", "variant": "caption", "text": "Shuffling…", "visible": {"@path": "/state/Shuffling"}},
-    {"id": "playing", "component": "Text", "variant": "caption", "text": "Hit, stand or split.", "visible": {"@path": "/state/PlayerTurn"}},
-    {"id": "dealing", "component": "Text", "variant": "caption", "text": "The dealer plays…", "visible": {"@path": "/state/DealerTurn"}},
-    {"id": "over", "component": "Text", "variant": "caption", "text": "Round over.", "visible": {"@path": "/state/RoundOver"}},
-
-    {"id": "controls", "component": "Row", "visible": {"@path": "/state/PlayerTurn"}, "children": ["hit", "stand", "split"]},
-    {"id": "hit", "component": "Button", "child": "hitLabel", "variant": "primary", "action": {"event": {"name": "Hit"}}, "checks": [{"@path": "/enabled/Hit"}]},
-    {"id": "hitLabel", "component": "Text", "text": "Hit"},
-    {"id": "stand", "component": "Button", "child": "standLabel", "action": {"event": {"name": "Stand"}}, "checks": [{"@path": "/enabled/Stand"}]},
-    {"id": "standLabel", "component": "Text", "text": "Stand"},
-    {"id": "split", "component": "Button", "child": "splitLabel", "action": {"event": {"name": "Split"}}, "checks": [{"@path": "/enabled/Split"}]},
-    {"id": "splitLabel", "component": "Text", "text": "Split"},
-
-    {"id": "deal", "component": "Button", "child": "dealLabel", "variant": "primary", "action": {"event": {"name": "Deal"}}, "checks": [{"@path": "/enabled/Deal"}]},
-    {"id": "dealLabel", "component": "Text", "text": "Deal"}
-  ]
+ "$comment": "Neutral view for Blackjack (A2UI-shaped; see content/08b-view-components.md and 14-blackjack.md). Cards are read only from /derived/table, which holds no presentation: a card is a rank and a suit, the hole card has rank hidden. The user-defined view component PlayingCard (components/playing-card.vc.json) turns them into a box with a red or black face, or a back; `map` bindings turn a hand's result and active flag into words and a frame colour.",
+ "component": "Blackjack",
+ "catalog": ["Text", "Row", "Column", "List", "Button", "Box"],
+ "imports": {"PlayingCard": "components/playing-card.vc.json"},
+ "root": "root",
+ "components": [
+  {"id": "root", "component": "Column", "align": "center", "children": ["title", "dealerName", "dealerCards", "dealerTotal", "hands", "waiting", "shuffling", "playing", "dealing", "over", "controls", "deal"]},
+  {"id": "title", "component": "Text", "variant": "h2", "text": "Blackjack"},
+  {"id": "dealerName", "component": "Text", "variant": "caption", "text": "Dealer"},
+  {"id": "dealerCards", "component": "Row", "children": {"path": "/derived/table/dealer", "componentId": "card"}, "placeholder": "No cards yet"},
+  {"id": "dealerTotal", "component": "Text", "variant": "caption", "formatString": "Dealer shows ${/derived/table/dealer_total}", "visible": {"@path": "/derived/table/dealer/0"}},
+  {"id": "card", "component": "PlayingCard", "rank": {"@path": "rank"}, "suit": {"@path": "suit"}},
+  {"id": "hands", "component": "List", "children": {"path": "/derived/table/hands", "componentId": "hand"}},
+  {"id": "hand", "component": "Box", "fill": "#ffffff", "border": {"@path": "active", "map": {"true": "#6d3f8f"}, "else": "#d9cfe0"}, "radius": 10, "children": ["handCards", "handInfo"]},
+  {"id": "handCards", "component": "Row", "children": {"path": "cards", "componentId": "card"}},
+  {"id": "handInfo", "component": "Row", "children": ["handTotal", "handSoft", "handBust", "handResult"]},
+  {"id": "handTotal", "component": "Text", "formatString": "Total ${total}"},
+  {"id": "handSoft", "component": "Text", "variant": "caption", "text": "(soft)", "visible": {"@path": "soft"}},
+  {"id": "waiting", "component": "Text", "variant": "caption", "text": "Press Deal to start.", "visible": {"@path": "/state/WaitingForDeal"}},
+  {"id": "handBust", "component": "Text", "variant": "h3", "text": "Bust", "visible": {"@path": "bust"}},
+  {"id": "handResult", "component": "Text", "variant": "h3", "text": {"@path": "result", "map": {"blackjack": "Blackjack!", "win": "Win", "lose": "Lose", "push": "Push"}, "else": ""}, "visible": {"@path": "bust", "map": {"true": false}, "else": true}},
+  {"id": "shuffling", "component": "Text", "variant": "caption", "text": "Shuffling…", "visible": {"@path": "/state/Shuffling"}},
+  {"id": "playing", "component": "Text", "variant": "caption", "text": "Hit, stand or split.", "visible": {"@path": "/state/PlayerTurn"}},
+  {"id": "dealing", "component": "Text", "variant": "caption", "text": "The dealer plays…", "visible": {"@path": "/state/DealerTurn"}},
+  {"id": "over", "component": "Text", "variant": "caption", "text": "Round over.", "visible": {"@path": "/state/RoundOver"}},
+  {"id": "controls", "component": "Row", "visible": {"@path": "/state/PlayerTurn"}, "children": ["hit", "stand", "split"]},
+  {"id": "hit", "component": "Button", "child": "hitLabel", "variant": "primary", "action": {"event": {"name": "Hit"}}, "checks": [{"@path": "/enabled/Hit"}]},
+  {"id": "hitLabel", "component": "Text", "text": "Hit"},
+  {"id": "stand", "component": "Button", "child": "standLabel", "action": {"event": {"name": "Stand"}}, "checks": [{"@path": "/enabled/Stand"}]},
+  {"id": "standLabel", "component": "Text", "text": "Stand"},
+  {"id": "split", "component": "Button", "child": "splitLabel", "action": {"event": {"name": "Split"}}, "checks": [{"@path": "/enabled/Split"}]},
+  {"id": "splitLabel", "component": "Text", "text": "Split"},
+  {"id": "deal", "component": "Button", "child": "dealLabel", "variant": "primary", "action": {"event": {"name": "Deal"}}, "checks": [{"@path": "/enabled/Deal"}]},
+  {"id": "dealLabel", "component": "Text", "text": "Deal"}
+ ]
 }

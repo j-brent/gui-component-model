@@ -1,13 +1,9 @@
 {
- "view": "specs/mastermind/views/neutral.view.json",
+ "$comment": "Replays on the Views tab. view: the view file as written; expanded: the same view with user-defined view components expanded (python3 -m rcm expand), which the page's renderer draws; frames: python3 -m rcm preview.",
  "previews": [
-  {
-   "label": "Mastermind: win",
-   "frames": "specs/mastermind/views/preview-win.json"
-  },
-  {
-   "label": "Mastermind: lose",
-   "frames": "specs/mastermind/views/preview-lose.json"
-  }
+  {"label": "Mastermind: win", "view": "specs/mastermind/views/neutral.view.json", "expanded": "specs/mastermind/views/neutral.expanded.json", "frames": "specs/mastermind/views/preview-win.json"},
+  {"label": "Mastermind: lose", "view": "specs/mastermind/views/neutral.view.json", "expanded": "specs/mastermind/views/neutral.expanded.json", "frames": "specs/mastermind/views/preview-lose.json"},
+  {"label": "Blackjack: split", "view": "specs/blackjack/views/neutral.view.json", "expanded": "specs/blackjack/views/neutral.expanded.json", "frames": "specs/blackjack/views/preview-split.json"},
+  {"label": "Blackjack: dealer busts", "view": "specs/blackjack/views/neutral.view.json", "expanded": "specs/blackjack/views/neutral.expanded.json", "frames": "specs/blackjack/views/preview-dealer-busts.json"}
  ]
 }

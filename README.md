@@ -9,7 +9,10 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `content/02b-boundaries.md`, `content/07-notation.md`, `content/coverage-sample.json` – round two
 - `specs/<name>/` – specs in notation v0, function implementations, scripts, golden traces
 - `rcm/` – Python reference interpreter: `python3 -m rcm all`, `python3 -m rcm check SPEC`
-- `tests/test_rules.py` – checks of timers, stale timers, write conflicts and the validator
+- `tests/test_rules.py` – checks of timers, stale timers, write conflicts, the view validator, user-defined view components and the view contracts
+- `specs/<name>/contract/` – each component's view contract (JSON Schema), from `python3 -m rcm contract SPEC`
+- `specs/<name>/views/components/` – user-defined view components; `content/08-views.md` and `08b-view-components.md` explain both
+- `tools/regen.sh` – regenerates every contract, expanded view, app and replay frame from the specs
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all` and `python3 tests/test_rules.py`.
 
@@ -23,4 +26,5 @@ C++ app in the browser: `.github/workflows/pages.yml` builds the same project wi
 Rust + egui app: `python3 -m rcm gen-egui specs/mastermind/mastermind.yaml neutral apps/mastermind-egui`, then `cargo build --release` in that folder. Conformance: `python3 tests/test_rust_target.py`.
 Live HMI against a simulated environment: generate with `--sim specs/hmi/sim.yaml` (all three generators), e.g. `python3 -m rcm gen-qml specs/hmi/hmi.yaml neutral apps/hmi-qml --sim specs/hmi/sim.yaml`, then `python3 apps/hmi-qml/main.py`. The simulator is a component in the notation (`specs/hmi/sim.yaml`), connected to the HMI's ports by a loopback in each host (`rcm/loopback.py`); see `content/13-nesting.md`. Live conformance on every target: `python3 tests/test_live_sim.py ref qml cpp BUILD_DIR rust`.
 Blackjack (rules of j-brent/blackjack): `python3 apps/blackjack-qml/main.py`; C++ and Rust as above with `blackjack` (`python3 tests/test_cpp_target.py BUILD_DIR blackjack`, `python3 tests/test_rust_target.py blackjack`); see `content/14-blackjack.md`.
-Live in the browser (GitHub Pages): [C++/QML](https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html) · [Rust/egui](https://j-brent.github.io/gui-component-model/mastermind-egui/) · touch HMI [C++/QML](https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html) · [Rust/egui](https://j-brent.github.io/gui-component-model/hmi-egui/) · [explainer](https://j-brent.github.io/gui-component-model/).
+Native view components: `python3 -m rcm gen-qml specs/mastermind/mastermind.yaml neutral apps/mastermind-qml-native --native specs/mastermind/views/qml-native/map.json` draws Mastermind's pegs with a hand-written QML type. All Python + QML replays: `python3 tests/test_qml_replays.py`.
+Live in the browser (GitHub Pages): Mastermind [C++/QML](https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html) · [Rust/egui](https://j-brent.github.io/gui-component-model/mastermind-egui/) · touch HMI [C++/QML](https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html) · [Rust/egui](https://j-brent.github.io/gui-component-model/hmi-egui/) · Blackjack [C++/QML](https://j-brent.github.io/gui-component-model/blackjack-cpp/blackjack_app.html) · [Rust/egui](https://j-brent.github.io/gui-component-model/blackjack-egui/) · [explainer](https://j-brent.github.io/gui-component-model/).

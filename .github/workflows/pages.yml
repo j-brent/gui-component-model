@@ -1,10 +1,10 @@
-# Builds the generated C++/QML apps (Mastermind, touch HMI) for WebAssembly and publishes them on
-# GitHub Pages together with the explainer (index.html and the files it fetches).
-# It also builds the generated Rust + egui apps for the web.
-# The HMI apps are generated with --sim: they run the simulated environment (specs/hmi/sim.yaml)
-# next to the HMI, so they can be played without hardware.
-# Site layout: the repository files at the root, the apps under /mastermind-cpp/, /mastermind-egui/,
-# /hmi-cpp/ and /hmi-egui/.
+# Builds every generated app for the web and publishes them on GitHub Pages together with the
+# explainer (index.html and the files it fetches): the C++/QML apps through Qt for WebAssembly,
+# the Rust + egui apps through wasm-bindgen.
+# APPS lists them as name:extra-generator-arguments. The HMI is generated with --sim: it runs the
+# simulated environment (specs/hmi/sim.yaml) next to the HMI, so it can be played without hardware.
+# Site layout: the repository files at the root, each app under /<name>-cpp/ and /<name>-egui/
+# (the C++ page is /<name>-cpp/<name>_app.html).
 name: Pages
 
 on:
@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  APPS: "mastermind: hmi:--sim=specs/hmi/sim.yaml blackjack:"
   QT_VERSION: 6.8.3        # Qt for WebAssembly release
   EMSDK_VERSION: 3.1.56    # the Emscripten version Qt 6.8 is built with
   # protoc comes from Ubuntu 24.04 (3.21.12); the CMake project builds libprotobuf v21.12 (= 3.21.12) for wasm.
@@ -63,32 +64,19 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" install $EMSDK_VERSION
           "$RUNNER_TEMP/emsdk/emsdk" activate $EMSDK_VERSION
 
-      - name: Regenerate apps/mastermind-cpp
-        run: |
-          python3 -m rcm gen-cpp specs/mastermind/mastermind.yaml neutral apps/mastermind-cpp
-          git diff --stat -- apps/mastermind-cpp
-
-      - name: Build for WebAssembly
+      - name: Regenerate the C++ apps and build them for WebAssembly
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          # the all_os archive ships qt-cmake without the executable bit
-          bash "$RUNNER_TEMP/qt/$QT_VERSION/wasm_singlethread/bin/qt-cmake" \
-            -S apps/mastermind-cpp -B "$RUNNER_TEMP/wasm" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
-          cmake --build "$RUNNER_TEMP/wasm"
-
-      - name: Regenerate apps/hmi-cpp (with the simulator)
-        run: |
-          python3 -m rcm gen-cpp specs/hmi/hmi.yaml neutral apps/hmi-cpp --sim specs/hmi/sim.yaml
-          git diff --stat -- apps/hmi-cpp
-
-      - name: Build the HMI for WebAssembly
-        run: |
-          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          bash "$RUNNER_TEMP/qt/$QT_VERSION/wasm_singlethread/bin/qt-cmake" \
-            -S apps/hmi-cpp -B "$RUNNER_TEMP/wasm-hmi" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
-          cmake --build "$RUNNER_TEMP/wasm-hmi"
+          for entry in $APPS; do
+            app=${entry%%:*}; extra=$(echo "${entry#*:}" | sed 's/=/ /')
+            python3 -m rcm gen-cpp specs/$app/$app.yaml neutral apps/$app-cpp $extra
+            git diff --stat -- apps/$app-cpp
+            # the all_os archive ships qt-cmake without the executable bit
+            bash "$RUNNER_TEMP/qt/$QT_VERSION/wasm_singlethread/bin/qt-cmake" \
+              -S apps/$app-cpp -B "$RUNNER_TEMP/wasm-$app" -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
+            cmake --build "$RUNNER_TEMP/wasm-$app"
+          done
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -96,42 +84,32 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: wasm-bindgen-cli@0.2.130     # must equal wasm-bindgen in apps/mastermind-egui/Cargo.lock
+          tool: wasm-bindgen-cli@0.2.130     # must equal wasm-bindgen in every apps/*-egui/Cargo.lock
 
-      - name: Regenerate and build apps/mastermind-egui for the web
+      - name: Regenerate the Rust + egui apps and build them for the web
         run: |
-          python3 -m rcm gen-egui specs/mastermind/mastermind.yaml neutral apps/mastermind-egui
-          git diff --stat -- apps/mastermind-egui
-          cd apps/mastermind-egui
-          cargo build --profile web --target wasm32-unknown-unknown
-          wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/mastermind-egui.wasm
-
-      - name: Regenerate and build apps/hmi-egui (with the simulator) for the web
-        run: |
-          python3 -m rcm gen-egui specs/hmi/hmi.yaml neutral apps/hmi-egui --sim specs/hmi/sim.yaml
-          git diff --stat -- apps/hmi-egui
-          cd apps/hmi-egui
-          cargo build --profile web --target wasm32-unknown-unknown
-          wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/hmi-egui.wasm
+          for entry in $APPS; do
+            app=${entry%%:*}; extra=$(echo "${entry#*:}" | sed 's/=/ /')
+            python3 -m rcm gen-egui specs/$app/$app.yaml neutral apps/$app-egui $extra
+            git diff --stat -- apps/$app-egui
+            (cd apps/$app-egui &&
+             cargo build --profile web --target wasm32-unknown-unknown &&
+             wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/$app-egui.wasm)
+          done
 
       - name: Assemble the site
         run: |
-          mkdir -p _site/mastermind-cpp
           rsync -a --exclude .git --exclude .github --exclude _site --exclude target ./ _site/
-          for f in mastermind_app.html mastermind_app.js mastermind_app.wasm qtloader.js qtlogo.svg; do
-            cp "$RUNNER_TEMP/wasm/$f" _site/mastermind-cpp/
+          for entry in $APPS; do
+            app=${entry%%:*}
+            mkdir -p _site/$app-cpp _site/$app-egui
+            for f in ${app}_app.html ${app}_app.js ${app}_app.wasm qtloader.js qtlogo.svg; do
+              cp "$RUNNER_TEMP/wasm-$app/$f" _site/$app-cpp/
+            done
+            cp -r apps/$app-egui/web/. _site/$app-egui/
+            rm -rf _site/apps/$app-egui/target
           done
-          mkdir -p _site/mastermind-egui
-          cp -r apps/mastermind-egui/web/. _site/mastermind-egui/
-          rm -rf _site/apps/mastermind-egui/target
-          mkdir -p _site/hmi-cpp
-          for f in hmi_app.html hmi_app.js hmi_app.wasm qtloader.js qtlogo.svg; do
-            cp "$RUNNER_TEMP/wasm-hmi/$f" _site/hmi-cpp/
-          done
-          mkdir -p _site/hmi-egui
-          cp -r apps/hmi-egui/web/. _site/hmi-egui/
-          rm -rf _site/apps/hmi-egui/target
-          ls -la _site _site/mastermind-cpp _site/mastermind-egui _site/hmi-cpp _site/hmi-egui
+          ls -la _site _site/*-cpp _site/*-egui
 
       - uses: actions/upload-pages-artifact@v3
         with:

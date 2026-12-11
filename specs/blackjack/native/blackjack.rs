@@ -2,7 +2,7 @@
 // Written by hand against the signatures in the generated src/native.rs; checked by the golden traces.
 use rcm_engine::pbjson::ProtoEnum;
 
-use crate::types::{Card, CardView, Data, HandView, Outcome, Rank, Suit, Table};
+use crate::types::{Card, Data, HandView, Outcome, Rank, Suit, Table};
 
 type State<'a> = &'a dyn Fn(&str) -> Result<bool, String>;
 
@@ -81,27 +81,7 @@ pub fn settle(d: &Data) -> Data {
     out
 }
 
-fn card_view(c: &Card, up: bool) -> CardView {
-    if !up {
-        return CardView { face: String::new(), suit: String::new(), colour: "black".into(), fill: "#6d3f8f".into(), down: true };
-    }
-    const FACES: [&str; 14] = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-    let suit = match c.suit {
-        Suit::Clubs => "\u{2663}",
-        Suit::Diamonds => "\u{2666}",
-        Suit::Hearts => "\u{2665}",
-        Suit::Spades => "\u{2660}",
-    };
-    let red = matches!(c.suit, Suit::Hearts | Suit::Diamonds);
-    CardView {
-        face: FACES[c.rank.number() as usize].into(),
-        suit: suit.into(),
-        colour: if red { "red" } else { "black" }.into(),
-        fill: "#ffffff".into(),
-        down: false,
-    }
-}
-
+/// The table as the player may see it; how it looks is the view's business.
 pub fn table(d: &Data, state: State) -> Table {
     let playing = state("PlayerTurn").unwrap_or(false);
     let hole_down = playing && d.dealer.len() == 2;
@@ -112,30 +92,23 @@ pub fn table(d: &Data, state: State) -> Table {
         .enumerate()
         .map(|(i, h)| {
             let (total, soft) = value(&h.cards);
-            let active = playing && i as i32 == d.active;
-            let label = if total > 21 {
-                "Bust"
-            } else {
-                match h.result {
-                    Outcome::Blackjack => "Blackjack!",
-                    Outcome::Win => "Win",
-                    Outcome::Lose => "Lose",
-                    Outcome::Push => "Push",
-                    Outcome::None => "",
-                }
-            };
             HandView {
-                cards: h.cards.iter().map(|c| card_view(c, true)).collect(),
+                cards: h.cards.clone(),
                 total,
                 soft,
-                active,
-                label: label.into(),
-                frame: if active { "#6d3f8f" } else { "#d9cfe0" }.into(),
+                active: playing && i as i32 == d.active,
+                result: h.result,
+                bust: total > 21,
             }
         })
         .collect();
     Table {
-        dealer: d.dealer.iter().enumerate().map(|(i, c)| card_view(c, !(hole_down && i == 1))).collect(),
+        dealer: d
+            .dealer
+            .iter()
+            .enumerate()
+            .map(|(i, c)| if hole_down && i == 1 { Card { rank: Rank::Hidden, suit: Suit::Clubs } } else { c.clone() })
+            .collect(),
         dealer_total: value(&shown).0,
         hands,
     }
@@ -143,5 +116,5 @@ pub fn table(d: &Data, state: State) -> Table {
 
 pub fn holeCardHidden(d: &Data, state: State) -> bool {
     let t = table(d, state);
-    t.dealer.len() == 2 && t.dealer[1].down
+    t.dealer.len() == 2 && t.dealer[1].rank == Rank::Hidden
 }

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Regenerate every generated file from the specs: view contracts, expanded views and all apps.
+# Run from the repository root: sh tools/regen.sh
+set -e
+for s in mastermind/mastermind hmi/hmi hmi/sim blackjack/blackjack; do
+    python3 -m rcm contract specs/$s.yaml
+done
+python3 -m rcm expand specs/mastermind/mastermind.yaml neutral specs/mastermind/views/neutral.expanded.json
+python3 -m rcm expand specs/blackjack/blackjack.yaml neutral specs/blackjack/views/neutral.expanded.json
+for app in mastermind blackjack; do
+    python3 -m rcm gen-qml  specs/$app/$app.yaml neutral apps/$app-qml
+    python3 -m rcm gen-cpp  specs/$app/$app.yaml neutral apps/$app-cpp
+    python3 -m rcm gen-egui specs/$app/$app.yaml neutral apps/$app-egui
+done
+python3 -m rcm gen-qml  specs/hmi/hmi.yaml neutral apps/hmi-qml  --sim specs/hmi/sim.yaml
+python3 -m rcm gen-cpp  specs/hmi/hmi.yaml neutral apps/hmi-cpp  --sim specs/hmi/sim.yaml
+python3 -m rcm gen-egui specs/hmi/hmi.yaml neutral apps/hmi-egui --sim specs/hmi/sim.yaml
+python3 -m rcm gen-qml  specs/mastermind/mastermind.yaml neutral apps/mastermind-qml-native --native specs/mastermind/views/qml-native/map.json
+# replay frames for the Views tab of the explainer (content/view-previews.json)
+python3 -m rcm preview specs/mastermind/mastermind.yaml specs/mastermind/scripts/win.yaml specs/mastermind/views/preview-win.json
+python3 -m rcm preview specs/mastermind/mastermind.yaml specs/mastermind/scripts/lose.yaml specs/mastermind/views/preview-lose.json
+python3 -m rcm preview specs/blackjack/blackjack.yaml specs/blackjack/scripts/split.yaml specs/blackjack/views/preview-split.json
+python3 -m rcm preview specs/blackjack/blackjack.yaml specs/blackjack/scripts/dealer-busts.yaml specs/blackjack/views/preview-dealer-busts.json

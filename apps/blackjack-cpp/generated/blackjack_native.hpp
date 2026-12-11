@@ -24,12 +24,10 @@ bool dealerStands(const ::bj::Data& d);
 // else compare totals: win, lose or push
 void settle(::bj::Data& out, const ::bj::Data& d);
 
-// the table as the player may see it. Dealer cards, with dealer[1] face down while PlayerTurn
-// is active; the total of the dealer cards face up. Per hand: its cards, total, soft, active
-// (PlayerTurn and index == active), frame ("#6d3f8f" when active, else "#d9cfe0") and a label:
-// "Bust" when total > 21, else by result: Blackjack!, Win, Lose, Push, or "" (none).
-// A card face up: face A 2..10 J Q K, suit ♣ ♦ ♥ ♠, colour red for ♦ ♥ else black,
-// fill "#ffffff"; face down: face "", suit "", colour black, fill "#6d3f8f", down.
+// the table as the player may see it, without any presentation. Dealer cards, with
+// dealer[1] shown with rank hidden while PlayerTurn is active; the total of the dealer cards
+// face up. Per hand: its cards, total, soft, active (PlayerTurn and index == active), result,
+// and bust (total > 21).
 // (payload: fill `out`, a fresh Table)
 void table(::bj::Table& out, const ::bj::Data& d, const rcm::Ctx& state);
 

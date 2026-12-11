@@ -522,8 +522,16 @@ class EguiViewGen:
         self.buttons = self.shared["buttons"]
 
     def binding(self, x):
-        """Code for a &Value: a binding resolved against vm and the current item."""
-        return f"resolve({rust_str(x['@path'])}, vm, item)"
+        """Code for a &Value: a binding resolved against vm and the current item, looked up in
+        its table when it carries a map (rcm/view.py)."""
+        code = f"resolve({rust_str(x['@path'])}, vm, item)"
+        if "map" in x:
+            maps = self.shared.setdefault("maps", [])
+            t = json.dumps({"map": x["map"], **({"else": x["else"]} if "else" in x else {})}, sort_keys=True)
+            if t not in maps:
+                maps.append(t)
+            code = f"lookup({code}, &MAPS[{maps.index(t)}])"
+        return code
 
     def text_of(self, c):
         if "formatString" in c:
@@ -587,8 +595,6 @@ class EguiViewGen:
             # the children of a Box are laid out in a plain column (rows not centred again)
             return ([f"{p}ui::boxed(ui, {salt}, {opt('fill')}, {opt('border')}, {self.num(c.get('radius', 0))}, {size}, |ui| {{  // {cid}"]
                     + self.children(c, True, ind + 1, top) + [f"{p}}});"])
-        if k == "Swatch":
-            return [f"{p}ui::swatch(ui, {self.colour(c['colour'])}, {'true' if c.get('size') == 'large' else 'false'});"]
         if k == "Button":
             ev = (c.get("action") or {}).get("event")
             if not ev:
@@ -601,10 +607,16 @@ class EguiViewGen:
             child = self.comps.get(c.get("child"))
             if child and child["component"] == "Text":
                 content = f"Content::Label({self.text_of(child)})"
-            elif child and child["component"] == "Swatch":
-                content = f"Content::Swatch({self.colour(child['colour'])})"
+            elif child and child["component"] == "Box" and "width" in child and "height" in child \
+                    and not child.get("children"):
+                self.shared["paint"] = True
+                opt = lambda key: f"Some({self.paint(child[key])})" if key in child else "None"  # noqa: E731
+                content = (f"Content::Boxed {{ fill: {opt('fill')}, border: {opt('border')}, "
+                           f"radius: {self.num(child.get('radius', 0))}, "
+                           f"size: rcm_engine::ui::eframe::egui::vec2({self.num(child['width'])}, {self.num(child['height'])}) }}")
             else:
-                raise SystemExit(f"{cid}: a Button's child must be a Text or a Swatch in the egui generator")
+                raise SystemExit(f"{cid}: a Button's child must be a Text, or a Box of fixed size without children, "
+                                 "in the egui generator")
             return [f"{p}ui::button(ui, &BUTTONS[{i}], vm, item, {content}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
         if k == "Embed":
             if self.d is None:
@@ -663,6 +675,11 @@ class EguiViewGen:
         paint = ("\n/// A colour of Box or Text: \"#rrggbb\", or a palette name.\n"
                  "fn paint(s: &str) -> Color32 {\n    ui::hex(s).unwrap_or_else(|| colour_of(s))\n}\n"
                  if self.shared.get("paint") else "")
+        maps = self.shared.get("maps") or []
+        maps_rs = ("\n/// The lookup tables of the bindings that carry a map, in the view's JSON.\n"
+                   "static MAPS: std::sync::LazyLock<Vec<Value>> = std::sync::LazyLock::new(|| vec![\n"
+                   + "".join(f"    rcm_engine::serde_json::from_str({raw(t)}).expect(\"a map\"),\n" for t in maps)
+                   + "]);\n") if maps else ""
         return (HEADER.format(src=src) + f"""// The egui view: immediate mode, drawn from the view-model every frame. It contains no
 // logic of the model: it reads /data, /props, /state and /enabled and sends events through the
 // button table. An embedded component's view reads that component's view-model.
@@ -670,8 +687,8 @@ class EguiViewGen:
 use rcm_engine::ui::eframe::egui::{{Color32, Ui}};
 use rcm_engine::ui::{{self, Content}};
 use rcm_engine::serde_json::Value;
-use rcm_engine::view::{{format, resolve, show, truthy, Button, Press}};
-
+use rcm_engine::view::{{format, lookup, resolve, show, truthy, Button, Press}};
+{maps_rs}
 /// Every button of the view and of the embedded views: the event and context it sends, the
 /// bindings that enable it, and the component it is for (target). The egui view and the replay
 /// (--replay) both press buttons through this table.

@@ -14,7 +14,7 @@
 | Statechart | `src/spec.rs`: tables (one `State` per node, branches, entry actions) | `engine.rs`: the step rule, trace and view-model, about 540 lines |
 | CEL bodies | translated to Rust in `src/spec.rs` | `cel.rs`: checked arithmetic, indexing, list helpers |
 | Native bodies | `src/native.rs`: signatures and contracts; the bodies are in `specs/mastermind/native/mastermind.rs` (22 lines, by hand) | — |
-| View | `src/view.rs`: an egui function drawn from the neutral view, and the button table | `ui.rs`: Text, Swatch, Button, centred rows, the eframe app with its clock |
+| View | `src/view.rs`: an egui function drawn from the neutral view, and the button table | `ui.rs`: Text, Box, Button (with a text or a box inside), centred rows, the eframe app with its clock |
 | Host | `src/main.rs`: the adapters the spec's ports need | `host.rs`: adapters (`Random`), replay, command line |
 
 The shared part is the crate `rcm_engine` in `rcm/hosts/rust`. The generated project depends on it by path, so it has no other direct dependency.

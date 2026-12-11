@@ -11,7 +11,7 @@ ApplicationWindow {
     title: "Mastermind"
     color: "#f6f1f7"
     property var vm: bridge ? bridge.vm : ({})
-    function colourOf(c) { return ({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "#cccccc" }
+    function paint(c) { return (typeof c === "string" && c.startsWith("#")) ? c : (({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "transparent") }
 
     ScrollView {
         anchors.fill: parent
@@ -48,12 +48,17 @@ ApplicationWindow {
                                         required property var modelData
                                         readonly property var it8: modelData
                                         Layout.alignment: Qt.AlignHCenter
+                                        color: root.paint(it8)
+                                        border.color: root.paint("#3a2a42")
+                                        border.width: 2
+                                        radius: Math.min(22, width / 2, height / 2)
                                         implicitWidth: 22
                                         implicitHeight: 22
-                                        radius: 11
-                                        color: root.colourOf(it8)
-                                        border.color: "#3a2a42"
-                                        border.width: 1.5
+                                        ColumnLayout {
+                                            id: box_peg
+                                            anchors.centerIn: parent
+                                            spacing: 2
+                                        }
                                     }
                                 }
                             }
@@ -77,12 +82,17 @@ ApplicationWindow {
                             required property var modelData
                             readonly property var it5: modelData
                             Layout.alignment: Qt.AlignHCenter
+                            color: root.paint(it5)
+                            border.color: root.paint("#3a2a42")
+                            border.width: 2
+                            radius: Math.min(30, width / 2, height / 2)
                             implicitWidth: 30
                             implicitHeight: 30
-                            radius: 15
-                            color: root.colourOf(it5)
-                            border.color: "#3a2a42"
-                            border.width: 1.5
+                            ColumnLayout {
+                                id: box_draftPeg
+                                anchors.centerIn: parent
+                                spacing: 2
+                            }
                         }
                     }
                     Text { visible: (root.vm?.["data"]?.["draft"] || []).length === 0; text: "Pick four colours"; color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }
@@ -105,12 +115,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("red")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("red")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pRed_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -128,12 +143,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("green")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("green")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pGreen_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -151,12 +171,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("blue")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("blue")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pBlue_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -174,12 +199,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("yellow")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("yellow")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pYellow_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -197,12 +227,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("white")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("white")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pWhite_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -220,12 +255,17 @@ ApplicationWindow {
                             implicitHeight: 30
                             Rectangle {
                                 anchors.centerIn: parent
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: root.colourOf("black")
-                                border.color: "#3a2a42"
-                                border.width: 1.5
+                                color: root.paint("black")
+                                border.color: root.paint("#3a2a42")
+                                border.width: 2
+                                radius: Math.min(30, width / 2, height / 2)
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                ColumnLayout {
+                                    id: box_pBlack_peg
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                }
                             }
                         }
                     }
@@ -277,12 +317,17 @@ ApplicationWindow {
                             required property var modelData
                             readonly property var it5: modelData
                             Layout.alignment: Qt.AlignHCenter
+                            color: root.paint(it5)
+                            border.color: root.paint("#3a2a42")
+                            border.width: 2
+                            radius: Math.min(22, width / 2, height / 2)
                             implicitWidth: 22
                             implicitHeight: 22
-                            radius: 11
-                            color: root.colourOf(it5)
-                            border.color: "#3a2a42"
-                            border.width: 1.5
+                            ColumnLayout {
+                                id: box_secretPeg
+                                anchors.centerIn: parent
+                                spacing: 2
+                            }
                         }
                     }
                 }

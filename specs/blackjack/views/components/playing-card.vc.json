@@ -1,0 +1,98 @@
+{
+ "name": "PlayingCard",
+ "description": "A playing card drawn from built-in components: a white box with the rank and the suit symbol, red for hearts and diamonds; the back (rank hidden) is a plain accent-coloured box.",
+ "inputs": {
+  "rank": {
+   "type": "string",
+   "description": "the Rank enum name: ace, two, ... king; hidden for a face-down card"
+  },
+  "suit": {
+   "type": "string",
+   "description": "the Suit enum name: clubs, diamonds, hearts, spades"
+  }
+ },
+ "events": [],
+ "root": "card",
+ "components": [
+  {
+   "id": "card",
+   "component": "Box",
+   "border": "#3a2a42",
+   "radius": 6,
+   "width": 46,
+   "height": 64,
+   "fill": {
+    "@input": "rank",
+    "map": {
+     "hidden": "#6d3f8f"
+    },
+    "else": "#ffffff"
+   },
+   "children": [
+    "rank",
+    "pip"
+   ]
+  },
+  {
+   "id": "rank",
+   "component": "Text",
+   "variant": "h3",
+   "text": {
+    "@input": "rank",
+    "map": {
+     "ace": "A",
+     "two": "2",
+     "three": "3",
+     "four": "4",
+     "five": "5",
+     "six": "6",
+     "seven": "7",
+     "eight": "8",
+     "nine": "9",
+     "ten": "10",
+     "jack": "J",
+     "queen": "Q",
+     "king": "K"
+    },
+    "else": ""
+   },
+   "color": {
+    "@input": "suit",
+    "map": {
+     "hearts": "#c62828",
+     "diamonds": "#c62828"
+    },
+    "else": "#1a1a1a"
+   }
+  },
+  {
+   "id": "pip",
+   "component": "Text",
+   "variant": "h3",
+   "text": {
+    "@input": "suit",
+    "map": {
+     "clubs": "♣",
+     "diamonds": "♦",
+     "hearts": "♥",
+     "spades": "♠"
+    }
+   },
+   "color": {
+    "@input": "suit",
+    "map": {
+     "hearts": "#c62828",
+     "diamonds": "#c62828"
+    },
+    "else": "#1a1a1a"
+   },
+   "visible": {
+    "@input": "rank",
+    "map": {
+     "hidden": false
+    },
+    "else": true
+   }
+  }
+ ]
+}

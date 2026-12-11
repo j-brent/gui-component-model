@@ -46,9 +46,20 @@
 1. **Nested components on every target:** the HMI (Machine with a nested Workout) generated for Python + QML, C++ + QML and Rust + egui; each reproduces all five HMI golden traces by clicking its buttons.
 2. **Typed HMI**, with CEL reading active states through `state`; **Embed** in the view format.
 
+# Done in round nine
+
+1. **The HMI playable live:** the simulated training machine is itself a component (`Sim`), looped to the Machine's ports on all three targets and on GitHub Pages.
+2. **Blackjack** on all three targets, cross-checked against your `j-brent/blackjack` on 9 scripts and 5,000 random decks.
+
+# Done in round ten: views
+
+1. **The view contract** is now the model's only view concern: what a view may read and send, written per component as a JSON Schema and checked against every recorded view-model.
+2. **User-defined view components** with declared inputs and events. Generators expand them, or (`gen-qml --native`) draw them with hand-written QML types.
+3. **No presentation in the model:** Blackjack's colours and words moved from `derived` into the view, through lookup tables on bindings. `Swatch` left the built-in set; Mastermind's peg is now a user-defined `Peg`.
+
 # Next steps
 
-1. A C++/Qt environment for the same two specs, checked against the golden traces.
+1. The watch (`j-brent/watch-me`) as the fourth app, on all three targets and on the Pages site.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. A simulated device adapter (and backend/network stubs), so the HMI is playable live and can join the Pages site.
+4. Fix the two HMI flaws the simulator found (the machine stays stopped after a cable is replugged; the outbox is not persisted after an offline upload).

@@ -4,7 +4,6 @@ Pure: (data, ctx) -> new data / bool / payload. Data uses the protobuf JSON form
 RANKS = ["hidden", "ace", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
          "jack", "queen", "king"]
 SUITS = ["clubs", "diamonds", "hearts", "spades"]
-LABELS = {"blackjack": "Blackjack!", "win": "Win", "lose": "Lose", "push": "Push", "none": ""}
 
 
 def value(cards):
@@ -66,32 +65,21 @@ def settle(d, c):
     return {**d, "hands": hands}
 
 
-FACES = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
-SYMBOLS = {"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"}
-
-
-def card_view(card, up=True):
-    if not up:
-        return {"face": "", "suit": "", "colour": "black", "fill": "#6d3f8f", "down": True}
-    return {"face": FACES[RANKS.index(card["rank"])], "suit": SYMBOLS[card["suit"]],
-            "colour": "red" if card["suit"] in ("hearts", "diamonds") else "black", "fill": "#ffffff", "down": False}
-
-
 def table(d, c):
+    """The table as the player may see it; how it looks is the view's business."""
     playing = c.in_("PlayerTurn")
     hole_down = playing and len(d["dealer"]) == 2
-    dealer = [card_view(x, not (hole_down and i == 1)) for i, x in enumerate(d["dealer"])]
+    dealer = [{"rank": "hidden", "suit": "clubs"} if hole_down and i == 1 else x
+              for i, x in enumerate(d["dealer"])]
     shown = d["dealer"][:1] if hole_down else d["dealer"]
     hands = []
     for i, h in enumerate(d["hands"]):
         total, soft = value(h["cards"])
-        active = playing and i == d["active"]
-        hands.append({"cards": [card_view(x) for x in h["cards"]], "total": total, "soft": soft,
-                      "active": active, "frame": "#6d3f8f" if active else "#d9cfe0",
-                      "label": "Bust" if total > 21 else LABELS[h["result"]]})
+        hands.append({"cards": h["cards"], "total": total, "soft": soft,
+                      "active": playing and i == d["active"], "result": h["result"], "bust": total > 21})
     return {"dealer": dealer, "dealer_total": value(shown)[0], "hands": hands}
 
 
 def holeCardHidden(d, c):
     t = table(d, c)
-    return len(t["dealer"]) == 2 and t["dealer"][1]["down"]
+    return len(t["dealer"]) == 2 and t["dealer"][1]["rank"] == "hidden"

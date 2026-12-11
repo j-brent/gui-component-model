@@ -25,8 +25,9 @@ def _js(v):
 
 
 class QmlGen:
-    def __init__(self, view, d=None, target=None, bridge="bridge", prefix=""):
+    def __init__(self, view, d=None, target=None, bridge="bridge", prefix="", native=None):
         self.view = view
+        self.native = native or {}    # user-defined view component -> QML type drawn instead
         self.d = d                    # ComponentDef, needed to resolve Embed elements
         self.target = target          # path of this component ("Workout"), None for the root
         self.bridge = bridge          # the object the buttons send through
@@ -46,7 +47,11 @@ class QmlGen:
 
     def value(self, x, item):
         if isinstance(x, dict) and "@path" in x:
-            return self.path(x["@path"], item)
+            v = self.path(x["@path"], item)
+            if "map" in x:            # a lookup table: String(value) -> result, else "else" or the value
+                fallback = _js(x["else"]) if "else" in x else "v"
+                return f"((v) => {{ const r = ({_js(x['map'])})[String(v)]; return r !== undefined ? r : {fallback} }})({v})"
+            return v
         return _js(x)
 
     def fmt(self, s, item):
@@ -68,7 +73,23 @@ class QmlGen:
         if layout:
             props.append("Layout.alignment: Qt.AlignHCenter")
         body = []
-        if k in ("Column", "List", "Row"):
+        if k in self.native:
+            # a user-defined view component drawn by a hand-written QML type: each input becomes a
+            # property of the same name, each event a signal handler on<Event>
+            spec = self.native[k]
+            qtype = spec["type"]
+            for key, v in c.items():
+                if key in ("id", "component", "on", "visible"):
+                    continue
+                props.append(f"{key}: {self.value(v, item)}")
+            for e, act in (c.get("on") or {}).items():
+                ev = act["event"]
+                ctx = ev.get("context") or {}
+                payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
+                call = (f"{self.bridge}.send({_js(ev['name'])}, {payload})" if self.target is None else
+                        f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})")
+                props.append(f"on{e[0].upper()}{e[1:]}: {call}")
+        elif k in ("Column", "List", "Row"):
             qtype = "RowLayout" if k == "Row" else "ColumnLayout"
             props.append(f"spacing: {8 if k == 'Row' else 10}")
             body = self.children(c, item, ind + 1)
@@ -92,11 +113,6 @@ class QmlGen:
             self.embeds.append((tname, child))
             qtype = tname
             props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
-        elif k == "Swatch":
-            s = 30 if c.get("size") == "large" else 22
-            props += [f"implicitWidth: {s}", f"implicitHeight: {s}", f"radius: {s // 2}",
-                      f"color: root.colourOf({self.value(c['colour'], item)})", 'border.color: "#3a2a42"', "border.width: 1.5"]
-            qtype = "Rectangle"
         elif k == "Box":
             # generic rectangle container: optional fill, border, radius, width, height (all
             # bindable); its children are laid out like a Column's
@@ -105,11 +121,11 @@ class QmlGen:
             fill = f"root.paint({self.value(c['fill'], item)})" if "fill" in c else '"transparent"'
             border = f"root.paint({self.value(c['border'], item)})" if "border" in c else '"transparent"'
             props += [f"color: {fill}", f"border.color: {border}", f"border.width: {2 if 'border' in c else 0}",
-                      f"radius: {self.value(c.get('radius', 0), item)}",
+                      f"radius: Math.min({self.value(c.get('radius', 0), item)}, width / 2, height / 2)",   # clamped: a radius of half the size makes a circle
                       f"implicitWidth: {self.value(c['width'], item) if 'width' in c else f'{bid}.implicitWidth + 24'}",
                       f"implicitHeight: {self.value(c['height'], item) if 'height' in c else f'{bid}.implicitHeight + 20'}"]
             body = [f"{pad}    ColumnLayout {{", f"{pad}        id: {bid}", f"{pad}        anchors.centerIn: parent",
-                    f"{pad}        spacing: 10"] + self.children(c, item, ind + 2) + [f"{pad}    }}"]
+                    f"{pad}        spacing: {2 if 'width' in c and 'height' in c else 10}"] + self.children(c, item, ind + 2) + [f"{pad}    }}"]
             qtype = "Rectangle"
         elif k == "Button":
             qtype = "Button"
@@ -178,7 +194,6 @@ class QmlGen:
         """A child view as its own QML type: an Item with a `vm` property. own_bridge: the view
         of a separate component (a simulator panel), whose buttons send through its `bridge`."""
         body = self.node(self.view["root"], None, 1, layout=False).replace("{", "{\n        id: body", 1)
-        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
         extra = "    property QtObject bridge: null\n" if own_bridge else ""
         return f"""// Generated by rcm gen-qml from the neutral view of {self.d.name}. Do not edit; regenerate.
 import QtQuick
@@ -189,8 +204,7 @@ Item {{
     id: root
     property var vm: null
 {extra}    implicitWidth: body.implicitWidth
-    implicitHeight: body.implicitHeight
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
+    implicitHeight: body.implicitHeight{self.paint_fn()}
 {body}
 }}
 """
@@ -211,7 +225,6 @@ Item {{
         if sim:
             return self.window_with_sim(title, sim)
         root = self.node(self.view["root"], None, 3)
-        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
         return f"""// Generated by rcm gen-qml from the neutral view. Do not edit; regenerate.
 import QtQuick
 import QtQuick.Controls
@@ -224,8 +237,7 @@ ApplicationWindow {{
     visible: true
     title: {_js(title)}
     color: "#f6f1f7"
-    property var vm: bridge ? bridge.vm : ({{}})
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
+    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}
 
     ScrollView {{
         anchors.fill: parent
@@ -241,7 +253,6 @@ ApplicationWindow {{
 
     def window_with_sim(self, title, sim):
         root = self.node(self.view["root"], None, 4)
-        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
         return f"""// Generated by rcm gen-qml from the neutral view, with a simulator panel. Do not edit; regenerate.
 import QtQuick
 import QtQuick.Controls
@@ -254,8 +265,7 @@ ApplicationWindow {{
     visible: true
     title: {_js(title)}
     color: "#f6f1f7"
-    property var vm: bridge ? bridge.vm : ({{}})
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
+    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}
 
     RowLayout {{
         anchors.fill: parent
@@ -325,16 +335,43 @@ def sim_files(d, sim_path, view_name="neutral"):
     return sd, tname, [(f"{tname}.qml", text)] + files, cmap
 
 
-def generate(spec_path, view_name, out_dir, sim=None):
+def generate(spec_path, view_name, out_dir, sim=None, native=None):
+    """native: a JSON file mapping user-defined view components to hand-written QML types,
+    {"Peg": {"type": "Peg", "file": "Peg.qml"}} (file relative to the mapping); those are not
+    expanded but drawn by the given type, which declares a property per input and a signal per event."""
     spec_path = Path(spec_path).resolve()
     d = ComponentDef(spec_path)
     view = load_views(d)[view_name]
-    errs = validate_view(d, view)
+    errs = validate_view(d, view)          # always on the fully expanded view
     if errs:
         raise SystemExit("view is not valid:\n  " + "\n  ".join(errs))
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    g = QmlGen(view, d)
+    nmap = {}
+    if native:
+        import shutil
+        from .view import expand, view_file
+        npath = Path(native).resolve()
+        nmap = {k: v for k, v in json.loads(npath.read_text()).items() if not k.startswith("$")}
+        f = view_file(d, view_name)
+        xerrs = []
+        view = expand(json.loads(f.read_text()), f.parent, xerrs, keep=frozenset(nmap))
+        if xerrs:
+            raise SystemExit("view is not valid:\n  " + "\n  ".join(xerrs))
+        from .view import load_definitions
+        defs = load_definitions(json.loads(f.read_text()).get("imports"), f.parent, xerrs)
+        for name, spec in nmap.items():
+            src = (npath.parent / spec["file"]).read_text()
+            dfn = defs.get(name)
+            if dfn is None:
+                raise SystemExit(f"--native: the view does not import a view component '{name}'")
+            # the QML type's interface must be the definition's: a property per input, a signal per event
+            missing = [i for i in (dfn.get("inputs") or {}) if not re.search(rf"\bproperty\s+\S+\s+{i}\b", src)]
+            missing += [f"signal {e}" for e in (dfn.get("events") or []) if not re.search(rf"\bsignal\s+{e}\b", src)]
+            if missing:
+                raise SystemExit(f"--native: {spec['file']} lacks {', '.join(missing)} of {name}")
+            shutil.copy(npath.parent / spec["file"], out / Path(spec["file"]).name)
+    g = QmlGen(view, d, native=nmap)
     sim_t = None
     if sim:
         sd, sim_t, sfiles, scmap = sim_files(d, sim)

@@ -11,7 +11,6 @@ ApplicationWindow {
     title: "Blackjack"
     color: "#f6f1f7"
     property var vm: bridge ? bridge.vm : ({})
-    function colourOf(c) { return ({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "#cccccc" }
     function paint(c) { return (typeof c === "string" && c.startsWith("#")) ? c : (({"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa", "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"})[c] || "transparent") }
 
     ScrollView {
@@ -46,22 +45,30 @@ ApplicationWindow {
                             required property var modelData
                             readonly property var it5: modelData
                             Layout.alignment: Qt.AlignHCenter
-                            color: root.paint(it5?.["fill"])
+                            color: root.paint(((v) => { const r = ({"hidden": "#6d3f8f"})[String(v)]; return r !== undefined ? r : "#ffffff" })(it5?.["rank"]))
                             border.color: root.paint("#3a2a42")
                             border.width: 2
-                            radius: 6
+                            radius: Math.min(6, width / 2, height / 2)
                             implicitWidth: 46
                             implicitHeight: 64
                             ColumnLayout {
                                 id: box_card
                                 anchors.centerIn: parent
-                                spacing: 10
+                                spacing: 2
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: String(it5?.["face"] ?? "") + String(it5?.["suit"] ?? "")
+                                    text: ((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it5?.["rank"])
                                     font.pixelSize: 19
                                     font.bold: true
-                                    color: root.paint(it5?.["colour"])
+                                    color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it5?.["suit"]))
+                                }
+                                Text {
+                                    visible: Boolean(((v) => { const r = ({"hidden": false})[String(v)]; return r !== undefined ? r : true })(it5?.["rank"]))
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: ((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it5?.["suit"])
+                                    font.pixelSize: 19
+                                    font.bold: true
+                                    color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it5?.["suit"]))
                                 }
                             }
                         }
@@ -86,9 +93,9 @@ ApplicationWindow {
                             readonly property var it5: modelData
                             Layout.alignment: Qt.AlignHCenter
                             color: root.paint("#ffffff")
-                            border.color: root.paint(it5?.["frame"])
+                            border.color: root.paint(((v) => { const r = ({"true": "#6d3f8f"})[String(v)]; return r !== undefined ? r : "#d9cfe0" })(it5?.["active"]))
                             border.width: 2
-                            radius: 10
+                            radius: Math.min(10, width / 2, height / 2)
                             implicitWidth: box_hand.implicitWidth + 24
                             implicitHeight: box_hand.implicitHeight + 20
                             ColumnLayout {
@@ -104,22 +111,30 @@ ApplicationWindow {
                                             required property var modelData
                                             readonly property var it9: modelData
                                             Layout.alignment: Qt.AlignHCenter
-                                            color: root.paint(it9?.["fill"])
+                                            color: root.paint(((v) => { const r = ({"hidden": "#6d3f8f"})[String(v)]; return r !== undefined ? r : "#ffffff" })(it9?.["rank"]))
                                             border.color: root.paint("#3a2a42")
                                             border.width: 2
-                                            radius: 6
+                                            radius: Math.min(6, width / 2, height / 2)
                                             implicitWidth: 46
                                             implicitHeight: 64
                                             ColumnLayout {
                                                 id: box_card
                                                 anchors.centerIn: parent
-                                                spacing: 10
+                                                spacing: 2
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
-                                                    text: String(it9?.["face"] ?? "") + String(it9?.["suit"] ?? "")
+                                                    text: ((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it9?.["rank"])
                                                     font.pixelSize: 19
                                                     font.bold: true
-                                                    color: root.paint(it9?.["colour"])
+                                                    color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it9?.["suit"]))
+                                                }
+                                                Text {
+                                                    visible: Boolean(((v) => { const r = ({"hidden": false})[String(v)]; return r !== undefined ? r : true })(it9?.["rank"]))
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: ((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it9?.["suit"])
+                                                    font.pixelSize: 19
+                                                    font.bold: true
+                                                    color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it9?.["suit"]))
                                                 }
                                             }
                                         }
@@ -144,8 +159,17 @@ ApplicationWindow {
                                         color: "#6b5a74"
                                     }
                                     Text {
+                                        visible: Boolean(it5?.["bust"])
                                         Layout.alignment: Qt.AlignHCenter
-                                        text: it5?.["label"]
+                                        text: "Bust"
+                                        font.pixelSize: 19
+                                        font.bold: true
+                                        color: "#22162a"
+                                    }
+                                    Text {
+                                        visible: Boolean(((v) => { const r = ({"true": false})[String(v)]; return r !== undefined ? r : true })(it5?.["bust"]))
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: ((v) => { const r = ({"blackjack": "Blackjack!", "win": "Win", "lose": "Lose", "push": "Push"})[String(v)]; return r !== undefined ? r : "" })(it5?.["result"])
                                         font.pixelSize: 19
                                         font.bold: true
                                         color: "#22162a"

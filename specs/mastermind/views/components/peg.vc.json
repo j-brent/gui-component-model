@@ -1,0 +1,14 @@
+{
+ "name": "Peg",
+ "description": "A colour peg: a round box with a dark rim.",
+ "inputs": {
+  "colour": {"type": "colour", "description": "a palette name (red, green, blue, yellow, white, black) or #rrggbb"},
+  "size": {"type": "number", "default": 22, "description": "diameter in pixels"}
+ },
+ "events": [],
+ "root": "disc",
+ "components": [
+  {"id": "disc", "component": "Box", "fill": {"@input": "colour"}, "border": "#3a2a42",
+   "width": {"@input": "size"}, "height": {"@input": "size"}, "radius": {"@input": "size"}}
+ ]
+}

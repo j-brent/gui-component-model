@@ -20,7 +20,6 @@ pub const PLACEHOLDER: Color32 = Color32::from_rgb(0x8a, 0x7a, 0x92);
 pub const ACCENT: Color32 = Color32::from_rgb(0x6d, 0x3f, 0x8f);
 /// Background of a simulator panel: the simulated environment, not part of the app.
 pub const SIM_BACKGROUND: Color32 = Color32::from_rgb(0xe6, 0xee, 0xeb);
-const RIM: Color32 = Color32::from_rgb(0x3a, 0x2a, 0x42);
 
 /// Text with a catalog variant: h2, h3, caption, or body (anything else).
 pub fn text(ui: &mut Ui, s: &str, variant: &str) {
@@ -65,12 +64,30 @@ pub fn boxed(ui: &mut Ui, salt: Option<&str>, fill: Option<Color32>, border: Opt
     let stroke = border.map(|c| Stroke::new(2.0, c)).unwrap_or(Stroke::NONE);
     match size {
         Some(sz) => {
+            // a radius of half the size or more makes a circle (or a pill), as in the QML targets
+            let radius = radius.min(sz.x.min(sz.y) / 2.0);
+            let id = ui.next_auto_id().with("boxed");
             let (rect, _) = ui.allocate_exact_size(sz, egui::Sense::hover());
             let p = ui.painter();
             p.rect_filled(rect, radius, fill.unwrap_or(Color32::TRANSPARENT));
             p.rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
-            let b = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::centered_and_justified(egui::Direction::TopDown));
-            ui.scope_builder(b, add);
+            // the content is centred vertically by the height it had in the previous frame
+            let last: f32 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(0.0);
+            let top = ((sz.y - last) / 2.0).max(0.0);
+            let inner = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, top), Vec2::new(sz.x, sz.y - top));
+            let b = egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Center));
+            let h = ui
+                .scope_builder(b, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    add(ui)
+                })
+                .response
+                .rect
+                .height();
+            if (h - last).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(id, h));
+                ui.ctx().request_repaint();
+            }
         }
         None => {
             let frame = egui::Frame::new()
@@ -95,17 +112,10 @@ pub fn placeholder(ui: &mut Ui, s: &str) {
     ui.label(RichText::new(s).italics().color(PLACEHOLDER));
 }
 
-/// A colour peg.
-pub fn swatch(ui: &mut Ui, colour: Color32, large: bool) {
-    let d = if large { 30.0 } else { 22.0 };
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(d), egui::Sense::hover());
-    ui.painter().circle(rect.center(), d / 2.0 - 0.75, colour, Stroke::new(1.5, RIM));
-}
-
-/// What a button shows: a text label or a colour peg.
+/// What a button shows: a text label, or a box of fixed size (a colour peg, for example).
 pub enum Content<'a> {
     Label(&'a str),
-    Swatch(Color32),
+    Boxed { fill: Option<Color32>, border: Option<Color32>, radius: f32, size: Vec2 },
 }
 
 /// Draws a button of the view and, when it is pressed, records the event its table entry sends.
@@ -131,11 +141,15 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
             };
             r
         }
-        Content::Swatch(c) => {
-            let r = ui.add_enabled(enabled, egui::Button::new("").min_size(Vec2::splat(46.0)));
-            let c = if enabled { c } else { c.gamma_multiply(0.35) };
-            let rim = if enabled { RIM } else { RIM.gamma_multiply(0.35) };
-            ui.painter().circle(r.rect.center(), 14.25, c, Stroke::new(1.5, rim));
+        Content::Boxed { fill, border, radius, size } => {
+            let r = ui.add_enabled(enabled, egui::Button::new("").min_size(size + Vec2::splat(16.0)));
+            let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.35) };
+            let rect = egui::Rect::from_center_size(r.rect.center(), size);
+            let radius = radius.min(size.x.min(size.y) / 2.0);
+            ui.painter().rect_filled(rect, radius, dim(fill.unwrap_or(Color32::TRANSPARENT)));
+            if let Some(b) = border {
+                ui.painter().rect_stroke(rect, radius, Stroke::new(2.0, dim(b)), egui::StrokeKind::Inside);
+            }
             r
         }
     };

@@ -54,7 +54,7 @@ nav a:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
 <header class="wrap" id="hero">
   <h1>A GUI program is a statechart, a record and some ports</h1>
   <p class="lede">A minimal formalism for describing existing programs as compositions of named parts, tested on nine programs in depth and thirty in outline, with a notation and a running reference interpreter. <b>Modes</b> go in a statechart, <b>everything else</b> goes in one typed record, the screen is a <b>pure function</b> of both, and the outside world is reached only through <b>ports</b>.</p>
-  <div class="demos"><a href="https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html">Play Mastermind: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/mastermind-egui/">Play Mastermind: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html">Play the touch HMI: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/hmi-egui/">Play the touch HMI: Rust + egui</a></div>
+  <div class="demos"><a href="https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html">Play Mastermind: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/mastermind-egui/">Play Mastermind: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html">Play the touch HMI: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/hmi-egui/">Play the touch HMI: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/blackjack-cpp/blackjack_app.html">Play Blackjack: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/blackjack-egui/">Play Blackjack: Rust + egui</a></div>
   <div class="hero">
     <div><div class="scroll" id="heroChart"><p class="cap">Loading the HMI example…</p></div>
     <p class="cap">The touch-HMI test case drawn as literal nesting: the session flow runs in parallel with the device link, the safety monitor and connectivity.</p></div>
@@ -113,7 +113,6 @@ pre.code{max-height:520px;overflow:auto}
 .device .v-list{display:flex;flex-direction:column;gap:6px;align-items:center}
 .device h4{margin:0;font:500 26px/1.1 "Inter Tight",sans-serif}.device h5{margin:0;font:600 18px/1.2 Inter,sans-serif}
 .device .cap2{font-size:13px;color:#6b5a74}.device .ph{font-size:14px;color:#8a7a92;font-style:italic}
-.peg{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid #3a2a42}.peg.large{width:30px;height:30px}
 .device button{background:#fff;border:1.5px solid #3a2a42;color:#22162a;border-radius:10px;padding:8px 12px;font:600 15px Inter,sans-serif;min-height:44px;cursor:default}
 .device button.primary{background:#22162a;color:#fff}.device button.borderless{border-color:transparent;background:none}
 .device button:disabled{opacity:.35}
@@ -121,10 +120,11 @@ pre.code{max-height:520px;overflow:auto}
 .vpctl input[type=range]{flex:1 1 200px;accent-color:#ff8fa3;min-height:44px}
 .steplbl{font-size:15px;margin:10px 0}.steplbl code{font-size:14px}
 </style>
-<section id="views"><div class="wrap">
-  <div class="md" data-md="content/08-views.md"></div>
+<section id="views"><div class="wrap md" data-md="content/08-views.md"></div></section>
+<section id="viewcomp"><div class="wrap">
+  <div class="md" data-md="content/08b-view-components.md"></div>
   <details open><summary>Replay: the neutral view, step by step</summary>
-    <p class="cap">Each frame is the view-model the interpreter recorded after one step, drawn by a 60-line renderer that reads only the view file and that frame. Buttons look disabled when their event is not enabled. Use the slider or arrow buttons.</p>
+    <p class="cap">Each frame is the view-model the interpreter recorded after one step, drawn by a 60-line renderer that reads only the expanded view file and that frame. Buttons look disabled when their event is not enabled. Use the slider or arrow buttons.</p>
     <div class="vpctl"><select id="vpSel" aria-label="Script"></select>
       <button type="button" class="copy" id="vpPrev" style="float:none">◀ Prev</button>
       <input type="range" id="vpRange" min="0" value="0" aria-label="Step">
@@ -218,7 +218,7 @@ const TABS=[
   {id:'start',label:'Start',secs:[['answers','Short answers'],['next','Decisions and next steps']]},
   {id:'theory',label:'Theory',secs:[['formalism','The formalism'],['boundaries','Boundaries'],['redux','Compared with Redux'],['reuse','Reuse ledger']]},
   {id:'evidence',label:'Evidence',secs:[['bench','Nine programs'],['coverage','Thirty programs']]},
-  {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['views','Views']]},
+  {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['views','View contract'],['viewcomp','View components']]},
   {id:'targets',label:'Targets',secs:[['qml','Python + QML'],['cpp','C++ + QML'],['egui','Rust + egui'],['nesting','Nested: the HMI'],['blackjack','Blackjack']]},
   {id:'about',label:'About',secs:[['assumptions','Assumptions'],['sources','Sources']]}];
 const t1=document.getElementById('tabs1'),t2=document.getElementById('tabs2'),hero=document.getElementById('hero');
@@ -322,18 +322,19 @@ async function notation(){
 }
 
 async function views(){
-  let cfg,view;try{cfg=await get('content/view-previews.json');view=await get(cfg.view)}catch(e){return}
-  document.getElementById('vpJson').textContent=JSON.stringify(view,null,1);
-  const C=Object.fromEntries(view.components.map(c=>[c.id,c]));
+  let cfg;try{cfg=await get('content/view-previews.json')}catch(e){return}
   const COL={red:'#e5484d',green:'#3dbb6b',blue:'#3e7bfa',yellow:'#f5c84c',white:'#ffffff',black:'#1a1a1a'};
   const paint=v=>{v=String(v??'');return v.startsWith('#')?v:(COL[v]||'transparent')};
   const walk=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a==null?a:a[k],o);
+  let C={},root='root';
   function render(vm){
     const res=(p,sc)=>p===''?sc:p.startsWith('/')?walk(vm,p):walk(sc,p);
-    const val=(x,sc)=>x&&typeof x==='object'&&'@path' in x?res(x['@path'],sc):x;
+    // a binding may carry a lookup table: String(value) -> result, else "else" or the value itself
+    const val=(x,sc)=>{if(!(x&&typeof x==='object'&&'@path' in x))return x;const v=res(x['@path'],sc);
+      if(!x.map)return v;const r=x.map[String(v)];return r!==undefined?r:('else' in x?x.else:v)};
     function node(id,sc){
       const c=C[id];if(!c)return '';
-      if(c.visible&&!val(c.visible,sc))return '';
+      if('visible' in c&&!val(c.visible,sc))return '';
       const kids=()=>{const ch=c.children;if(!ch)return '';
         if(Array.isArray(ch))return ch.map(k=>node(k,sc)).join('');
         const items=res(ch.path,sc)||[];
@@ -345,18 +346,17 @@ async function views(){
         case 'Text':{const t=c.formatString?c.formatString.replace(/\$\{([^}]+)\}/g,(_,p)=>String(res(p,sc)??'')):String(val(c.text,sc)??'');
           const st=c.color?` style="color:${esc(paint(val(c.color,sc)))}"`:'';
           return c.variant==='h2'?`<h4${st}>${esc(t)}</h4>`:c.variant==='h3'?`<h5${st}>${esc(t)}</h5>`:`<span class="${c.variant==='caption'?'cap2':''}"${st}>${esc(t)}</span>`}
-        case 'Box':{const px=v=>v==null?'':`${+val(v,sc)}px`;
+        case 'Box':{const px=v=>v==null?'':`${+val(v,sc)}px`,fixed=c.width!=null&&c.height!=null;
           const st=[c.fill&&`background:${paint(val(c.fill,sc))}`,c.border&&`border:2px solid ${paint(val(c.border,sc))}`,
             `border-radius:${px(c.radius)||0}`,c.width&&`width:${px(c.width)}`,c.height&&`height:${px(c.height)}`,
-            c.width&&c.height?'padding:0;justify-content:center':'padding:10px 12px'].filter(Boolean).join(';');
+            fixed?'padding:0;justify-content:center;gap:2px;box-sizing:border-box;flex:none':'padding:10px 12px'].filter(Boolean).join(';');
           return `<div class="v-col" style="${esc(st)}">${kids()}</div>`}
         case 'Button':{const ok=(c.checks||[]).every(k=>val(k,sc));
           return `<button type="button" class="${esc(c.variant||'')}" ${ok?'':'disabled'} tabindex="-1">${node(c.child,sc)}</button>`}
-        case 'Swatch':{const col=String(val(c.colour,sc));return `<span class="peg ${c.size==='large'?'large':''}" title="${esc(col)}" style="background:${COL[col]||'#ccc'}"></span>`}
         default:return '';
       }
     }
-    return node(view.root,null);
+    return node(root,null);
   }
   const sel=document.getElementById('vpSel'),rg=document.getElementById('vpRange');
   sel.innerHTML=cfg.previews.map((p,i)=>`<option value="${i}">${esc(p.label)}</option>`).join('');
@@ -366,9 +366,13 @@ async function views(){
     document.getElementById('vpDevice').innerHTML=render(f.vm);
     document.getElementById('vpLabel').innerHTML=`Step ${f.step} of ${frames.length-1}: <code>${esc(f.event)}</code> ${Object.keys(f.payload||{}).length?`<code>${esc(JSON.stringify(f.payload))}</code>`:''} <span class="src">from ${esc(f.source)}</span>`;
     const on=o=>Object.entries(o).filter(([,v])=>v).map(([k])=>k).join(', ')||'none';
-    document.getElementById('vpVm').innerHTML=[['/state (active)',on(f.vm.state)],['/enabled',on(f.vm.enabled)],...Object.entries(f.vm.data).map(([k,v])=>['/data/'+k,JSON.stringify(v)])].map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('');
+    document.getElementById('vpVm').innerHTML=[['/state (active)',on(f.vm.state)],['/enabled',on(f.vm.enabled)],...Object.entries(f.vm.data).map(([k,v])=>['/data/'+k,JSON.stringify(v)]),...Object.entries(f.vm.derived||{}).map(([k,v])=>['/derived/'+k,JSON.stringify(v)])].map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('');
   }
-  async function load(i){frames=await get(cfg.previews[i].frames);rg.max=frames.length-1;show(0)}
+  async function load(i){const p=cfg.previews[i];
+    const [src,x,fr]=await Promise.all([get(p.view),get(p.expanded),get(p.frames)]);
+    document.getElementById('vpJson').textContent=JSON.stringify(src,null,1);
+    C=Object.fromEntries(x.components.map(c=>[c.id,c]));root=x.root;
+    frames=fr;rg.max=frames.length-1;show(0)}
   sel.addEventListener('change',()=>load(+sel.value));
   rg.addEventListener('input',()=>show(+rg.value));
   document.getElementById('vpPrev').addEventListener('click',()=>show(Math.max(0,+rg.value-1)));

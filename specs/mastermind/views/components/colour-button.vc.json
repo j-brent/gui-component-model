@@ -1,0 +1,15 @@
+{
+ "name": "ColourButton",
+ "description": "A button that shows a peg of one colour and emits press.",
+ "imports": {"Peg": "peg.vc.json"},
+ "inputs": {
+  "colour": {"type": "colour"},
+  "enabled": {"type": "bool", "description": "bind to /enabled/<Event> so the button greys out when the event would not fire"}
+ },
+ "events": ["press"],
+ "root": "button",
+ "components": [
+  {"id": "button", "component": "Button", "child": "peg", "action": {"emit": "press"}, "checks": [{"@input": "enabled"}]},
+  {"id": "peg", "component": "Peg", "colour": {"@input": "colour"}, "size": 30}
+ ]
+}

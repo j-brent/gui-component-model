@@ -17,6 +17,15 @@ pub fn resolve<'a>(path: &str, vm: &'a Value, item: Option<&'a Value>) -> &'a Va
     base.pointer(&rest).unwrap_or(&NULL)
 }
 
+/// A binding's lookup table `{"map": {...}, "else": ...}` (rcm/view.py): the value as a string
+/// (as in a format string) is looked up; without a match the result is "else", or the value.
+pub fn lookup<'a>(v: &'a Value, table: &'a Value) -> &'a Value {
+    if let Some(r) = table.get("map").and_then(|m| m.get(show(v).as_str())) {
+        return r;
+    }
+    table.get("else").unwrap_or(v)
+}
+
 /// A binding is true when its value is truthy, as `Boolean(x)` in QML.
 pub fn truthy(v: &Value) -> bool {
     match v {

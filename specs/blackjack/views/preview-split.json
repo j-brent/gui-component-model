@@ -1,0 +1,997 @@
+[
+ {
+  "step": 0,
+  "event": "start",
+  "source": "init",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [],
+    "next": 0,
+    "hands": [],
+    "active": 0,
+    "dealer": []
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": true,
+    "Shuffling": false,
+    "PlayerTurn": false,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": true,
+    "Hit": false,
+    "Split": false,
+    "Stand": false
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [],
+     "dealer_total": 0,
+     "hands": []
+    }
+   }
+  }
+ },
+ {
+  "step": 1,
+  "event": "Deal",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [],
+    "next": 0,
+    "hands": [],
+    "active": 0,
+    "dealer": []
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": true,
+    "PlayerTurn": false,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": false,
+    "Split": false,
+    "Stand": false
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [],
+     "dealer_total": 0,
+     "hands": []
+    }
+   }
+  }
+ },
+ {
+  "step": 2,
+  "event": "Random.shuffled",
+  "source": "port:Random",
+  "payload": {
+   "order": [
+    46,
+    9,
+    33,
+    19,
+    2,
+    48,
+    21,
+    30
+   ]
+  },
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 4,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       }
+      ],
+      "result": "none"
+     }
+    ],
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ],
+    "active": 0
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": true,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": true,
+    "Split": true,
+    "Stand": true
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "hidden",
+       "suit": "clubs"
+      }
+     ],
+     "dealer_total": 10,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        }
+       ],
+       "total": 16,
+       "active": true,
+       "soft": false,
+       "result": "none",
+       "bust": false
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "step": 3,
+  "event": "Split",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 6,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "three",
+        "suit": "clubs"
+       }
+      ],
+      "result": "none"
+     },
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       },
+       {
+        "rank": "ten",
+        "suit": "spades"
+       }
+      ],
+      "result": "none"
+     }
+    ],
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ],
+    "active": 0
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": true,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": true,
+    "Split": false,
+    "Stand": true
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "hidden",
+       "suit": "clubs"
+      }
+     ],
+     "dealer_total": 10,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "three",
+         "suit": "clubs"
+        }
+       ],
+       "total": 11,
+       "active": true,
+       "soft": false,
+       "result": "none",
+       "bust": false
+      },
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        },
+        {
+         "rank": "ten",
+         "suit": "spades"
+        }
+       ],
+       "total": 18,
+       "soft": false,
+       "active": false,
+       "result": "none",
+       "bust": false
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "step": 4,
+  "event": "Split",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 6,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "three",
+        "suit": "clubs"
+       }
+      ],
+      "result": "none"
+     },
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       },
+       {
+        "rank": "ten",
+        "suit": "spades"
+       }
+      ],
+      "result": "none"
+     }
+    ],
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ],
+    "active": 0
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": true,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": true,
+    "Split": false,
+    "Stand": true
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "hidden",
+       "suit": "clubs"
+      }
+     ],
+     "dealer_total": 10,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "three",
+         "suit": "clubs"
+        }
+       ],
+       "total": 11,
+       "active": true,
+       "soft": false,
+       "result": "none",
+       "bust": false
+      },
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        },
+        {
+         "rank": "ten",
+         "suit": "spades"
+        }
+       ],
+       "total": 18,
+       "soft": false,
+       "active": false,
+       "result": "none",
+       "bust": false
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "step": 5,
+  "event": "Hit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 7,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "three",
+        "suit": "clubs"
+       },
+       {
+        "rank": "nine",
+        "suit": "diamonds"
+       }
+      ],
+      "result": "none"
+     },
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       },
+       {
+        "rank": "ten",
+        "suit": "spades"
+       }
+      ],
+      "result": "none"
+     }
+    ],
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ],
+    "active": 0
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": true,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": true,
+    "Split": false,
+    "Stand": true
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "hidden",
+       "suit": "clubs"
+      }
+     ],
+     "dealer_total": 10,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "three",
+         "suit": "clubs"
+        },
+        {
+         "rank": "nine",
+         "suit": "diamonds"
+        }
+       ],
+       "total": 20,
+       "active": true,
+       "soft": false,
+       "result": "none",
+       "bust": false
+      },
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        },
+        {
+         "rank": "ten",
+         "suit": "spades"
+        }
+       ],
+       "total": 18,
+       "soft": false,
+       "active": false,
+       "result": "none",
+       "bust": false
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "step": 6,
+  "event": "Stand",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 7,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "three",
+        "suit": "clubs"
+       },
+       {
+        "rank": "nine",
+        "suit": "diamonds"
+       }
+      ],
+      "result": "none"
+     },
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       },
+       {
+        "rank": "ten",
+        "suit": "spades"
+       }
+      ],
+      "result": "none"
+     }
+    ],
+    "active": 1,
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ]
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": true,
+    "DealerTurn": false,
+    "RoundOver": false
+   },
+   "enabled": {
+    "Deal": false,
+    "Hit": true,
+    "Split": false,
+    "Stand": true
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "hidden",
+       "suit": "clubs"
+      }
+     ],
+     "dealer_total": 10,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "three",
+         "suit": "clubs"
+        },
+        {
+         "rank": "nine",
+         "suit": "diamonds"
+        }
+       ],
+       "total": 20,
+       "soft": false,
+       "active": false,
+       "result": "none",
+       "bust": false
+      },
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        },
+        {
+         "rank": "ten",
+         "suit": "spades"
+        }
+       ],
+       "total": 18,
+       "active": true,
+       "soft": false,
+       "result": "none",
+       "bust": false
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "step": 7,
+  "event": "Hit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "deck": [
+     {
+      "rank": "eight",
+      "suit": "spades"
+     },
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "eight",
+      "suit": "hearts"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "three",
+      "suit": "clubs"
+     },
+     {
+      "rank": "ten",
+      "suit": "spades"
+     },
+     {
+      "rank": "nine",
+      "suit": "diamonds"
+     },
+     {
+      "rank": "five",
+      "suit": "hearts"
+     }
+    ],
+    "next": 8,
+    "hands": [
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "spades"
+       },
+       {
+        "rank": "three",
+        "suit": "clubs"
+       },
+       {
+        "rank": "nine",
+        "suit": "diamonds"
+       }
+      ],
+      "result": "win"
+     },
+     {
+      "cards": [
+       {
+        "rank": "eight",
+        "suit": "hearts"
+       },
+       {
+        "rank": "ten",
+        "suit": "spades"
+       },
+       {
+        "rank": "five",
+        "suit": "hearts"
+       }
+      ],
+      "result": "lose"
+     }
+    ],
+    "active": 2,
+    "dealer": [
+     {
+      "rank": "ten",
+      "suit": "clubs"
+     },
+     {
+      "rank": "seven",
+      "suit": "diamonds"
+     }
+    ]
+   },
+   "props": {},
+   "state": {
+    "Blackjack": true,
+    "WaitingForDeal": false,
+    "Shuffling": false,
+    "PlayerTurn": false,
+    "DealerTurn": false,
+    "RoundOver": true
+   },
+   "enabled": {
+    "Deal": true,
+    "Hit": false,
+    "Split": false,
+    "Stand": false
+   },
+   "children": {},
+   "derived": {
+    "table": {
+     "dealer": [
+      {
+       "rank": "ten",
+       "suit": "clubs"
+      },
+      {
+       "rank": "seven",
+       "suit": "diamonds"
+      }
+     ],
+     "dealer_total": 17,
+     "hands": [
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "spades"
+        },
+        {
+         "rank": "three",
+         "suit": "clubs"
+        },
+        {
+         "rank": "nine",
+         "suit": "diamonds"
+        }
+       ],
+       "total": 20,
+       "result": "win",
+       "soft": false,
+       "active": false,
+       "bust": false
+      },
+      {
+       "cards": [
+        {
+         "rank": "eight",
+         "suit": "hearts"
+        },
+        {
+         "rank": "ten",
+         "suit": "spades"
+        },
+        {
+         "rank": "five",
+         "suit": "hearts"
+        }
+       ],
+       "total": 23,
+       "result": "lose",
+       "bust": true,
+       "soft": false,
+       "active": false
+      }
+     ]
+    }
+   }
+  }
+ }
+]

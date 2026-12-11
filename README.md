@@ -15,3 +15,6 @@ Setup: `pip install -r requirements.txt`, then `python3 -m rcm all` and `python3
 
 Playable app: `python3 -m rcm gen-qml specs/mastermind/mastermind.yaml neutral apps/mastermind-qml`, then `python3 apps/mastermind-qml/main.py` (needs `PySide6`).
 Conformance through the UI: `python3 apps/mastermind-qml/main.py --replay specs/mastermind/scripts/win.yaml --golden specs/mastermind/golden/win.jsonl`.
+
+C++ app: `python3 -m rcm gen-cpp specs/mastermind/mastermind.yaml neutral apps/mastermind-cpp`, `cmake -S apps/mastermind-cpp -B build && cmake --build build`, then `./build/mastermind_app`.
+C++ conformance: `python3 tests/test_cpp_target.py build`.

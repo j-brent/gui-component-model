@@ -31,9 +31,14 @@
 1. **A QML generator** and a Python + Qt host; Mastermind is playable.
 2. **Conformance through the UI:** both golden traces reproduced by clicking the generated buttons.
 
+# Done in round six
+
+1. **A C++ target:** a C++ engine (the same step rule), a C++ Qt host, and CEL translated to typed C++ through the official checked syntax tree.
+2. **The same `Main.qml`** runs on both targets; the C++ app reproduces both golden traces by clicking its buttons.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. A C++/QML host for the same generated QML, then Rust + egui.
+4. Nested components in the C++ engine, so the HMI can be generated; then Rust + egui.

@@ -6,6 +6,7 @@
                                                     compare with (or rewrite) a golden trace
   python -m rcm all    [--update]                   verify every specs/*/scripts/*.yaml
   python -m rcm gen-qml SPEC.yaml VIEW OUT_DIR       generate a Python + QML app from a view
+  python -m rcm gen-cpp SPEC.yaml VIEW OUT_DIR       generate a C++/QML app (CMake project)
   python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
                                                     record the view-model after every step
 """
@@ -98,6 +99,15 @@ def main(argv):
         from .gen_qml import generate
         out = generate(args[0], args[1], args[2])
         print(f"generated {out}/Main.qml, main.py, clickmap.json")
+        return 0
+    if cmd == "gen-cpp":
+        from .gen_cpp import generate
+        out, report, native = generate(args[0], args[1], args[2])
+        print(f"generated {out}")
+        for name, how in report:
+            print(f"  {name:<14} {how}")
+        if native:
+            print("the implementer provides: " + ", ".join(native) + " (see generated/*_native.hpp)")
         return 0
     if cmd == "preview":
         from .view import preview

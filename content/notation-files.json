@@ -38,6 +38,18 @@
     {
       "label": "qt_host.py (written once)",
       "path": "rcm/hosts/qt_host.py"
+    },
+    {
+      "label": "mastermind_spec.cpp (generated)",
+      "path": "apps/mastermind-cpp/generated/mastermind_spec.cpp"
+    },
+    {
+      "label": "mastermind.cpp (native C++, by hand)",
+      "path": "specs/mastermind/native/mastermind.cpp"
+    },
+    {
+      "label": "engine.cpp (written once)",
+      "path": "rcm/hosts/cpp/engine.cpp"
     }
   ],
   "traces": [

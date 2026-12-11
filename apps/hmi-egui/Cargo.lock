@@ -1813,6 +1813,7 @@ name = "rcm_engine"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "egui",
  "js-sys",
  "serde",
  "serde_json",

@@ -1,0 +1,112 @@
+"""Command line for the reference interpreter.
+
+  python -m rcm check  SPEC.yaml                    validate and print the state tree
+  python -m rcm run    SPEC.yaml SCRIPT.yaml        run a script, print the trace
+  python -m rcm verify SPEC.yaml SCRIPT.yaml GOLDEN.jsonl [--update]
+                                                    compare with (or rewrite) a golden trace
+  python -m rcm all    [--update]                   verify every specs/*/scripts/*.yaml
+"""
+import json
+import sys
+from pathlib import Path
+
+from .runtime import ComponentDef, Runtime, load_yaml
+
+
+def tree(d, n=None, ind=""):
+    n = n or d.root
+    tag = {"xor": "", "and": " (parallel)", "atomic": ""}[n.kind]
+    extra = f"  [component {n.component}]" if n.component else ""
+    lines = [f"{ind}{n.name}{tag}{extra}"]
+    for c in n.children:
+        mark = "*" if n.kind == "xor" and c.name == n.initial else " "
+        lines += tree(d, c, ind + "  " + mark)
+    return lines
+
+
+def run(spec, script):
+    rt = Runtime(spec)
+    fails = []
+    for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
+        if "view" in step:
+            rt.send(step["view"], step.get("with"), "view")
+        elif "port" in step:
+            rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
+        elif "advance" in step:
+            rt.advance(step["advance"])
+        elif "expect" in step:
+            e = step["expect"]
+            for s in e.get("in", []):
+                if not rt.is_in(rt.root, s):
+                    fails.append(f"script step {i}: expected to be in {s}; config {rt.snapshot()}")
+            for s in e.get("not_in", []):
+                if rt.is_in(rt.root, s):
+                    fails.append(f"script step {i}: expected not to be in {s}")
+            for k, v in (e.get("data") or {}).items():
+                path, _, field = k.rpartition("/")
+                got = (rt.data(path) or {}).get(field)
+                if got != v:
+                    fails.append(f"script step {i}: data {k} = {got!r}, expected {v!r}")
+    for s in rt.trace:
+        if s.get("violations"):
+            fails.append(f"trace step {s['step']}: invariant violated: {s['violations']}")
+    return rt.trace, fails
+
+
+def verify(spec, script, golden, update=False):
+    trace, fails = run(spec, script)
+    text = "".join(json.dumps(s, sort_keys=True) + "\n" for s in trace)
+    g = Path(golden)
+    if update or not g.exists():
+        g.parent.mkdir(parents=True, exist_ok=True)
+        g.write_text(text)
+        status = "written"
+    elif g.read_text() == text:
+        status = "matches golden"
+    else:
+        old = g.read_text().splitlines()
+        new = text.splitlines()
+        k = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))
+        fails.append(f"differs from golden at step {k}:\n    golden: {old[k] if k < len(old) else '<end>'}\n    run:    {new[k] if k < len(new) else '<end>'}")
+        status = "DIFFERS"
+    return status, fails, len(trace)
+
+
+def main(argv):
+    cmd, *args = argv or ["all"]
+    update = "--update" in args
+    args = [a for a in args if a != "--update"]
+    if cmd == "check":
+        print("\n".join(tree(ComponentDef(args[0]))))
+        return 0
+    if cmd == "run":
+        trace, fails = run(args[0], args[1])
+        for s in trace:
+            print(json.dumps(s, sort_keys=True))
+        print("\n".join(fails), file=sys.stderr)
+        return 1 if fails else 0
+    if cmd == "verify":
+        status, fails, n = verify(args[0], args[1], args[2], update)
+        print(f"{status} ({n} steps)")
+        print("\n".join(fails), file=sys.stderr)
+        return 1 if fails else 0
+    if cmd == "all":
+        root = Path(__file__).resolve().parent.parent / "specs"
+        bad = 0
+        for spec_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+            spec = spec_dir / f"{spec_dir.name}.yaml"
+            for script in sorted((spec_dir / "scripts").glob("*.yaml")):
+                golden = spec_dir / "golden" / (script.stem + ".jsonl")
+                status, fails, n = verify(spec, script, golden, update)
+                ok = "ok  " if not fails else "FAIL"
+                print(f"{ok} {spec_dir.name}/{script.stem}: {status}, {n} steps")
+                for f in fails:
+                    print("     " + f)
+                bad += bool(fails)
+        return 1 if bad else 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

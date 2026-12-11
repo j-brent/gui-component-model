@@ -1,0 +1,19 @@
+component: Rules
+data: {n: {type: int, init: 0}, m: {type: int, init: 0}}
+events: {Go: {}, Clash: {}, Leave: {}}
+functions: {incN: "n += 1", incM: "m += 1"}
+implementation: {python: rules.py}
+root:
+  parallel: true
+  states:
+    A:
+      states:
+        A1:
+          after: {ms: 1000, do: incM, to: A2}
+          on: {Leave: {to: A2}, Clash: {do: incN}}
+        A2:
+          on: {Go: {to: A1}}
+    B:
+      states:
+        B1:
+          on: {Clash: {do: incN}}

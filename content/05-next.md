@@ -1,16 +1,22 @@
-# Open decisions for you
+# Decisions so far
 
-These are the choices I could not settle from the research. Each changes what gets built next.
+| # | Question | Layer | Decision |
+|---|---|---|---|
+| 1 | Where does data live? | Model | In the model. A component's record is part of its state; environments only render and run ports. |
+| 2 | One view function or one per state? | Environment | Not a model question. The model only says the view is a function of (configuration, data). |
+| 3 | SCXML or our own notation? | Notation | Our own minimal notation first (v0); map to SCXML later as one target. |
+| 4 | Can components share data? | Model | No. Strict ownership: props down, events up. |
 
-1. **Where does data live: in the core or in the host?** watch-me keeps values in the host and has the chart send `model.increment`. The model above keeps data in the core. Core-side data puts all behaviour in one replayable trace. Host-side data keeps the chart language simple (SCXML's datamodel is weak). I recommend core-side.
-2. **One view function, or a view fragment per state?** Per-state fragments make the screen structure follow the statechart nesting, which suits HMIs. A single function is simpler for canvas apps. Both can coexist.
-3. **Notation.** Plain SCXML plus a data schema and a port list, or a small notation of your own like the Mastermind sheet. SCXML has tools and Qt support; it is verbose and its datamodel is ECMAScript.
-4. **How strict is "no shared data"?** Strict message passing between components is clean but makes, for example, a selection that several panels read slightly awkward. Read-only props passed down is the proposed compromise.
+# Done in round two
 
-# Suggested next steps
+1. **Notation v0**, with Mastermind and the HMI workout flow written in it.
+2. **A Python reference interpreter** for the step rule: statechart selection, eventless transitions, timers scoped to states, Nest and Wire between components, the region write-conflict rule, invariants, and scripted ports.
+3. **Golden traces** for both specs, plus a runner that compares a new run with them. A future C++/Qt implementation passes if it produces the same traces.
+4. **A 30-program coverage sample**, scored at outline depth.
 
-1. Fix the notation for one component. Write Mastermind and the HMI workout flow in it.
-2. A Python reference interpreter for the step rule (about 300 lines): statechart selection, actions, timers scoped to states, a fake adapter per port, trace output.
-3. Trace conformance, as in watch-me's `verify.py`: the same event script must give the same trace in Python and in C++/Qt.
-4. Then a C++/Qt host: the chart through Qt SCXML or a small generated `switch`, data as a plain struct, the view in QML bound to it.
-5. In parallel, the 30-program coverage sample.
+# Next steps
+
+1. A C++/Qt environment for the same two specs, checked against the golden traces.
+2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
+3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
+4. Decide whether guard and action bodies should become portable too, through a small expression language, instead of being written once per language.

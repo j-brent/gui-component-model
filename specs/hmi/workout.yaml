@@ -1,0 +1,59 @@
+# Notation v0 — the workout itself, nested in Machine's Workout state.
+component: Workout
+doc: Counts reps per set, rests between sets, pauses on request or on a safety stop.
+
+props:
+  program: Program             # {name, sets, reps, kg}
+  safe: bool                   # parent's Safety region is Normal
+
+data:
+  set:  {type: int, init: 0}
+  reps: {type: int, init: 0}
+  peak: {type: number, init: 0}
+  log:  {type: "list<SetLog>", init: []}
+
+events:                        # from the view, or told by the parent
+  Pause:  {}
+  Resume: {}
+
+outputs:
+  finished: {log: "list<SetLog>"}
+
+ports:
+  Device:
+    commands: {engage: {}, release: {}}
+    events:   {repDone: {}, telemetry: {force: number}}
+
+functions:
+  trackPeak:       "peak := max(peak, ev.force)"
+  countRep:        "reps += 1"
+  setDone:         "reps >= props.program.reps"
+  lastSet:         "setDone and set + 1 >= props.program.sets"
+  closeSet:        "log += {set, reps, peak}; set += 1; reps, peak := 0, 0"
+  finishedPayload: "-> {log}"
+  safe:            "props.safe"
+implementation: {python: workout.py}
+
+root:
+  initial: Active
+  states:
+    Active:
+      initial: Countdown
+      on:
+        Pause: {do: {emit: Device.release}, to: Paused}
+      states:
+        Countdown:
+          after: {ms: 3000, do: {emit: Device.engage}, to: Set}
+        Set:
+          on:
+            Device.telemetry: {do: trackPeak}
+            Device.repDone:   {do: countRep}
+          always:
+            - {if: lastSet, do: [closeSet, {emit: Device.release}], to: Finished}
+            - {if: setDone, do: [closeSet, {emit: Device.release}], to: Rest}
+        Rest:
+          after: {ms: 30000, to: Countdown}
+    Paused:
+      on: {Resume: {if: safe, to: Active}}   # found by invariant setOnlyWhenSafe
+    Finished:
+      entry: {output: finished, with: finishedPayload}

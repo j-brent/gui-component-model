@@ -16,4 +16,7 @@ A distinction becomes a control state only if it changes one of three things: wh
 It has six primitives: event, state, data, transition, view and port. It has one step rule and four ways to compose. Everything else is either a derived pattern or left out: history, choice pseudostates, deferred events, do-activities, SCXML `invoke`. Each item in *Reuse ledger* says where it came from and what was left behind.
 
 **Does it cover 60–80% of programs?**
-All nine test programs fit, from a digital watch to a platformer, though three needed a named pattern on top of the core. I can't honestly put a percentage on "programs in the wild" from nine samples. *Coverage and limits* gives the kinds of program it does not handle well, and a cheap way to measure coverage properly.
+A hand-picked sample of 30 programs across desktop, mobile, web and embedded was scored at outline depth. 26 fit, 16 of them with a named pattern. The four that didn't are VS Code, Blender, Google Docs and Figma; they show the two missing ideas, *hosted code* and *collaborative merge*. Because the sample was chosen and scored by hand, treat 26/30 as an upper bound. *Coverage and limits* has the full table.
+
+**Does it run?**
+Yes. Notation v0, a Python reference interpreter and golden traces exist for Mastermind and the touch HMI. Writing the HMI already caught one real design bug through an invariant. See *Notation and interpreter*.

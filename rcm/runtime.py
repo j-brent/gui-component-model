@@ -1,0 +1,554 @@
+"""Reference interpreter for notation v0 of the reactive component model.
+
+One component = statechart + data record + named pure functions + ports.
+The step rule follows content/02-formalism.md and content/02b-boundaries.md:
+run to completion, inner-first selection, guards on the pre-step state,
+exit deepest-first, enter outermost-first, eventless transitions until stable,
+timers owned by states, region write conflicts are errors.
+"""
+from __future__ import annotations
+
+import copy
+import heapq
+import importlib.util
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+
+class _Loader(yaml.SafeLoader):
+    """YAML 1.2-style booleans: only true/false, so `on:` and `off` stay strings."""
+
+
+_Loader.yaml_implicit_resolvers = {
+    k: [(tag, rx) for tag, rx in v if tag != "tag:yaml.org,2002:bool"]
+    for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.add_implicit_resolver("tag:yaml.org,2002:bool", __import__("re").compile(r"^(?:true|false)$"), list("tf"))
+
+
+def load_yaml(text):
+    return yaml.load(text, Loader=_Loader)
+
+
+class SpecError(Exception):
+    pass
+
+
+class RunError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- spec model
+
+@dataclass
+class Node:
+    name: str
+    kind: str                       # atomic | xor | and
+    parent: "Node | None"
+    order: int
+    depth: int
+    children: list = field(default_factory=list)
+    initial: str | None = None
+    entry: list = field(default_factory=list)
+    exit: list = field(default_factory=list)
+    after: list = field(default_factory=list)
+    on: dict = field(default_factory=dict)
+    always: list = field(default_factory=list)
+    component: str | None = None
+    props: str | None = None
+
+    def ancestors(self):
+        n = self.parent
+        while n:
+            yield n
+            n = n.parent
+
+    def is_desc_of(self, other):
+        return any(a is other for a in self.ancestors())
+
+
+def _branches(v):
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def _actions(v):
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+class ComponentDef:
+    def __init__(self, path: Path, cache: dict | None = None):
+        self.path = Path(path)
+        spec = load_yaml(self.path.read_text())
+        self.spec = spec
+        self.name = spec["component"]
+        self.data_init = {k: v.get("init") for k, v in (spec.get("data") or {}).items()}
+        self.events = set((spec.get("events") or {}).keys())
+        self.outputs = set((spec.get("outputs") or {}).keys())
+        self.ports = spec.get("ports") or {}
+        self.port_events = {f"{p}.{e}" for p, d in self.ports.items() for e in (d.get("events") or {})}
+        self.port_commands = {f"{p}.{c}" for p, d in self.ports.items() for c in (d.get("commands") or {})}
+        self.contracts = spec.get("functions") or {}
+        self.invariants = spec.get("invariants") or {}
+        impl = (spec.get("implementation") or {}).get("python")
+        self.fns = {}
+        if impl:
+            p = self.path.parent / impl
+            s = importlib.util.spec_from_file_location(f"fns_{self.name}", p)
+            mod = importlib.util.module_from_spec(s)
+            s.loader.exec_module(mod)
+            self.fns = {k: getattr(mod, k) for k in self.contracts if hasattr(mod, k)}
+        cache = cache if cache is not None else {}
+        self.children_defs = {}
+        for cname, cpath in (spec.get("components") or {}).items():
+            full = (self.path.parent / cpath).resolve()
+            if full not in cache:
+                cache[full] = ComponentDef(full, cache)
+            self.children_defs[cname] = cache[full]
+        self.nodes: dict[str, Node] = {}
+        self._order = 0
+        self.root = self._build(self.name, spec["root"], None, 0)
+        self._validate()
+
+    # build the node tree; state names are unique within a component
+    def _build(self, name, d, parent, depth):
+        d = d or {}
+        if name in self.nodes:
+            raise SpecError(f"{self.name}: duplicate state name '{name}'")
+        kids = d.get("states") or {}
+        kind = "and" if d.get("parallel") else ("xor" if kids else "atomic")
+        n = Node(name, kind, parent, self._order, depth)
+        self._order += 1
+        self.nodes[name] = n
+        n.initial = d.get("initial")
+        n.entry = _actions(d.get("entry"))
+        n.exit = _actions(d.get("exit"))
+        n.after = _branches(d.get("after"))
+        n.on = {ev: _branches(b) for ev, b in (d.get("on") or {}).items()}
+        n.always = _branches(d.get("always"))
+        n.component = d.get("component")
+        n.props = d.get("props")
+        for cname, cd in kids.items():
+            n.children.append(self._build(cname, cd, n, depth + 1))
+        if n.kind == "xor" and not n.initial:
+            n.initial = n.children[0].name
+        return n
+
+    def _validate(self):
+        errs = []
+        child_outputs = set()
+        for n in self.nodes.values():
+            if n.kind == "xor" and n.initial not in [c.name for c in n.children]:
+                errs.append(f"{n.name}: initial '{n.initial}' is not a child")
+            if n.component:
+                cd = self.children_defs.get(n.component)
+                if not cd:
+                    errs.append(f"{n.name}: unknown component '{n.component}'")
+                else:
+                    child_outputs |= {f"{n.name}.{o}" for o in cd.outputs}
+        known_events = self.events | self.port_events | child_outputs | set(self.spec.get("internal") or [])
+        for n in self.nodes.values():
+            for ev, bs in n.on.items():
+                if ev not in known_events:
+                    errs.append(f"{n.name}: event '{ev}' is not declared")
+                for b in bs:
+                    errs += self._check_branch(n, b)
+            for b in n.always + n.after:
+                errs += self._check_branch(n, b)
+            for a in n.entry + n.exit:
+                errs += self._check_action(n, a)
+        for name, c in self.invariants.items():
+            errs += self._check_cond(f"invariant {name}", c, allow_paths=True)
+        if errs:
+            raise SpecError(f"{self.name}:\n  " + "\n  ".join(errs))
+
+    def _check_branch(self, n, b):
+        errs = []
+        if "to" in b and b["to"] not in self.nodes:
+            errs.append(f"{n.name}: target '{b['to']}' does not exist")
+        if "if" in b:
+            errs += self._check_cond(n.name, b["if"])
+        for a in _actions(b.get("do")):
+            errs += self._check_action(n, a)
+        return errs
+
+    def _check_fn(self, where, f):
+        if f not in self.contracts:
+            return [f"{where}: function '{f}' has no contract in 'functions'"]
+        if f not in self.fns:
+            return [f"{where}: function '{f}' is not implemented"]
+        return []
+
+    def _check_cond(self, where, c, allow_paths=False):
+        if isinstance(c, str):
+            return self._check_fn(where, c)
+        (k, v), = c.items()
+        if k == "in":
+            if "/" in v and allow_paths:
+                return []
+            return [] if v in self.nodes else [f"{where}: In('{v}') names no state"]
+        if k in ("all", "any", "implies"):
+            return [e for x in v for e in self._check_cond(where, x, allow_paths)]
+        if k == "not":
+            return self._check_cond(where, v, allow_paths)
+        return [f"{where}: unknown condition '{k}'"]
+
+    def _check_action(self, n, a):
+        if isinstance(a, str):
+            return self._check_fn(n.name, a)
+        errs = []
+        if "emit" in a and a["emit"] not in self.port_commands:
+            errs.append(f"{n.name}: emit '{a['emit']}' is not a declared port command")
+        if "output" in a and a["output"] not in self.outputs:
+            errs.append(f"{n.name}: output '{a['output']}' is not declared")
+        if "tell" in a and (a["tell"] not in self.nodes or not self.nodes[a["tell"]].component):
+            errs.append(f"{n.name}: tell '{a['tell']}' is not a state holding a component")
+        w = a.get("with")
+        if isinstance(w, str):
+            errs += self._check_fn(n.name, w)
+        return errs
+
+
+# ---------------------------------------------------------------- runtime
+
+@dataclass
+class Event:
+    name: str
+    payload: dict
+    source: str
+    timer: tuple | None = None      # (state, index, generation)
+
+
+class Ctx:
+    def __init__(self, comp, ev):
+        self.ev = ev.payload if ev else {}
+        self.props = comp.props
+        self._c = comp
+
+    def in_(self, state):
+        return state in self._c.active
+
+
+class Comp:
+    def __init__(self, d: ComponentDef, rt, parent=None, at=None, props=None):
+        self.d, self.rt, self.parent, self.at = d, rt, parent, at
+        self.path = (parent.path + "/" if parent and parent.path else "") + (at or "")
+        self.data = copy.deepcopy(d.data_init)
+        self.props = props or {}
+        self.active: set[str] = set()
+        self.gen: dict[str, int] = {}
+        self.children: dict[str, Comp] = {}
+        self.queue: list[Event] = []
+        self.alive = True
+
+    # -- conditions and actions
+    def cond(self, c, ev):
+        if isinstance(c, str):
+            return bool(self.d.fns[c](copy.deepcopy(self.data), Ctx(self, ev)))
+        (k, v), = c.items()
+        if k == "in":
+            return self.rt.is_in(self, v)
+        if k == "all":
+            return all(self.cond(x, ev) for x in v)
+        if k == "any":
+            return any(self.cond(x, ev) for x in v)
+        if k == "not":
+            return not self.cond(v, ev)
+        if k == "implies":
+            return (not self.cond(v[0], ev)) or self.cond(v[1], ev)
+        raise RunError(k)
+
+    def payload(self, w, ev):
+        if w is None:
+            return {}
+        if isinstance(w, str):
+            return self.d.fns[w](copy.deepcopy(self.data), Ctx(self, ev))
+        return copy.deepcopy(w)
+
+    def act(self, a, ev, writes):
+        rt = self.rt
+        if isinstance(a, str):
+            new = self.d.fns[a](copy.deepcopy(self.data), Ctx(self, ev))
+            if not isinstance(new, dict) or set(new) != set(self.data):
+                raise RunError(f"{self.d.name}.{a} must return the whole data record")
+            for k in new:
+                if new[k] != self.data[k]:
+                    writes.add(k)
+                    rt.changed.setdefault(self.path or "", {})[k] = new[k]
+            self.data = new
+        elif "emit" in a:
+            port, cmd = a["emit"].split(".", 1)
+            rt.step["commands"].append({"from": self.path or self.d.name, "port": port, "cmd": cmd,
+                                        "payload": self.payload(a.get("with"), ev)})
+        elif "raise" in a:
+            self.queue.append(Event(a["raise"], self.payload(a.get("with"), ev), "internal"))
+        elif "output" in a:
+            p = self.payload(a.get("with"), ev)
+            if self.parent:
+                self.parent.queue.append(Event(f"{self.at}.{a['output']}", p, f"child:{self.at}"))
+            else:
+                rt.step["outputs"].append({"name": a["output"], "payload": p})
+        elif "tell" in a:
+            ch = self.children.get(a["tell"])
+            if ch:
+                ch.queue.append(Event(a["event"], self.payload(a.get("with"), ev), f"parent:{self.path or self.d.name}"))
+        else:
+            raise RunError(f"unknown action {a}")
+
+    # -- entering and exiting
+    def enter(self, n: Node, ev):
+        self.active.add(n.name)
+        self.gen[n.name] = self.gen.get(n.name, 0) + 1
+        writes = set()
+        for a in n.entry:
+            self.act(a, ev, writes)
+        for i, b in enumerate(n.after):
+            self.rt.schedule(self, n.name, i, b["ms"], self.gen[n.name])
+        if n.component:
+            props = self.payload(n.props, ev) if n.props else {}
+            ch = Comp(self.d.children_defs[n.component], self.rt, self, n.name, props)
+            self.children[n.name] = ch
+            ch.start()
+
+    def exit(self, n: Node, ev):
+        if n.component and n.name in self.children:
+            self.children.pop(n.name).stop()
+        writes = set()
+        for a in n.exit:
+            self.act(a, ev, writes)
+        self.active.discard(n.name)
+        self.gen[n.name] = self.gen.get(n.name, 0) + 1     # invalidates its timers
+
+    def default_set(self, n: Node, out: list):
+        out.append(n)
+        if n.kind == "xor":
+            self.default_set(self.d.nodes[n.initial], out)
+        elif n.kind == "and":
+            for c in n.children:
+                self.default_set(c, out)
+
+    def start(self):
+        nodes = []
+        self.default_set(self.d.root, nodes)
+        for n in nodes:
+            self.enter(n, None)
+        self.settle()
+
+    def stop(self):
+        for name in list(self.children):
+            self.children.pop(name).stop()
+        for n in sorted((self.d.nodes[s] for s in self.active), key=lambda n: (-n.depth, -n.order)):
+            for a in n.exit:
+                self.act(a, None, set())
+        self.active.clear()
+        self.alive = False
+
+    # -- selection and execution
+    def atomics(self):
+        return sorted((self.d.nodes[s] for s in self.active if self.d.nodes[s].kind == "atomic"), key=lambda n: n.order)
+
+    def domain(self, src: Node, tgt: Node):
+        for a in src.ancestors():
+            if a.kind == "xor" and tgt.is_desc_of(a):
+                return a
+        return None     # the component root
+
+    def exit_set(self, src, b):
+        if "to" not in b:
+            return set()
+        dom = self.domain(src, self.d.nodes[b["to"]])
+        return {s for s in self.active if dom is None and self.d.nodes[s] is not self.d.root
+                or dom is not None and self.d.nodes[s].is_desc_of(dom)}
+
+    def select(self, ev):
+        chosen, seen, exits = [], set(), set()
+        for a in self.atomics():
+            for s in [a, *a.ancestors()]:
+                if ev is None:
+                    bs = s.always
+                elif ev.timer:
+                    bs = [s.after[ev.timer[1]]] if s.name == ev.timer[0] else []
+                else:
+                    bs = s.on.get(ev.name, [])
+                hit = next((b for b in bs if "if" not in b or self.cond(b["if"], ev)), None)
+                if hit is not None:
+                    key = (s.name, id(hit))
+                    if key not in seen:
+                        seen.add(key)
+                        ex = self.exit_set(s, hit)
+                        if not (ex & exits):
+                            chosen.append((s, hit))
+                            exits |= ex
+                    break
+        return chosen
+
+    def execute(self, chosen, ev):
+        exits = set()
+        for s, b in chosen:
+            exits |= self.exit_set(s, b)
+        for n in sorted((self.d.nodes[x] for x in exits), key=lambda n: (-n.depth, -n.order)):
+            self.exit(n, ev)
+        all_writes = set()
+        for s, b in chosen:
+            writes = set()
+            for a in _actions(b.get("do")):
+                self.act(a, ev, writes)
+            clash = writes & all_writes
+            if clash:
+                raise RunError(f"{self.d.name}: two transitions in one step wrote {sorted(clash)}")
+            all_writes |= writes
+            tgt = b.get("to")
+            self.rt.step["fired"].append(f"{(self.path + ': ') if self.path else ''}{s.name} -> {tgt or '(internal)'}")
+        enter = []
+        for s, b in chosen:
+            if "to" not in b:
+                continue
+            tgt = self.d.nodes[b["to"]]
+            dom = self.domain(s, tgt)
+            path = [tgt]
+            for a in tgt.ancestors():
+                if a is dom:
+                    break
+                path.insert(0, a)
+            if dom is None:
+                path = [n for n in path if n is not self.d.root]
+            for n in path[:-1]:
+                enter.append(n)
+                if n.kind == "and":
+                    for c in n.children:
+                        if c not in path:
+                            self.default_set(c, enter)
+            self.default_set(tgt, enter)
+        done = set()
+        for n in sorted(enter, key=lambda n: (n.depth, n.order)):
+            if n.name not in self.active and n.name not in done:
+                done.add(n.name)
+                self.enter(n, ev)
+
+    def settle(self):
+        for _ in range(100):
+            ch = self.select(None)
+            if not ch:
+                return
+            self.execute(ch, None)
+        raise RunError(f"{self.d.name}: eventless transitions do not settle")
+
+    def macrostep(self, ev):
+        ch = self.select(ev)
+        if ch:
+            self.execute(ch, ev)
+        self.settle()
+        for name, child in self.children.items():
+            n = self.d.nodes[name]
+            if n.props:
+                child.props = self.payload(n.props, None)
+
+    def accepts(self, name):
+        return name in self.d.events or name in self.d.port_events
+
+    def config(self):
+        return [n.name for n in self.atomics()]
+
+
+class Runtime:
+    def __init__(self, spec_path):
+        self.d = ComponentDef(spec_path)
+        self.now = 0
+        self.timers = []
+        self.seq = 0
+        self.trace = []
+        self.step = None
+        self.changed = {}
+        self._begin("start", {}, "init")
+        self.root = Comp(self.d, self)
+        self.root.start()
+        self._drain()
+        self._end()
+
+    # -- clock
+    def schedule(self, comp, state, idx, ms, gen):
+        self.seq += 1
+        heapq.heappush(self.timers, (self.now + ms, self.seq, comp, state, idx, gen))
+
+    def advance(self, ms):
+        target = self.now + ms
+        while self.timers and self.timers[0][0] <= target:
+            due, _, comp, state, idx, gen = heapq.heappop(self.timers)
+            self.now = due
+            if comp.alive and state in comp.active and comp.gen.get(state) == gen:
+                self._begin(f"after {state}", {}, "timer")
+                comp.macrostep(Event(f"after:{state}", {}, "timer", (state, idx, gen)))
+                self._drain()
+                self._end()
+        self.now = target
+
+    # -- external input
+    def send(self, name, payload=None, source="view"):
+        self._begin(name, payload or {}, source)
+        ev = Event(name, payload or {}, source)
+        hit = []
+        self._deliver(self.root, ev, hit)
+        if not hit:
+            self.step["ignored"] = True
+        self._drain()
+        self._end()
+
+    def _deliver(self, comp, ev, hit):
+        for ch in list(comp.children.values()):
+            self._deliver(ch, ev, hit)
+        if comp.alive and comp.accepts(ev.name):
+            hit.append(comp.path)
+            comp.macrostep(ev)
+
+    def _all(self, comp=None):
+        comp = comp or self.root
+        yield comp
+        for ch in list(comp.children.values()):
+            yield from self._all(ch)
+
+    def _drain(self):
+        for _ in range(1000):
+            pending = [c for c in self._all() if c.queue]
+            if not pending:
+                return
+            c = pending[0]
+            c.macrostep(c.queue.pop(0))
+        raise RunError("internal events do not settle")
+
+    # -- queries
+    def is_in(self, comp, ref):
+        if "/" not in ref:
+            return ref in comp.active
+        child, rest = ref.split("/", 1)
+        ch = comp.children.get(child)
+        return bool(ch) and self.is_in(ch, rest)
+
+    def snapshot(self):
+        return {c.path or "": c.config() for c in self._all()}
+
+    def data(self, path=""):
+        for c in self._all():
+            if (c.path or "") == path:
+                return c.data
+        return None
+
+    # -- trace
+    def _begin(self, name, payload, source):
+        self.step = {"step": len(self.trace), "t": self.now, "event": name, "source": source,
+                     "payload": payload, "fired": [], "commands": [], "outputs": []}
+        self.changed = {}
+
+    def _end(self):
+        s = self.step
+        s["changed"] = self.changed
+        s["config"] = self.snapshot()
+        bad = [n for n, c in self.d.invariants.items() if not self.root.cond(c, None)]
+        if bad:
+            s["violations"] = bad
+        self.trace.append(json.loads(json.dumps(s, sort_keys=True)))

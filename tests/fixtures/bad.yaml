@@ -1,0 +1,5 @@
+component: Bad
+events: {Go: {}}
+root:
+  states:
+    S: {on: {Typo: {to: T}, Go: {to: Nowhere}}}

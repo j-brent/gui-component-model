@@ -1,0 +1,134 @@
+# Notation v0 — touch HMI for strength-training equipment (generic).
+component: Machine
+doc: Kiosk session flow running in parallel with the device link, the safety monitor and connectivity.
+
+data:
+  user:    {type: "User?",          init: null}
+  program: {type: "Program?",       init: null}
+  results: {type: "list<SetLog>",   init: []}
+  outbox:  {type: "list<list<SetLog>>", init: []}
+
+events:                        # intents from the view
+  Touch:  {}
+  SignIn: {token: str}
+  Choose: {program: Program}
+  Start:  {}
+  Done:   {}
+
+internal: [safety.stop, safety.stopped]
+
+ports:
+  Device:
+    commands: {connect: {}, setLoad: {kg: number}, release: {}}
+    events:   {connected: {}, disconnected: {}, moving: {}, stopped: {}, fault: {code: int}, cleared: {}, estop: {}, estopReleased: {}}
+  Backend:
+    commands: {login: {token: str}, upload: {results: "list"}}
+    events:   {loggedIn: {user: User}, loginFailed: {}}
+  Net:
+    events:   {online: {}, offline: {}}
+  Storage:
+    commands: {persist: {outbox: "list"}}
+
+components:
+  Workout: workout.yaml
+
+functions:
+  loginReq:     "-> {token: ev.token}"
+  setUser:      "user := ev.user"
+  setProgram:   "program := ev.program"
+  loadCmd:      "-> {kg: program.kg}"
+  workoutProps: "-> {program, safe: In(Normal)}"
+  storeResults: "results := ev.log"
+  uploadReq:    "-> {results}"
+  queueResults: "outbox += [results]"
+  outboxReq:    "-> {outbox}"
+  clearSession: "user, program, results := null, null, []"
+  hasOutbox:    "outbox not empty"
+  outboxUpload: "-> {results: concatenation of outbox}"
+  clearOutbox:  "outbox := []"
+implementation: {python: hmi.py}
+
+invariants:                    # checked after every step of every trace
+  setOnlyWhenSafe:  {implies: [{in: Workout/Set}, {in: Normal}]}
+  setOnlyConnected: {implies: [{in: Workout/Set}, {in: Connected}]}
+
+root:
+  parallel: true
+  states:
+    Session:
+      initial: Standby
+      states:
+        Standby:
+          on: {Touch: {to: Login}}
+        Login:
+          after: {ms: 60000, to: Standby}
+          states:
+            Prompt:
+              on: {SignIn: {do: {emit: Backend.login, with: loginReq}, to: Checking}}
+            Checking:
+              on:
+                Backend.loggedIn:    {do: setUser, to: Setup}
+                Backend.loginFailed: {to: Prompt}
+        Setup:
+          after: {ms: 60000, do: clearSession, to: Standby}
+          states:
+            Choosing:
+              on: {Choose: {do: [setProgram, {emit: Device.setLoad, with: loadCmd}], to: ReadyToStart}}
+            ReadyToStart:
+              on: {Start: {if: {all: [{in: Ready}, {in: Normal}]}, to: Workout}}
+        Workout:
+          component: Workout
+          props: workoutProps
+          on:
+            Workout.finished: {do: storeResults, to: Summary}
+            safety.stopped:   {do: {tell: Workout, event: Pause}}
+        Summary:
+          after: {ms: 120000, do: {raise: Done}}
+          on:
+            Done:
+              - {if: {in: Online}, do: [{emit: Backend.upload, with: uploadReq}, clearSession], to: Standby}
+              - {do: [queueResults, {emit: Storage.persist, with: outboxReq}, clearSession], to: Standby}
+
+    DeviceLink:
+      initial: Disconnected
+      states:
+        Disconnected:
+          entry: {emit: Device.connect}
+          on: {Device.connected: {to: Connected}}
+        Connected:
+          initial: Ready
+          on:
+            Device.disconnected: {do: {raise: safety.stop}, to: Disconnected}
+            Device.fault:        {to: Fault}
+          states:
+            Ready:
+              on: {Device.moving: {to: Moving}}
+            Moving:
+              on: {Device.stopped: {to: Ready}}
+        Fault:
+          entry: {raise: safety.stop}
+          on: {Device.cleared: {to: Connected}}
+
+    Safety:
+      initial: Normal
+      states:
+        Normal:
+          on:
+            Device.estop: {to: Stopped}
+            safety.stop:  {to: Stopped}
+        Stopped:
+          entry: [{emit: Device.release}, {raise: safety.stopped}]
+          on:
+            Device.estopReleased: {if: {not: {in: Fault}}, to: Normal}
+            Device.cleared:       {to: Normal}
+
+    Link:
+      initial: Online
+      states:
+        Online:
+          on: {Net.offline: {to: Offline}}
+        Offline:
+          on:
+            Net.online:
+              - {if: hasOutbox, do: [{emit: Backend.upload, with: outboxUpload}, clearOutbox], to: Online}
+              - {to: Online}

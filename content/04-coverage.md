@@ -20,6 +20,24 @@ One program strained: the platformer, not in meaning but in the number of steps 
 - **Hard real-time.** The model says *what* happens on each event, not *how fast*. Deadline guarantees need a timing model on top.
 - **Collaborative editing.** Several writers converging on one document need merge semantics (for example CRDTs). These can live in data functions, but the model gives no help in designing them.
 
-## How to measure coverage properly
+## The 30-program sample
 
-Nine samples can't support a percentage. A cheap protocol: pick 30 programs at random from a stratified list (desktop, mobile, web, embedded; consumer, professional). For each, write only the statechart outline and the port list, about 15 minutes per program, and score it as *fits*, *fits with a pattern* or *does not fit*. The share in the first two classes is the coverage estimate, and every *does not fit* names a missing pattern.
+The sample, scored at outline depth, is in the table below. The result:
+
+| Verdict | Programs |
+|---|---|
+| Fits directly | 10 |
+| Fits with a named pattern | 16 |
+| Strains (fits, but the substance is elsewhere) | 3 |
+| Does not fit | 1 |
+
+So **26 of 30 fit**, with or without a pattern. Treat it as an upper bound. The programs were picked by hand to cover four platforms and many genres, not drawn at random, and they were scored by the same person who wrote the model.
+
+Two missing patterns showed up that the nine-program bench did not reveal:
+
+- **Hosted code:** behaviour loaded at run time. VS Code extensions, Blender scripts, phone apps projected into a car.
+- **Collaborative merge:** Google Docs and Figma multiplayer.
+
+Both sit outside the model's scope, in line with the limits listed above.
+
+The patterns used most were in-flight states (13 programs), opaque leaves (11), caches of remote truth (10) and Replicate (8). Replicate is therefore the next thing the interpreter needs.

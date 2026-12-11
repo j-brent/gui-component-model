@@ -1,0 +1,30 @@
+# Log in, train 2 sets of 3 reps, upload while online.
+- port: Device.connected
+- view: Touch
+- view: SignIn
+  with: {token: t-123}
+- port: Backend.loggedIn
+  with: {user: {name: Alex}}
+- view: Choose
+  with: {program: {name: Chest press, sets: 2, reps: 3, kg: 40}}
+- view: Start
+- expect: {in: [Workout/Countdown]}
+- advance: 3000                        # countdown → Set, Device.engage
+- port: Device.moving
+- {port: Device.telemetry, with: {force: 380}}
+- {port: Device.repDone}
+- {port: Device.telemetry, with: {force: 410}}
+- {port: Device.repDone}
+- {port: Device.repDone}
+- expect: {in: [Workout/Rest], data: {Workout/set: 1}}
+- port: Device.stopped
+- advance: 30000                       # rest → Countdown
+- advance: 3000                        # → Set
+- port: Device.moving
+- {port: Device.repDone}
+- {port: Device.repDone}
+- {port: Device.repDone}
+- expect: {in: [Summary]}
+- port: Device.stopped
+- view: Done
+- expect: {in: [Standby], data: {user: null, outbox: []}}

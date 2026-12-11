@@ -1,0 +1,12 @@
+# A device fault raises a safety stop; the workout pauses; the device is released.
+- port: Device.connected
+- view: Touch
+- {view: SignIn, with: {token: t-1}}
+- {port: Backend.loggedIn, with: {user: {name: Kim}}}
+- {view: Choose, with: {program: {name: Row, sets: 1, reps: 2, kg: 30}}}
+- view: Start
+- advance: 3000
+- {port: Device.fault, with: {code: 17}}
+- expect: {in: [Fault, Stopped, Workout/Paused]}
+- port: Device.cleared
+- expect: {in: [Ready, Normal, Workout/Paused]}

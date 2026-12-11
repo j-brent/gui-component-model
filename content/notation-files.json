@@ -1,0 +1,18 @@
+{
+  "specs": [
+    {"label": "mastermind.yaml", "path": "specs/mastermind/mastermind.yaml"},
+    {"label": "mastermind.py (functions)", "path": "specs/mastermind/mastermind.py"},
+    {"label": "hmi.yaml (Machine)", "path": "specs/hmi/hmi.yaml"},
+    {"label": "workout.yaml (nested component)", "path": "specs/hmi/workout.yaml"},
+    {"label": "hmi.py + workout.py (functions)", "path": ["specs/hmi/hmi.py", "specs/hmi/workout.py"]}
+  ],
+  "traces": [
+    {"label": "Mastermind: win", "script": "specs/mastermind/scripts/win.yaml", "golden": "specs/mastermind/golden/win.jsonl"},
+    {"label": "Mastermind: lose", "script": "specs/mastermind/scripts/lose.yaml", "golden": "specs/mastermind/golden/lose.jsonl"},
+    {"label": "HMI: happy path", "script": "specs/hmi/scripts/happy.yaml", "golden": "specs/hmi/golden/happy.jsonl"},
+    {"label": "HMI: emergency stop", "script": "specs/hmi/scripts/estop.yaml", "golden": "specs/hmi/golden/estop.jsonl"},
+    {"label": "HMI: resume during e-stop (regression)", "script": "specs/hmi/scripts/estop-early.yaml", "golden": "specs/hmi/golden/estop-early.jsonl"},
+    {"label": "HMI: device fault", "script": "specs/hmi/scripts/fault.yaml", "golden": "specs/hmi/golden/fault.jsonl"},
+    {"label": "HMI: offline upload", "script": "specs/hmi/scripts/offline.yaml", "golden": "specs/hmi/golden/offline.jsonl"}
+  ]
+}

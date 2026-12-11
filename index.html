@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reactive component model</title>
-<meta name="claude:search" content="A drill-down explainer proposing a minimal formalism for GUI programs: statecharts for modes, a data record, pure views and ports to the outside world. Nine programs, from a digital watch and Blackjack to a text editor, drawing app, platformer and touch HMI, are modelled as literally nested statechart diagrams with data, ports, transitions and verdicts. Dark plum page with rose accents, like a technical research notebook.">
+<meta name="claude:search" content="A drill-down explainer proposing a minimal formalism for GUI programs: statecharts for modes, a data record, pure views and ports to the outside world, with a YAML notation, golden execution traces and a 30-program coverage table. Nine programs, from a digital watch and Blackjack to a text editor, drawing app, platformer and touch HMI, are modelled as literally nested statechart diagrams with data, ports, transitions and verdicts. Dark plum page with rose accents, like a technical research notebook.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -18,6 +18,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 </head>
 <body>
@@ -32,7 +33,7 @@ header{padding:40px 0 24px}
 </style>
 <header class="wrap">
   <h1>A GUI program is a statechart, a record and some ports</h1>
-  <p class="lede">A minimal formalism for describing existing programs as compositions of named parts, tested on nine programs. <b>Modes</b> go in a statechart, <b>everything else</b> goes in one typed record, the screen is a <b>pure function</b> of both, and the outside world is reached only through <b>ports</b>.</p>
+  <p class="lede">A minimal formalism for describing existing programs as compositions of named parts, tested on nine programs in depth and thirty in outline, with a notation and a running reference interpreter. <b>Modes</b> go in a statechart, <b>everything else</b> goes in one typed record, the screen is a <b>pure function</b> of both, and the outside world is reached only through <b>ports</b>.</p>
   <div class="hero">
     <div><div class="scroll" id="heroChart"><p class="cap">Loading the HMI example…</p></div>
     <p class="cap">The touch-HMI test case drawn as literal nesting: the session flow runs in parallel with the device link, the safety monitor and connectivity.</p></div>
@@ -47,7 +48,7 @@ nav .wrap{display:flex;gap:18px;padding-block:12px;white-space:nowrap}
 nav a{text-decoration:none;color:var(--ink);font-size:15px;flex:none}nav a:hover{color:var(--rose)}
 </style>
 <nav><div class="wrap scroll">
-  <a href="#answers">Answers</a><a href="#formalism">Formalism</a><a href="#reuse">Reuse ledger</a><a href="#bench">Test bench</a><a href="#coverage">Coverage</a><a href="#next">Your decisions</a><a href="#assumptions">Assumptions</a><a href="#sources">Sources</a>
+  <a href="#answers">Answers</a><a href="#formalism">Formalism</a><a href="#boundaries">Boundaries</a><a href="#notation">Notation and interpreter</a><a href="#reuse">Reuse ledger</a><a href="#bench">Test bench</a><a href="#coverage">Coverage</a><a href="#next">Decisions</a><a href="#assumptions">Assumptions</a><a href="#sources">Sources</a>
 </div></nav>
 
 <style>
@@ -64,13 +65,40 @@ sup a{text-decoration:none;font-size:12px;padding:0 1px}
 <main>
 <section id="answers"><div class="wrap md" data-md="content/01-answers.md"></div></section>
 <section id="formalism"><div class="wrap md" data-md="content/02-formalism.md"></div></section>
+<section id="boundaries"><div class="wrap md" data-md="content/02b-boundaries.md"></div></section>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tabs button,select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:15px Inter,sans-serif;min-height:44px;cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--rose);color:var(--rose)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+pre.code{max-height:520px;overflow:auto}
+.trace td{font-size:13.5px}.trace td code{font-size:12.5px}
+.trace tr.bad td{background:rgba(255,143,163,.12)}
+.src{color:var(--mute);font-size:12.5px}
+</style>
+<section id="notation"><div class="wrap">
+  <div class="md" data-md="content/07-notation.md"></div>
+  <details open><summary>The specs, as files</summary>
+    <div class="tabs" id="specTabs" role="group" aria-label="Spec files"></div>
+    <button class="copy" id="specCopy">Copy</button>
+    <pre class="code"><code id="specCode"></code></pre>
+  </details>
+  <details open><summary>Golden traces, step by step</summary>
+    <p class="cap">Each row is one step: the event and where it came from, the transitions that fired, the commands sent to ports, and the active leaf states afterwards (the nested component after the slash).</p>
+    <label for="traceSel" class="cap">Trace </label><select id="traceSel"></select>
+    <div class="scroll" style="margin-top:12px"><table class="trace"><thead><tr><th>#</th><th>t (ms)</th><th>Event</th><th>Fired</th><th>Commands</th><th>Active afterwards</th></tr></thead><tbody id="traceBody"></tbody></table></div>
+    <details><summary>Script that produced it</summary><pre class="code"><code id="scriptCode"></code></pre></details>
+  </details>
+</div></section>
+
 <section id="reuse"><div class="wrap md" data-md="content/03-reuse.md"></div></section>
 
 <style>
 .tally{display:flex;flex-wrap:wrap;gap:28px;margin:8px 0 24px}
 .tally div{font-size:15px;color:var(--mute)}.tally b{display:block;font:300 44px/1 "Inter Tight",sans-serif;color:var(--ink)}
 .chip{display:inline-block;font:600 12px/1 Inter,sans-serif;padding:5px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
-.v-fits{color:#9fe0b4}.v-pattern{color:#ffd08a}.v-strains{color:var(--rose)}
+.v-fits{color:#9fe0b4}.v-nofit{color:#c8b6d0;border-style:dashed}.v-pattern{color:#ffd08a}.v-strains{color:var(--rose)}
 .ex summary{flex-wrap:wrap}.ex summary .chip{margin-left:auto}
 .exbody{display:grid;gap:18px;padding:6px 0 18px 2ch}
 .exbody h4{margin:0 0 6px;font:600 14px/1.3 Inter,sans-serif;color:var(--mute)}
@@ -88,7 +116,15 @@ pre{background:var(--panel);padding:14px;border-radius:6px;font-size:13.5px;line
   <div id="examples" style="margin-top:28px"></div>
 </div></section>
 
-<section id="coverage"><div class="wrap md" data-md="content/04-coverage.md"></div></section>
+<section id="coverage"><div class="wrap">
+  <div class="md" data-md="content/04-coverage.md"></div>
+  <details open><summary>The 30 programs</summary>
+    <p class="cap" id="covMethod"></p>
+    <div class="tabs" id="covFilter" role="group" aria-label="Filter by platform"></div>
+    <div class="scroll"><table class="stack" id="covTable"><thead><tr><th>Program</th><th>Platform</th><th>Outline</th><th>Ports</th><th>Patterns</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+    <h3 style="margin-top:22px">Patterns</h3><ul id="covPatterns" class="md"></ul>
+  </details>
+</div></section>
 <section id="next"><div class="wrap md" data-md="content/05-next.md"></div></section>
 <section id="assumptions"><div class="wrap md" data-md="content/assumptions.md"></div></section>
 <section id="sources"><div class="wrap"><h2>Sources</h2><ol id="srclist" class="md"></ol>
@@ -116,6 +152,7 @@ pre{background:var(--panel);padding:14px;border-radius:6px;font-size:13.5px;line
 .sw{height:28px;display:grid;place-items:center}
 </style>
 
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script>
 {
@@ -148,7 +185,7 @@ function legend(){
 }
 
 function rows(head,data){return `<div class="scroll"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${data.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
-const vlabel={fits:'Fits',pattern:'Fits with a pattern',strains:'Strains'};
+const vlabel={fits:'Fits',pattern:'Fits with a pattern',strains:'Strains',nofit:'Does not fit'};
 
 function example(e){
   return `<details class="ex" id="ex-${esc(e.id)}"><summary>${esc(e.name)}<span class="chip v-${esc(e.verdict)}">${vlabel[e.verdict]||esc(e.verdict)}</span></summary>
@@ -161,6 +198,48 @@ function example(e){
     <div><h4>Key transitions</h4>${rows(['From','Event [guard]','Action','To'],e.transitions)}</div>
     <div><h4>What it taught us</h4><ul class="lessons">${e.lessons.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>
   </div></details>`;
+}
+
+async function notation(){
+  let nf;try{nf=await get('content/notation-files.json')}catch(e){return}
+  const tabs=document.getElementById('specTabs'),code=document.getElementById('specCode');
+  const texts={};
+  async function show(i){
+    const f=nf.specs[i];const paths=[].concat(f.path);
+    if(!texts[i])texts[i]=(await Promise.all(paths.map(p=>get(p).then(t=>paths.length>1?`# ${p}\n${t}`:t).catch(()=>'Could not load '+p)))).join('\n');
+    code.textContent=texts[i];
+    tabs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  }
+  tabs.innerHTML=nf.specs.map((f,i)=>`<button type="button" data-i="${i}">${esc(f.label)}</button>`).join('');
+  tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)});
+  document.getElementById('specCopy').addEventListener('click',e=>{navigator.clipboard?.writeText(code.textContent).then(()=>{e.target.textContent='Copied'},()=>{e.target.textContent='Copy failed'})});
+  await show(0);
+  const sel=document.getElementById('traceSel'),body=document.getElementById('traceBody'),sc=document.getElementById('scriptCode');
+  sel.innerHTML=nf.traces.map((t,i)=>`<option value="${i}">${esc(t.label)}</option>`).join('');
+  const cfg=c=>Object.entries(c).map(([k,v])=>(k?`<b>${esc(k)}/</b>`:'')+esc(v.join(', '))).join('<br>');
+  async function trace(i){
+    const t=nf.traces[i];
+    let lines=[];try{lines=(await get(t.golden)).trim().split('\n').map(l=>JSON.parse(l))}catch(e){body.innerHTML='<tr><td colspan="6">Could not load trace</td></tr>';return}
+    body.innerHTML=lines.map(s=>`<tr class="${s.violations?'bad':''}"><td>${s.step}</td><td>${s.t}</td><td><code>${esc(s.event)}</code>${Object.keys(s.payload||{}).length?`<br><span class="src">${esc(JSON.stringify(s.payload))}</span>`:''}<br><span class="src">${esc(s.source)}</span></td><td>${s.fired.map(esc).join('<br>')||'<span class="src">none</span>'}</td><td>${s.commands.map(c=>`<code>${esc(c.port+'.'+c.cmd)}</code>`).join('<br>')}</td><td>${cfg(s.config)}${s.violations?`<br><b style="color:var(--rose)">violates ${esc(s.violations.join(', '))}</b>`:''}</td></tr>`).join('');
+    sc.textContent=await get(t.script).catch(()=>'');
+  }
+  sel.addEventListener('change',()=>trace(+sel.value));
+  await trace(0);
+}
+
+async function coverage(){
+  let cv;try{cv=await get('content/coverage-sample.json')}catch(e){return}
+  document.getElementById('covMethod').textContent=cv.method;
+  document.getElementById('covPatterns').innerHTML=Object.entries(cv.patterns).map(([k,v])=>`<li><code>${esc(k)}</code>: ${esc(v)}</li>`).join('');
+  const plats=['All',...new Set(cv.programs.map(p=>p.platform))];
+  const f=document.getElementById('covFilter'),tb=document.querySelector('#covTable tbody');
+  function draw(pl){
+    tb.innerHTML=cv.programs.filter(p=>pl==='All'||p.platform===pl).map(p=>`<tr><td><b>${esc(p.name)}</b>${p.note?`<br><span class="src">${esc(p.note)}</span>`:''}</td><td>${esc(p.platform)}</td><td><code>${esc(p.outline)}</code></td><td>${esc(p.ports)}</td><td>${p.patterns.map(x=>`<span class="chip" style="color:var(--mute);margin:0 4px 4px 0" title="${esc(cv.patterns[x]||'')}">${esc(x)}</span>`).join('')}</td><td><span class="chip v-${esc(p.verdict)}">${vlabel[p.verdict]||esc(p.verdict)}</span></td></tr>`).join('');
+    f.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===pl));
+  }
+  f.innerHTML=plats.map(p=>`<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  f.addEventListener('click',e=>{const b=e.target.closest('button');if(b)draw(b.dataset.p)});
+  draw('All');
 }
 
 function renderMd(el,text){
@@ -192,6 +271,8 @@ function renderMd(el,text){
   document.getElementById('tally').innerHTML=[['fits','fit directly'],['pattern','fit with a named pattern'],['strains','strain']].map(([v,t])=>`<div><b class="v-${v}">${count(v)}</b>${t}</div>`).join('');
   document.querySelector('#sig tbody').innerHTML=ex.map(e=>`<tr><td><a href="#ex-${esc(e.id)}" data-open="${esc(e.id)}">${esc(e.name)}</a></td><td>${esc(e.signature.control)}</td><td>${esc(e.signature.data)}</td><td>${esc(e.signature.ports)}</td><td>${esc(e.signature.time)}</td><td><span class="chip v-${esc(e.verdict)}">${vlabel[e.verdict]}</span></td></tr>`).join('');
   document.getElementById('examples').innerHTML=ex.map(example).join('');
+  await notation();
+  await coverage();
   document.addEventListener('click',ev=>{
     const o=ev.target.closest('[data-open]');if(o){const d=document.getElementById('ex-'+o.dataset.open);if(d)d.open=true}
     const c=ev.target.closest('[data-copy]');if(c){const e=ex.find(x=>x.id===c.dataset.copy);navigator.clipboard?.writeText(e.spec).then(()=>{c.textContent='Copied'},()=>{c.textContent='Copy failed'})}

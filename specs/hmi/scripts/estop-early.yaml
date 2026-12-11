@@ -1,0 +1,18 @@
+# Regression: Resume while the e-stop is still pressed must not restart the set.
+# Without the `safe` guard, the invariant setOnlyWhenSafe fails at the next timer.
+- port: Device.connected
+- view: Touch
+- {view: SignIn, with: {token: t-9}}
+- {port: Backend.loggedIn, with: {user: {name: Sam}}}
+- {view: Choose, with: {program: {name: Leg press, sets: 1, reps: 5, kg: 80}}}
+- view: Start
+- advance: 3000
+- port: Device.estop
+- view: Resume
+- expect: {in: [Workout/Paused]}
+- advance: 3000
+- expect: {in: [Workout/Paused, Stopped]}
+- port: Device.estopReleased
+- view: Resume
+- advance: 3000
+- expect: {in: [Workout/Set, Normal]}

@@ -1,0 +1,62 @@
+# Notation v0 — see content/07-notation.md
+component: Mastermind
+doc: Guess a hidden code of 4 colours (from 6) in at most 10 tries.
+
+data:
+  secret:  {type: "list<Colour>", init: []}
+  guesses: {type: "list<Guess>",  init: []}
+  draft:   {type: "list<Colour>", init: []}
+
+types:
+  Colour: {enum: [red, green, blue, yellow, white, black]}
+  Guess:  {pegs: "list<Colour>", black: int, white: int}
+
+events:                       # intents from the view
+  Place:   {colour: Colour}
+  Undo:    {}
+  Submit:  {}
+  NewGame: {}
+
+ports:
+  Random:
+    commands: {draw: {n: int, of: int}}
+    events:   {drawn: {values: "list<int>"}}
+
+functions:                    # pure; one implementation per language, checked by traces
+  setSecret:  "secret := [COLOURS[v] for v in ev.values]"
+  place:      "draft := draft + [ev.colour]"
+  unplace:    "draft := draft without its last element"
+  submit:     "guesses += {pegs: draft, black, white} scored against secret; draft := []"
+  reset:      "all fields back to their initial values"
+  draftFull:  "len(draft) = 4"
+  draftEmpty: "len(draft) = 0"
+  won:        "guesses not empty and last guess has black = 4"
+  outOfTries: "len(guesses) = 10"
+implementation: {python: mastermind.py}
+
+root:
+  initial: Starting
+  states:
+    Starting:
+      entry: {emit: Random.draw, with: {n: 4, of: 6}}
+      on:
+        Random.drawn: {do: setSecret, to: Playing}
+    Playing:
+      initial: Composing
+      always:
+        - {if: won, to: Won}
+        - {if: outOfTries, to: Lost}
+      states:
+        Composing:
+          on:
+            Place: {do: place}
+            Undo:  {if: {not: draftEmpty}, do: unplace}
+          always: {if: draftFull, to: Complete}
+        Complete:
+          on:
+            Undo:   {do: unplace, to: Composing}
+            Submit: {do: submit, to: Composing}
+    Won:
+      on: {NewGame: {do: reset, to: Starting}}
+    Lost:
+      on: {NewGame: {do: reset, to: Starting}}

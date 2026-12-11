@@ -1,0 +1,56 @@
+# Ten wrong guesses end the game.
+- port: Random.drawn
+  with: {values: [0, 0, 0, 0]}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: green}}
+- {view: Place, with: {colour: blue}}
+- {view: Place, with: {colour: blue}}
+- {view: Submit}
+- expect: {in: [Lost]}
+- {view: Place, with: {colour: red}}     # ignored: no Place in Lost
+- expect: {in: [Lost], data: {draft: []}}

@@ -1,0 +1,31 @@
+# The world answers the draw with a fixed code; the player wins on the 2nd guess.
+- port: Random.drawn
+  with: {values: [0, 2, 2, 5]}          # red blue blue black
+- expect: {in: [Composing]}
+- view: Place
+  with: {colour: blue}
+- view: Place
+  with: {colour: red}
+- view: Submit                          # not accepted yet: only 2 pegs
+- view: Place
+  with: {colour: blue}
+- view: Place
+  with: {colour: green}
+- expect: {in: [Complete]}
+- view: Submit
+- expect: {in: [Composing], data: {guesses: [{pegs: [blue, red, blue, green], black: 1, white: 2}]}}
+- view: Place
+  with: {colour: red}
+- view: Place
+  with: {colour: blue}
+- view: Place
+  with: {colour: blue}
+- view: Place
+  with: {colour: white}
+- view: Undo
+- view: Place
+  with: {colour: black}
+- view: Submit
+- expect: {in: [Won]}
+- view: NewGame
+- expect: {in: [Starting]}

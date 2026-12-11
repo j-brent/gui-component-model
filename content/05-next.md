@@ -26,9 +26,14 @@
 2. **A view validator** that checks any view, neutral or custom, against the component.
 3. **The Mastermind view**, plus recorded previews of both scripts.
 
+# Done in round five
+
+1. **A QML generator** and a Python + Qt host; Mastermind is playable.
+2. **Conformance through the UI:** both golden traces reproduced by clicking the generated buttons.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. Renderers and a generator that turn spec + view into a running app: C++/QML, Python, Rust + egui.
+4. A C++/QML host for the same generated QML, then Rust + egui.

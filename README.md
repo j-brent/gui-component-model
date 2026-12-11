@@ -12,3 +12,6 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `tests/test_rules.py` – checks of timers, stale timers, write conflicts and the validator
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all` and `python3 tests/test_rules.py`.
+
+Playable app: `python3 -m rcm gen-qml specs/mastermind/mastermind.yaml neutral apps/mastermind-qml`, then `python3 apps/mastermind-qml/main.py` (needs `PySide6`).
+Conformance through the UI: `python3 apps/mastermind-qml/main.py --replay specs/mastermind/scripts/win.yaml --golden specs/mastermind/golden/win.jsonl`.

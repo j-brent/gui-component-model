@@ -1,0 +1,192 @@
+"""Generator: neutral view (A2UI-shaped JSON) -> QML.
+
+python3 -m rcm gen-qml SPEC.yaml VIEW_NAME OUT_DIR
+
+Writes OUT_DIR/Main.qml, OUT_DIR/clickmap.json (which button sends which event,
+used by the replay test) and OUT_DIR/main.py (starts the Python + Qt host).
+The view-model arrives in QML as the property `vm`; events go out through
+`bridge.send(name, payload)`.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .runtime import ComponentDef
+from .view import load_views, validate_view
+
+COLOURS = {"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa",
+           "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"}
+
+
+def _js(v):
+    return json.dumps(v)
+
+
+class QmlGen:
+    def __init__(self, view):
+        self.view = view
+        self.comps = {c["id"]: c for c in view["components"]}
+        self.clickmap = []
+
+    # path -> JS expression; `item` is the name of the current list item, or None
+    def path(self, p, item):
+        if p == "":
+            return item
+        base = "root.vm" if p.startswith("/") else item
+        return base + "".join(f"[{_js(k)}]" for k in p.strip("/").split("/") if k)
+
+    def value(self, x, item):
+        if isinstance(x, dict) and "@path" in x:
+            return self.path(x["@path"], item)
+        return _js(x)
+
+    def fmt(self, s, item):
+        out, rest = [], s
+        while "${" in rest:
+            pre, _, tail = rest.partition("${")
+            name, _, rest = tail.partition("}")
+            out += [_js(pre), f"String({self.path(name, item)})"]
+        out.append(_js(rest))
+        return " + ".join(x for x in out if x != '""') or '""'
+
+    def node(self, cid, item, ind, layout=True):
+        c = self.comps[cid]
+        k = c["component"]
+        pad = "    " * ind
+        props = []
+        if "visible" in c:
+            props.append(f"visible: Boolean({self.value(c['visible'], item)})")
+        if layout:
+            props.append("Layout.alignment: Qt.AlignHCenter")
+        body = []
+        if k in ("Column", "List", "Row"):
+            qtype = "RowLayout" if k == "Row" else "ColumnLayout"
+            props.append(f"spacing: {8 if k == 'Row' else 10}")
+            body = self.children(c, item, ind + 1)
+        elif k == "Text":
+            text = self.fmt(c["formatString"], item) if "formatString" in c else self.value(c.get("text", ""), item)
+            size = {"h2": 28, "h3": 19, "caption": 13}.get(c.get("variant"), 15)
+            props += [f"text: {text}", f"font.pixelSize: {size}",
+                      f"font.bold: {str(c.get('variant') in ('h2', 'h3')).lower()}",
+                      f'color: {_js("#6b5a74" if c.get("variant") == "caption" else "#22162a")}']
+            qtype = "Text"
+        elif k == "Swatch":
+            s = 30 if c.get("size") == "large" else 22
+            props += [f"implicitWidth: {s}", f"implicitHeight: {s}", f"radius: {s // 2}",
+                      f"color: root.colourOf({self.value(c['colour'], item)})", 'border.color: "#3a2a42"', "border.width: 1.5"]
+            qtype = "Rectangle"
+        elif k == "Button":
+            qtype = "Button"
+            props.append(f"objectName: {_js(cid)}")
+            checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
+            if checks:
+                props.append("enabled: " + " && ".join(checks))
+            ev = (c.get("action") or {}).get("event")
+            if ev:
+                ctx = ev.get("context") or {}
+                payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
+                props.append(f"onClicked: bridge.send({_js(ev['name'])}, {payload})")
+                if item is None:
+                    self.clickmap.append({"objectName": cid, "event": ev["name"], "context": ctx})
+            if c.get("variant") == "primary":
+                props.append("highlighted: true")
+            if c.get("variant") == "borderless":
+                props.append("flat: true")
+            child = self.comps.get(c.get("child"))
+            if child and child["component"] == "Text" and "text" in child and not isinstance(child["text"], dict):
+                props.append(f"text: {_js(child['text'])}")
+            elif child:
+                inner = self.node(c["child"], item, ind + 2, layout=False).replace(
+                    "{", "{\n" + "    " * (ind + 3) + "anchors.centerIn: parent", 1)
+                props += ["padding: 6", "implicitWidth: 46", "implicitHeight: 46", "opacity: enabled ? 1 : 0.35"]
+                body = [f"{pad}    contentItem: Item {{",
+                        f"{pad}        implicitWidth: 30",
+                        f"{pad}        implicitHeight: 30",
+                        inner, f"{pad}    }}"]
+        else:
+            raise ValueError(f"no QML mapping for component '{k}'")
+        lines = [f"{pad}{qtype} {{"] + [f"{pad}    {p}" for p in props] + body + [f"{pad}}}"]
+        return "\n".join(lines)
+
+    def children(self, c, item, ind):
+        ch = c.get("children")
+        pad = "    " * ind
+        if isinstance(ch, list):
+            return [self.node(x, item, ind) for x in ch]
+        if isinstance(ch, dict):
+            model = self.path(ch["path"], item)
+            var = f"it{ind}"          # unique name per nesting level
+            out = [f"{pad}Repeater {{", f"{pad}    model: {model}",
+                   f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1).lstrip()
+                   .replace("{", f"{{\n{pad}        required property var modelData\n{pad}        readonly property var {var}: modelData", 1),
+                   f"{pad}}}"]
+            if c.get("placeholder"):
+                out.append(f"{pad}Text {{ visible: ({model}).length === 0; text: {_js(c['placeholder'])}; "
+                           f'color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }}')
+            return out
+        return []
+
+    def window(self, title):
+        root = self.node(self.view["root"], None, 3)
+        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
+        return f"""// Generated by rcm gen-qml from the neutral view. Do not edit; regenerate.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ApplicationWindow {{
+    id: root
+    width: 420
+    height: 680
+    visible: true
+    title: {_js(title)}
+    color: "#f6f1f7"
+    property var vm: bridge ? bridge.vm : ({{}})
+    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}
+
+    ScrollView {{
+        anchors.fill: parent
+        contentWidth: availableWidth
+        ColumnLayout {{
+            width: parent.width
+            Item {{ implicitHeight: 16 }}
+{root}
+        }}
+    }}
+}}
+"""
+
+
+MAIN_PY = '''"""Generated launcher. Run:  python3 main.py   (or --replay SCRIPT --golden TRACE for the conformance test)"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[{up}]))          # the repository root, for the rcm package
+
+from rcm.hosts.qt_host import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(spec=HERE / {spec!r}, qml=HERE / "Main.qml", clickmap=HERE / "clickmap.json", argv=sys.argv[1:]))
+'''
+
+
+def generate(spec_path, view_name, out_dir):
+    spec_path = Path(spec_path).resolve()
+    d = ComponentDef(spec_path)
+    view = load_views(d)[view_name]
+    errs = validate_view(d, view)
+    if errs:
+        raise SystemExit("view is not valid:\n  " + "\n  ".join(errs))
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    g = QmlGen(view)
+    (out / "Main.qml").write_text(g.window(d.name))
+    (out / "clickmap.json").write_text(json.dumps(g.clickmap, indent=1))
+    import os
+    root = Path(__file__).resolve().parent.parent
+    spec_rel = os.path.relpath(spec_path, out)
+    up = len(out.relative_to(root).parts) - 1
+    (out / "main.py").write_text(MAIN_PY.format(spec=spec_rel, up=up))
+    return out

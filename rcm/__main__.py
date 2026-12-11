@@ -5,6 +5,7 @@
   python -m rcm verify SPEC.yaml SCRIPT.yaml GOLDEN.jsonl [--update]
                                                     compare with (or rewrite) a golden trace
   python -m rcm all    [--update]                   verify every specs/*/scripts/*.yaml
+  python -m rcm gen-qml SPEC.yaml VIEW OUT_DIR       generate a Python + QML app from a view
   python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
                                                     record the view-model after every step
 """
@@ -93,6 +94,11 @@ def main(argv):
                 print("  " + e)
             bad += bool(errs)
         return 1 if bad else 0
+    if cmd == "gen-qml":
+        from .gen_qml import generate
+        out = generate(args[0], args[1], args[2])
+        print(f"generated {out}/Main.qml, main.py, clickmap.json")
+        return 0
     if cmd == "preview":
         from .view import preview
         n = preview(args[0], args[1], args[2])

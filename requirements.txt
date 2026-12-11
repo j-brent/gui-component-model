@@ -2,3 +2,4 @@ pyyaml>=6
 protobuf>=5.26
 grpcio-tools
 cel-expr-python
+PySide6-Essentials

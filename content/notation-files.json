@@ -30,6 +30,14 @@
         "specs/hmi/hmi.py",
         "specs/hmi/workout.py"
       ]
+    },
+    {
+      "label": "Main.qml (generated)",
+      "path": "apps/mastermind-qml/Main.qml"
+    },
+    {
+      "label": "qt_host.py (written once)",
+      "path": "rcm/hosts/qt_host.py"
     }
   ],
   "traces": [

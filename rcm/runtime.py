@@ -217,9 +217,10 @@ class ComponentDef:
             ins = f.get("in") or {}
             vals = {}
             for var in ins:
-                vals[var] = {"d": data, "ev": ctx.ev, "props": ctx.props}.get(var)
-                if var not in ("d", "ev", "props"):
-                    raise RunError(f"{self.name}.{name}: unknown input '{var}' (use d, ev or props)")
+                if var not in ("d", "ev", "props", "state"):
+                    raise RunError(f"{self.name}.{name}: unknown input '{var}' (use d, ev, props or state)")
+                vals[var] = (data if var == "d" else ctx.ev if var == "ev" else ctx.props if var == "props"
+                             else {n: n in ctx._c.active for n in self.nodes})
             r = self.types.eval(self.compiled[name], ins, vals)
         else:
             r = self.fns[name](copy.deepcopy(data), ctx)
@@ -543,11 +544,19 @@ class Runtime:
         self.now = target
 
     # -- external input
-    def send(self, name, payload=None, source="view"):
+    def send(self, name, payload=None, source="view", target=None):
+        """target: path of the component that owns the button (e.g. "Workout"); None delivers to
+        every active component that accepts the event."""
         self._begin(name, payload or {}, source)
         ev = Event(name, payload or {}, source)
         hit = []
-        self._deliver(self.root, ev, hit)
+        if target is None:
+            self._deliver(self.root, ev, hit)
+        else:
+            comp = next((c for c in self._all() if (c.path or "") == target), None)
+            if comp is not None and comp.alive and comp.accepts(name):
+                hit.append(comp.path)
+                comp.macrostep(Event(name, comp.d.canon_msg(name, ev.payload), source))
         if not hit:
             self.step["ignored"] = True
         self._drain()

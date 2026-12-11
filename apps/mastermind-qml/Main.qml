@@ -33,7 +33,7 @@ ApplicationWindow {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
                     Repeater {
-                        model: root.vm["data"]["guesses"]
+                        model: root.vm?.["data"]?.["guesses"] || []
                         delegate: RowLayout {
                             required property var modelData
                             readonly property var it5: modelData
@@ -43,7 +43,7 @@ ApplicationWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 8
                                 Repeater {
-                                    model: it5["pegs"]
+                                    model: it5?.["pegs"] || []
                                     delegate: Rectangle {
                                         required property var modelData
                                         readonly property var it8: modelData
@@ -59,7 +59,7 @@ ApplicationWindow {
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: "black " + String(it5["black"]) + " \u00b7 white " + String(it5["white"])
+                                text: "black " + String(it5?.["black"] ?? "") + " \u00b7 white " + String(it5?.["white"] ?? "")
                                 font.pixelSize: 13
                                 font.bold: false
                                 color: "#6b5a74"
@@ -68,11 +68,11 @@ ApplicationWindow {
                     }
                 }
                 RowLayout {
-                    visible: Boolean(root.vm["state"]["Playing"])
+                    visible: Boolean(root.vm?.["state"]?.["Playing"])
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
                     Repeater {
-                        model: root.vm["data"]["draft"]
+                        model: root.vm?.["data"]?.["draft"] || []
                         delegate: Rectangle {
                             required property var modelData
                             readonly property var it5: modelData
@@ -85,16 +85,16 @@ ApplicationWindow {
                             border.width: 1.5
                         }
                     }
-                    Text { visible: (root.vm["data"]["draft"]).length === 0; text: "Pick four colours"; color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }
+                    Text { visible: (root.vm?.["data"]?.["draft"] || []).length === 0; text: "Pick four colours"; color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }
                 }
                 RowLayout {
-                    visible: Boolean(root.vm["state"]["Playing"])
+                    visible: Boolean(root.vm?.["state"]?.["Playing"])
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pRed"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "red"})
                         padding: 6
                         implicitWidth: 46
@@ -117,7 +117,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pGreen"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "green"})
                         padding: 6
                         implicitWidth: 46
@@ -140,7 +140,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pBlue"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "blue"})
                         padding: 6
                         implicitWidth: 46
@@ -163,7 +163,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pYellow"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "yellow"})
                         padding: 6
                         implicitWidth: 46
@@ -186,7 +186,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pWhite"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "white"})
                         padding: 6
                         implicitWidth: 46
@@ -209,7 +209,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pBlack"
-                        enabled: Boolean(root.vm["enabled"]["Place"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "black"})
                         padding: 6
                         implicitWidth: 46
@@ -231,13 +231,13 @@ ApplicationWindow {
                     }
                 }
                 RowLayout {
-                    visible: Boolean(root.vm["state"]["Playing"])
+                    visible: Boolean(root.vm?.["state"]?.["Playing"])
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "undo"
-                        enabled: Boolean(root.vm["enabled"]["Undo"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Undo"])
                         onClicked: bridge.send("Undo", {})
                         flat: true
                         text: "Undo"
@@ -245,14 +245,14 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "submit"
-                        enabled: Boolean(root.vm["enabled"]["Submit"])
+                        enabled: Boolean(root.vm?.["enabled"]?.["Submit"])
                         onClicked: bridge.send("Submit", {})
                         highlighted: true
                         text: "Submit guess"
                     }
                 }
                 Text {
-                    visible: Boolean(root.vm["state"]["Won"])
+                    visible: Boolean(root.vm?.["state"]?.["Won"])
                     Layout.alignment: Qt.AlignHCenter
                     text: "Solved!"
                     font.pixelSize: 19
@@ -260,7 +260,7 @@ ApplicationWindow {
                     color: "#22162a"
                 }
                 Text {
-                    visible: Boolean(root.vm["state"]["Lost"])
+                    visible: Boolean(root.vm?.["state"]?.["Lost"])
                     Layout.alignment: Qt.AlignHCenter
                     text: "Out of tries. The code was:"
                     font.pixelSize: 19
@@ -268,11 +268,11 @@ ApplicationWindow {
                     color: "#22162a"
                 }
                 RowLayout {
-                    visible: Boolean(root.vm["state"]["Lost"])
+                    visible: Boolean(root.vm?.["state"]?.["Lost"])
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
                     Repeater {
-                        model: root.vm["data"]["secret"]
+                        model: root.vm?.["data"]?.["secret"] || []
                         delegate: Rectangle {
                             required property var modelData
                             readonly property var it5: modelData
@@ -287,7 +287,7 @@ ApplicationWindow {
                     }
                 }
                 Button {
-                    visible: Boolean(root.vm["enabled"]["NewGame"])
+                    visible: Boolean(root.vm?.["enabled"]?.["NewGame"])
                     Layout.alignment: Qt.AlignHCenter
                     objectName: "newGame"
                     onClicked: bridge.send("NewGame", {})

@@ -58,6 +58,12 @@ class Bridge(QObject):
         self.rt.send(name, dict(payload or {}), "view")
         self._after()
 
+    @Slot(str, str, "QVariantMap")
+    def sendTo(self, target, name, payload):
+        """An event from a button in a nested component's view, delivered to that component only."""
+        self.rt.send(name, dict(payload or {}), "view", target=target)
+        self._after()
+
     def port_event(self, port, ev, payload):
         self.rt.send(f"{port}.{ev}", payload, f"port:{port}")
         self._after()
@@ -107,12 +113,16 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
             if btn is None:
                 problems.append(f"script step {i}: no button sends {step['view']} {ctx}; sent directly")
                 bridge.send(step["view"], ctx)
+                continue
             elif btn.property("enabled"):
                 QMetaObject.invokeMethod(btn, "click")
             else:
                 # a disabled button must mean: the event would do nothing. Send it anyway to keep
                 # the trace aligned, and check that nothing fired.
-                bridge.send(step["view"], ctx)
+                if hit.get("target"):
+                    bridge.sendTo(hit["target"], step["view"], ctx)
+                else:
+                    bridge.send(step["view"], ctx)
                 if bridge.rt.trace[-1]["fired"]:
                     problems.append(f"script step {i}: button {hit['objectName']} was disabled, but {step['view']} fired")
         elif "port" in step:

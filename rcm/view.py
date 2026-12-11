@@ -20,7 +20,7 @@ from google.protobuf.descriptor import FieldDescriptor
 
 from .runtime import ComponentDef, Event, Runtime
 
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Swatch", "Card", "Divider"}
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Swatch", "Card", "Divider", "Embed"}
 
 
 def view_model(comp):
@@ -33,7 +33,8 @@ def view_model(comp):
             enabled[e] = True          # guard needs payload fields: leave it to the transition
     return {"data": comp.data, "props": comp.props,
             "state": {n: n in comp.active for n in comp.d.nodes},
-            "enabled": enabled}
+            "enabled": enabled,
+            "children": {name: view_model(ch) for name, ch in comp.children.items()}}
 
 
 # ---------------------------------------------------------------- validation
@@ -73,7 +74,7 @@ def _root_type(d: ComponentDef):
     else:
         data = _T("obj", fields={k: _T("any") for k in d.data_init})
     flags = lambda names: _T("obj", fields={n: _T("scalar") for n in names})  # noqa: E731
-    return _T("obj", fields={"data": data, "props": _T("any"),
+    return _T("obj", fields={"data": data, "props": _T("any"), "children": _T("any"),
                              "state": flags(d.nodes), "enabled": flags(d.events)})
 
 
@@ -131,10 +132,22 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
                 errs.append(f"{cid}: action sends '{ev.get('name')}', which the component does not accept")
             else:
                 try:
-                    ctx = {k: v for k, v in (ev.get("context") or {}).items() if not isinstance(v, dict)}
+                    ctx = {k: v for k, v in (ev.get("context") or {}).items()
+                           if not (isinstance(v, dict) and "@path" in v)}
                     d.canon_msg(ev["name"], ctx)
                 except Exception as e:
                     errs.append(f"{cid}: action context does not fit the '{ev['name']}' payload: {e}")
+        if kind == "Embed":
+            node = d.nodes.get(c.get("state"))
+            if node is None or not node.component:
+                errs.append(f"{cid}: Embed state '{c.get('state')}' does not hold a component")
+            else:
+                cd = d.children_defs[node.component]
+                views = load_views(cd)
+                if c.get("view") not in views:
+                    errs.append(f"{cid}: component {cd.name} has no view '{c.get('view')}'")
+                else:
+                    errs.extend(f"{cid} → {cd.name}: {e}" for e in validate_view(cd, views[c["view"]]))
         if "child" in c:
             walk(c["child"], scope, cid)
         ch = c.get("children")

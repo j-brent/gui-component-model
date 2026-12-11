@@ -1,7 +1,7 @@
 # Emergency stop mid-set pauses the workout; resume after release.
 - port: Device.connected
 - view: Touch
-- {view: SignIn, with: {token: t-9}}
+- {view: SignIn, with: {token: demo}}
 - {port: Backend.loggedIn, with: {user: {name: Sam}}}
 - {view: Choose, with: {program: {name: Leg press, sets: 1, reps: 5, kg: 80}}}
 - view: Start

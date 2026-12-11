@@ -1,0 +1,92 @@
+[
+ {
+  "objectName": "touch",
+  "event": "Touch",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "signIn",
+  "event": "SignIn",
+  "context": {
+   "token": "demo"
+  },
+  "target": null
+ },
+ {
+  "objectName": "p0",
+  "event": "Choose",
+  "context": {
+   "program": {
+    "name": "Chest press",
+    "sets": 2,
+    "reps": 3,
+    "kg": 40
+   }
+  },
+  "target": null
+ },
+ {
+  "objectName": "p1",
+  "event": "Choose",
+  "context": {
+   "program": {
+    "name": "Leg press",
+    "sets": 1,
+    "reps": 5,
+    "kg": 80
+   }
+  },
+  "target": null
+ },
+ {
+  "objectName": "p2",
+  "event": "Choose",
+  "context": {
+   "program": {
+    "name": "Row",
+    "sets": 1,
+    "reps": 2,
+    "kg": 30
+   }
+  },
+  "target": null
+ },
+ {
+  "objectName": "p3",
+  "event": "Choose",
+  "context": {
+   "program": {
+    "name": "Curl",
+    "sets": 1,
+    "reps": 1,
+    "kg": 12
+   }
+  },
+  "target": null
+ },
+ {
+  "objectName": "start",
+  "event": "Start",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "done",
+  "event": "Done",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "Workout.pause",
+  "event": "Pause",
+  "context": {},
+  "target": "Workout"
+ },
+ {
+  "objectName": "Workout.resume",
+  "event": "Resume",
+  "context": {},
+  "target": "Workout"
+ }
+]

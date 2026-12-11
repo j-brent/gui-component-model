@@ -4,56 +4,65 @@
   "event": "Place",
   "context": {
    "colour": "red"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "pGreen",
   "event": "Place",
   "context": {
    "colour": "green"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "pBlue",
   "event": "Place",
   "context": {
    "colour": "blue"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "pYellow",
   "event": "Place",
   "context": {
    "colour": "yellow"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "pWhite",
   "event": "Place",
   "context": {
    "colour": "white"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "pBlack",
   "event": "Place",
   "context": {
    "colour": "black"
-  }
+  },
+  "target": null
  },
  {
   "objectName": "undo",
   "event": "Undo",
-  "context": {}
+  "context": {},
+  "target": null
  },
  {
   "objectName": "submit",
   "event": "Submit",
-  "context": {}
+  "context": {},
+  "target": null
  },
  {
   "objectName": "newGame",
   "event": "NewGame",
-  "context": {}
+  "context": {},
+  "target": null
  }
 ]

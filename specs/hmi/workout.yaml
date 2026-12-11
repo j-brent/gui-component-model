@@ -1,38 +1,38 @@
-# Notation v0 — the workout itself, nested in Machine's Workout state.
+# Notation v0.2 — the workout itself, nested in Machine's Workout state. Types: hmi.proto.
 component: Workout
 doc: Counts reps per set, rests between sets, pauses on request or on a safety stop.
 
-props:
-  program: Program             # {name, sets, reps, kg}
-  safe: bool                   # parent's Safety region is Normal
+types: {proto: hmi.proto, package: hmi, record: WorkoutData}
+props: WorkoutProps             # {program, safe}, read-only, from the parent
 
-data:
-  set:  {type: int, init: 0}
-  reps: {type: int, init: 0}
-  peak: {type: number, init: 0}
-  log:  {type: "list<SetLog>", init: []}
+data: {set: 0, reps: 0, peak: 0, log: []}
 
 events:                        # from the view, or told by the parent
-  Pause:  {}
-  Resume: {}
+  Pause:  Empty
+  Resume: Empty
 
 outputs:
-  finished: {log: "list<SetLog>"}
+  finished: Finished
 
 ports:
   Device:
-    commands: {engage: {}, release: {}}
-    events:   {repDone: {}, telemetry: {force: number}}
+    commands: {engage: Empty, release: Empty}
+    events:   {repDone: Empty, telemetry: Telemetry}
 
 functions:
-  trackPeak:       "peak := max(peak, ev.force)"
-  countRep:        "reps += 1"
-  setDone:         "reps >= props.program.reps"
-  lastSet:         "setDone and set + 1 >= props.program.sets"
-  closeSet:        "log += {set, reps, peak}; set += 1; reps, peak := 0, 0"
-  finishedPayload: "-> {log}"
-  safe:            "props.safe"
+  trackPeak:       {kind: action, in: {d: WorkoutData, ev: Telemetry}, contract: "peak := max(peak, ev.force)", cel: '{"peak": ev.force > d.peak ? ev.force : d.peak}'}
+  countRep:        {kind: action, in: {d: WorkoutData}, contract: "reps += 1", cel: '{"reps": d.reps + 1}'}
+  setDone:         {kind: guard, in: {d: WorkoutData, props: WorkoutProps}, contract: "reps >= program.reps", cel: 'd.reps >= props.program.reps'}
+  lastSet:         {kind: guard, in: {d: WorkoutData, props: WorkoutProps}, contract: "setDone and this is the last set",
+                    cel: 'd.reps >= props.program.reps && d.set + 1 >= props.program.sets'}
+  closeSet:        {kind: action, in: {d: WorkoutData}, contract: "log += {set, reps, peak}; set += 1; reps, peak := 0, 0",
+                    cel: '{"log": d.log + [SetLog{set: d.set, reps: d.reps, peak: d.peak}], "set": d.set + 1, "reps": 0, "peak": 0}'}
+  finishedPayload: {kind: payload, in: {d: WorkoutData}, out: Finished, contract: "-> {log}", cel: '{"log": d.log}'}
+  safe:            {kind: guard, in: {props: WorkoutProps}, contract: "the parent says the machine is safe", cel: 'props.safe'}
 implementation: {python: workout.py}
+
+views:
+  neutral: views/workout.view.json
 
 root:
   initial: Active

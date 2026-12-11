@@ -2,7 +2,7 @@
 - port: Device.connected
 - view: Touch
 - view: SignIn
-  with: {token: t-123}
+  with: {token: demo}
 - port: Backend.loggedIn
   with: {user: {name: Alex}}
 - view: Choose

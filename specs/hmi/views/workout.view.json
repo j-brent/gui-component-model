@@ -1,0 +1,124 @@
+{
+ "$comment": "Neutral view for the Workout component; embedded in the Machine view.",
+ "component": "Workout",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "countdown",
+    "go",
+    "rest",
+    "paused",
+    "counter",
+    "log",
+    "pause",
+    "resume"
+   ]
+  },
+  {
+   "id": "countdown",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Get ready\u2026",
+   "visible": {
+    "@path": "/state/Countdown"
+   }
+  },
+  {
+   "id": "go",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Go!",
+   "visible": {
+    "@path": "/state/Set"
+   }
+  },
+  {
+   "id": "rest",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Rest",
+   "visible": {
+    "@path": "/state/Rest"
+   }
+  },
+  {
+   "id": "paused",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Paused",
+   "visible": {
+    "@path": "/state/Paused"
+   }
+  },
+  {
+   "id": "counter",
+   "component": "Text",
+   "formatString": "Set ${/data/set} \u00b7 ${/data/reps} of ${/props/program/reps} reps \u00b7 peak force ${/data/peak}"
+  },
+  {
+   "id": "log",
+   "component": "List",
+   "children": {
+    "path": "/data/log",
+    "componentId": "logRow"
+   }
+  },
+  {
+   "id": "logRow",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Set ${set} done: ${reps} reps, peak ${peak}"
+  },
+  {
+   "id": "pause",
+   "component": "Button",
+   "child": "pauseL",
+   "action": {
+    "event": {
+     "name": "Pause"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pause"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Active"
+   }
+  },
+  {
+   "id": "pauseL",
+   "component": "Text",
+   "text": "Pause"
+  },
+  {
+   "id": "resume",
+   "component": "Button",
+   "child": "resumeL",
+   "action": {
+    "event": {
+     "name": "Resume"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Resume"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Paused"
+   }
+  },
+  {
+   "id": "resumeL",
+   "component": "Text",
+   "text": "Resume"
+  }
+ ]
+}

@@ -24,17 +24,21 @@ def _js(v):
 
 
 class QmlGen:
-    def __init__(self, view):
+    def __init__(self, view, d=None, target=None):
         self.view = view
+        self.d = d                    # ComponentDef, needed to resolve Embed elements
+        self.target = target          # path of this component ("Workout"), None for the root
         self.comps = {c["id"]: c for c in view["components"]}
         self.clickmap = []
+        self.embeds = []              # (type name, child QmlGen) for the child view files
 
     # path -> JS expression; `item` is the name of the current list item, or None
     def path(self, p, item):
         if p == "":
             return item
         base = "root.vm" if p.startswith("/") else item
-        return base + "".join(f"[{_js(k)}]" for k in p.strip("/").split("/") if k)
+        # optional chaining: a path through a null value (no user yet) yields undefined, not an error
+        return base + "".join(f"?.[{_js(k)}]" for k in p.strip("/").split("/") if k)
 
     def value(self, x, item):
         if isinstance(x, dict) and "@path" in x:
@@ -46,7 +50,7 @@ class QmlGen:
         while "${" in rest:
             pre, _, tail = rest.partition("${")
             name, _, rest = tail.partition("}")
-            out += [_js(pre), f"String({self.path(name, item)})"]
+            out += [_js(pre), f"String({self.path(name, item)} ?? \"\")"]
         out.append(_js(rest))
         return " + ".join(x for x in out if x != '""') or '""'
 
@@ -71,6 +75,16 @@ class QmlGen:
                       f"font.bold: {str(c.get('variant') in ('h2', 'h3')).lower()}",
                       f'color: {_js("#6b5a74" if c.get("variant") == "caption" else "#22162a")}']
             qtype = "Text"
+        elif k == "Embed":
+            node = self.d.nodes[c["state"]]
+            cd = self.d.children_defs[node.component]
+            from .view import load_views
+            tname = f"{cd.name}View"
+            path = c["state"] if self.target is None else f"{self.target}/{c['state']}"
+            child = QmlGen(load_views(cd)[c["view"]], cd, target=path)
+            self.embeds.append((tname, child))
+            qtype = tname
+            props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
         elif k == "Swatch":
             s = 30 if c.get("size") == "large" else 22
             props += [f"implicitWidth: {s}", f"implicitHeight: {s}", f"radius: {s // 2}",
@@ -78,7 +92,8 @@ class QmlGen:
             qtype = "Rectangle"
         elif k == "Button":
             qtype = "Button"
-            props.append(f"objectName: {_js(cid)}")
+            oname = cid if self.target is None else f"{self.target}.{cid}"
+            props.append(f"objectName: {_js(oname)}")
             checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
             if checks:
                 props.append("enabled: " + " && ".join(checks))
@@ -86,9 +101,12 @@ class QmlGen:
             if ev:
                 ctx = ev.get("context") or {}
                 payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
-                props.append(f"onClicked: bridge.send({_js(ev['name'])}, {payload})")
+                if self.target is None:
+                    props.append(f"onClicked: bridge.send({_js(ev['name'])}, {payload})")
+                else:
+                    props.append(f"onClicked: bridge.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})")
                 if item is None:
-                    self.clickmap.append({"objectName": cid, "event": ev["name"], "context": ctx})
+                    self.clickmap.append({"objectName": oname, "event": ev["name"], "context": ctx, "target": self.target})
             if c.get("variant") == "primary":
                 props.append("highlighted: true")
             if c.get("variant") == "borderless":
@@ -117,15 +135,44 @@ class QmlGen:
         if isinstance(ch, dict):
             model = self.path(ch["path"], item)
             var = f"it{ind}"          # unique name per nesting level
-            out = [f"{pad}Repeater {{", f"{pad}    model: {model}",
+            out = [f"{pad}Repeater {{", f"{pad}    model: {model} || []",
                    f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1).lstrip()
                    .replace("{", f"{{\n{pad}        required property var modelData\n{pad}        readonly property var {var}: modelData", 1),
                    f"{pad}}}"]
             if c.get("placeholder"):
-                out.append(f"{pad}Text {{ visible: ({model}).length === 0; text: {_js(c['placeholder'])}; "
+                out.append(f"{pad}Text {{ visible: ({model} || []).length === 0; text: {_js(c['placeholder'])}; "
                            f'color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }}')
             return out
         return []
+
+    def component_file(self):
+        """A child view as its own QML type: an Item with a `vm` property."""
+        body = self.node(self.view["root"], None, 1, layout=False).replace("{", "{\n        id: body", 1)
+        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
+        return f"""// Generated by rcm gen-qml from the neutral view of {self.d.name}. Do not edit; regenerate.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Item {{
+    id: root
+    property var vm: null
+    implicitWidth: body.implicitWidth
+    implicitHeight: body.implicitHeight
+    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}
+{body}
+}}
+"""
+
+    def all_files(self):
+        """(file name, text) for every child view, depth first; and the merged click map."""
+        files, cmap = [], list(self.clickmap)
+        for tname, child in self.embeds:
+            files.append((f"{tname}.qml", child.component_file()))
+            sub, subc = child.all_files()
+            files += sub
+            cmap += subc
+        return files, cmap
 
     def window(self, title):
         root = self.node(self.view["root"], None, 3)
@@ -181,9 +228,12 @@ def generate(spec_path, view_name, out_dir):
         raise SystemExit("view is not valid:\n  " + "\n  ".join(errs))
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    g = QmlGen(view)
+    g = QmlGen(view, d)
     (out / "Main.qml").write_text(g.window(d.name))
-    (out / "clickmap.json").write_text(json.dumps(g.clickmap, indent=1))
+    files, cmap = g.all_files()
+    for name, text in files:
+        (out / name).write_text(text)
+    (out / "clickmap.json").write_text(json.dumps(cmap, indent=1))
     import os
     root = Path(__file__).resolve().parent.parent
     spec_rel = os.path.relpath(spec_path, out)

@@ -1,0 +1,377 @@
+{
+ "$comment": "Neutral view for the Machine component (A2UI-shaped; see content/08-views.md). The Embed element shows the nested Workout component's own view while the Workout state is active.",
+ "component": "Machine",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "status",
+    "estop",
+    "standby",
+    "prompt",
+    "checking",
+    "choosing",
+    "ready",
+    "workout",
+    "summary"
+   ]
+  },
+  {
+   "id": "status",
+   "component": "Row",
+   "children": [
+    "devConnecting",
+    "devReady",
+    "devMoving",
+    "devFault",
+    "offline"
+   ]
+  },
+  {
+   "id": "devConnecting",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Device: connecting\u2026",
+   "visible": {
+    "@path": "/state/Disconnected"
+   }
+  },
+  {
+   "id": "devReady",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Device: ready",
+   "visible": {
+    "@path": "/state/Ready"
+   }
+  },
+  {
+   "id": "devMoving",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Device: motor engaged",
+   "visible": {
+    "@path": "/state/Moving"
+   }
+  },
+  {
+   "id": "devFault",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Device: fault",
+   "visible": {
+    "@path": "/state/Fault"
+   }
+  },
+  {
+   "id": "offline",
+   "component": "Text",
+   "variant": "caption",
+   "text": "\u00b7 offline, results are queued",
+   "visible": {
+    "@path": "/state/Offline"
+   }
+  },
+  {
+   "id": "estop",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Emergency stop",
+   "visible": {
+    "@path": "/state/Stopped"
+   }
+  },
+  {
+   "id": "standby",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Standby"
+   },
+   "children": [
+    "welcome",
+    "touch"
+   ]
+  },
+  {
+   "id": "welcome",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Welcome"
+  },
+  {
+   "id": "touch",
+   "component": "Button",
+   "child": "touchL",
+   "action": {
+    "event": {
+     "name": "Touch"
+    }
+   },
+   "variant": "primary"
+  },
+  {
+   "id": "touchL",
+   "component": "Text",
+   "text": "Touch to start"
+  },
+  {
+   "id": "prompt",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Prompt"
+   },
+   "children": [
+    "signInTitle",
+    "signIn"
+   ]
+  },
+  {
+   "id": "signInTitle",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Sign in"
+  },
+  {
+   "id": "signIn",
+   "component": "Button",
+   "child": "signInL",
+   "action": {
+    "event": {
+     "name": "SignIn",
+     "context": {
+      "token": "demo"
+     }
+    }
+   },
+   "variant": "primary"
+  },
+  {
+   "id": "signInL",
+   "component": "Text",
+   "text": "Sign in as demo user"
+  },
+  {
+   "id": "checking",
+   "component": "Text",
+   "text": "Signing in\u2026",
+   "visible": {
+    "@path": "/state/Checking"
+   }
+  },
+  {
+   "id": "choosing",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Choosing"
+   },
+   "children": [
+    "hello",
+    "pickTitle",
+    "p0",
+    "p1",
+    "p2",
+    "p3"
+   ]
+  },
+  {
+   "id": "hello",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "Hello ${/data/user/name}"
+  },
+  {
+   "id": "pickTitle",
+   "component": "Text",
+   "text": "Choose a program"
+  },
+  {
+   "id": "p0",
+   "component": "Button",
+   "child": "p0L",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "program": {
+       "name": "Chest press",
+       "sets": 2,
+       "reps": 3,
+       "kg": 40
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "p0L",
+   "component": "Text",
+   "text": "Chest press \u00b7 2 \u00d7 3 at 40 kg"
+  },
+  {
+   "id": "p1",
+   "component": "Button",
+   "child": "p1L",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "program": {
+       "name": "Leg press",
+       "sets": 1,
+       "reps": 5,
+       "kg": 80
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "p1L",
+   "component": "Text",
+   "text": "Leg press \u00b7 1 \u00d7 5 at 80 kg"
+  },
+  {
+   "id": "p2",
+   "component": "Button",
+   "child": "p2L",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "program": {
+       "name": "Row",
+       "sets": 1,
+       "reps": 2,
+       "kg": 30
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "p2L",
+   "component": "Text",
+   "text": "Row \u00b7 1 \u00d7 2 at 30 kg"
+  },
+  {
+   "id": "p3",
+   "component": "Button",
+   "child": "p3L",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "program": {
+       "name": "Curl",
+       "sets": 1,
+       "reps": 1,
+       "kg": 12
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "p3L",
+   "component": "Text",
+   "text": "Curl \u00b7 1 \u00d7 1 at 12 kg"
+  },
+  {
+   "id": "ready",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/ReadyToStart"
+   },
+   "children": [
+    "readyTitle",
+    "start"
+   ]
+  },
+  {
+   "id": "readyTitle",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/program/name}: ${/data/program/sets} \u00d7 ${/data/program/reps} at ${/data/program/kg} kg"
+  },
+  {
+   "id": "start",
+   "component": "Button",
+   "child": "startL",
+   "action": {
+    "event": {
+     "name": "Start"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Start"
+    }
+   ],
+   "variant": "primary"
+  },
+  {
+   "id": "startL",
+   "component": "Text",
+   "text": "Start"
+  },
+  {
+   "id": "workout",
+   "component": "Embed",
+   "state": "Workout",
+   "view": "neutral",
+   "visible": {
+    "@path": "/state/Workout"
+   }
+  },
+  {
+   "id": "summary",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Summary"
+   },
+   "children": [
+    "wellDone",
+    "results",
+    "done"
+   ]
+  },
+  {
+   "id": "wellDone",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Well done"
+  },
+  {
+   "id": "results",
+   "component": "List",
+   "children": {
+    "path": "/data/results",
+    "componentId": "resultRow"
+   }
+  },
+  {
+   "id": "resultRow",
+   "component": "Text",
+   "formatString": "Set ${set}: ${reps} reps, peak force ${peak}"
+  },
+  {
+   "id": "done",
+   "component": "Button",
+   "child": "doneL",
+   "action": {
+    "event": {
+     "name": "Done"
+    }
+   },
+   "variant": "primary"
+  },
+  {
+   "id": "doneL",
+   "component": "Text",
+   "text": "Done"
+  }
+ ]
+}

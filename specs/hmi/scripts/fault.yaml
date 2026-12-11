@@ -1,7 +1,7 @@
 # A device fault raises a safety stop; the workout pauses; the device is released.
 - port: Device.connected
 - view: Touch
-- {view: SignIn, with: {token: t-1}}
+- {view: SignIn, with: {token: demo}}
 - {port: Backend.loggedIn, with: {user: {name: Kim}}}
 - {view: Choose, with: {program: {name: Row, sets: 1, reps: 2, kg: 30}}}
 - view: Start

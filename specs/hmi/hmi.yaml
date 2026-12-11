@@ -1,52 +1,54 @@
-# Notation v0 — touch HMI for strength-training equipment (generic).
+# Notation v0.2 — touch HMI for strength-training equipment (generic). Types: hmi.proto.
 component: Machine
 doc: Kiosk session flow running in parallel with the device link, the safety monitor and connectivity.
 
-data:
-  user:    {type: "User?",          init: null}
-  program: {type: "Program?",       init: null}
-  results: {type: "list<SetLog>",   init: []}
-  outbox:  {type: "list<list<SetLog>>", init: []}
+types: {proto: hmi.proto, package: hmi, record: MachineData}
+
+data: {user: null, program: null, results: [], outbox: []}
 
 events:                        # intents from the view
-  Touch:  {}
-  SignIn: {token: str}
-  Choose: {program: Program}
-  Start:  {}
-  Done:   {}
+  Touch:  Empty
+  SignIn: SignIn
+  Choose: Choose
+  Start:  Empty
+  Done:   Empty
 
 internal: [safety.stop, safety.stopped]
 
 ports:
   Device:
-    commands: {connect: {}, setLoad: {kg: number}, release: {}}
-    events:   {connected: {}, disconnected: {}, moving: {}, stopped: {}, fault: {code: int}, cleared: {}, estop: {}, estopReleased: {}}
+    commands: {connect: Empty, setLoad: SetLoad, release: Empty}
+    events:   {connected: Empty, disconnected: Empty, moving: Empty, stopped: Empty, fault: Fault, cleared: Empty, estop: Empty, estopReleased: Empty}
   Backend:
-    commands: {login: {token: str}, upload: {results: "list"}}
-    events:   {loggedIn: {user: User}, loginFailed: {}}
+    commands: {login: SignIn, upload: Upload}
+    events:   {loggedIn: LoggedIn, loginFailed: Empty}
   Net:
-    events:   {online: {}, offline: {}}
+    events:   {online: Empty, offline: Empty}
   Storage:
-    commands: {persist: {outbox: "list"}}
+    commands: {persist: Persist}
 
 components:
   Workout: workout.yaml
 
 functions:
-  loginReq:     "-> {token: ev.token}"
-  setUser:      "user := ev.user"
-  setProgram:   "program := ev.program"
-  loadCmd:      "-> {kg: program.kg}"
-  workoutProps: "-> {program, safe: In(Normal)}"
-  storeResults: "results := ev.log"
-  uploadReq:    "-> {results}"
-  queueResults: "outbox += [results]"
-  outboxReq:    "-> {outbox}"
-  clearSession: "user, program, results := null, null, []"
-  hasOutbox:    "outbox not empty"
-  outboxUpload: "-> {results: concatenation of outbox}"
-  clearOutbox:  "outbox := []"
+  loginReq:     {kind: payload, in: {ev: SignIn}, out: SignIn, contract: "-> {token: ev.token}", cel: '{"token": ev.token}'}
+  setUser:      {kind: action, in: {ev: LoggedIn}, contract: "user := ev.user", cel: '{"user": ev.user}'}
+  setProgram:   {kind: action, in: {ev: Choose}, contract: "program := ev.program", cel: '{"program": ev.program}'}
+  loadCmd:      {kind: payload, in: {d: MachineData}, out: SetLoad, contract: "-> {kg: program.kg}", cel: '{"kg": d.program.kg}'}
+  workoutProps: {kind: payload, in: {d: MachineData, state: active}, out: WorkoutProps,
+                 contract: "-> {program, safe: the Safety region is Normal}", cel: '{"program": d.program, "safe": state.Normal}'}
+  storeResults: {kind: action, in: {ev: Finished}, contract: "results := ev.log", cel: '{"results": ev.log}'}
+  uploadReq:    {kind: payload, in: {d: MachineData}, out: Upload, contract: "-> {results}", cel: '{"results": d.results}'}
+  queueResults: {kind: action, in: {d: MachineData}, contract: "outbox += Batch{sets: results}", cel: '{"outbox": d.outbox + [Batch{sets: d.results}]}'}
+  outboxReq:    {kind: payload, in: {d: MachineData}, out: Persist, contract: "-> {outbox}", cel: '{"outbox": d.outbox}'}
+  clearSession: {kind: action, in: {d: MachineData}, contract: "user, program, results := null, null, []", cel: '{"user": null, "program": null, "results": []}'}
+  hasOutbox:    {kind: guard, in: {d: MachineData}, contract: "outbox is not empty", cel: 'size(d.outbox) > 0'}
+  outboxUpload: {kind: payload, in: {d: MachineData}, out: Upload, contract: "-> {results: the sets of every batch in the outbox, in order}"}
+  clearOutbox:  {kind: action, in: {d: MachineData}, contract: "outbox := []", cel: '{"outbox": []}'}
 implementation: {python: hmi.py}
+
+views:
+  neutral: views/machine.view.json
 
 invariants:                    # checked after every step of every trace
   setOnlyWhenSafe:  {implies: [{in: Workout/Set}, {in: Normal}]}

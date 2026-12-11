@@ -20,8 +20,22 @@ except ImportError:          # CEL is optional: specs without `cel` bodies still
     cel = None
 
 
+_POOLS = {}      # one compiled module per .proto file, shared by every component that uses it
+
+
+def _repeated(f):
+    r = getattr(f, "is_repeated", None)
+    return r if isinstance(r, bool) else f.label == 3
+
+
 class Types:
     def __init__(self, spec_dir: Path, proto: str, package: str, record: str | None):
+        self.package, self.record = package, record
+        key = (spec_dir / proto).resolve()
+        if key in _POOLS:
+            self.pool = _POOLS[key]
+            self._classes = {}
+            return
         from grpc_tools import protoc
         import grpc_tools
         self.package, self.record = package, record
@@ -36,6 +50,7 @@ class Types:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         self.pool = mod.DESCRIPTOR.pool
+        _POOLS[key] = self.pool
         self._classes = {}
 
     def has(self, name):
@@ -60,8 +75,13 @@ class Types:
 
     @staticmethod
     def to_dict(m) -> dict:
-        return json_format.MessageToDict(m, always_print_fields_with_no_presence=True,
-                                         preserving_proto_field_name=True)
+        d = json_format.MessageToDict(m, always_print_fields_with_no_presence=True,
+                                      preserving_proto_field_name=True)
+        # an unset singular message field is written as null, so every field is always present
+        for f in m.DESCRIPTOR.fields:
+            if f.message_type is not None and f.name not in d and not _repeated(f):
+                d[f.name] = None
+        return d
 
     def to_py(self, v):
         if isinstance(v, pbmessage.Message):
@@ -76,9 +96,14 @@ class Types:
         if cel is None:
             raise ValueError("cel-expr-python is not installed")
         env = cel.NewEnv(descriptor_pool=self.pool, container=self.package,
-                         variables={k: cel.Type(f"{self.package}.{t}") for k, t in inputs.items()})
+                         variables={k: self._cel_type(k, t) for k, t in inputs.items()})
         return env.compile(expr)
 
+    def _cel_type(self, var, t):
+        if var == "state":                       # which states are active, as in the view-model
+            return cel.Type.Map(cel.Type.STRING, cel.Type.BOOL)
+        return cel.Type(f"{self.package}.{t}")
+
     def eval(self, compiled, inputs: dict, values: dict):
-        data = {k: self.to_msg(values[k], t) for k, t in inputs.items()}
+        data = {k: (values[k] if k == "state" else self.to_msg(values[k], t)) for k, t in inputs.items()}
         return self.to_py(compiled.eval(data=data).plain_value())

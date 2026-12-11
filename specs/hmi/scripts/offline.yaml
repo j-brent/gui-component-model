@@ -1,7 +1,7 @@
 # Results are queued while offline and uploaded when the network returns.
 - port: Device.connected
 - view: Touch
-- {view: SignIn, with: {token: t-5}}
+- {view: SignIn, with: {token: demo}}
 - {port: Backend.loggedIn, with: {user: {name: Lee}}}
 - {view: Choose, with: {program: {name: Curl, sets: 1, reps: 1, kg: 12}}}
 - view: Start
@@ -10,6 +10,6 @@
 - expect: {in: [Summary]}
 - port: Net.offline
 - view: Done
-- expect: {in: [Standby, Offline], data: {outbox: [[{set: 0, reps: 1, peak: 0}]]}}
+- expect: {in: [Standby, Offline], data: {outbox: [{sets: [{set: 0, reps: 1, peak: 0}]}]}}
 - port: Net.online
 - expect: {in: [Online], data: {outbox: []}}

@@ -1,0 +1,25 @@
+{
+  "id": "blackjack",
+  "name": "Blackjack",
+  "source": "Your repos j-brent/blackjack (C++ core, CLI/TUI/web/Electron) and j-brent/vingt-et-un (Qt/QML)",
+  "verdict": "fits",
+  "verdictNote": "Fits directly. The state-vs-data rule settles where your two implementations disagree.",
+  "summary": "A card game with a deck, a player who may split into several hands, and a dealer who plays automatically. The control part is small, while the data part (deck, hands, results) carries most of the logic.",
+  "signature": {"control": "flat, 4 states", "data": "collections (deck, hands)", "ports": "Random (seed), Clock (optional)", "time": "discrete"},
+  "chart": {"n": "game", "k": "xor", "c": [
+    {"n": "WaitingForDeal", "k": "atomic", "i": true},
+    {"n": "PlayerTurn", "k": "atomic", "note": "active hand = data"},
+    {"n": "DealerTurn", "k": "xor", "c": [{"n": "revealing", "k": "atomic", "i": true}, {"n": "drawing", "k": "atomic", "note": "After 600 ms (if animated)"}]},
+    {"n": "RoundOver", "k": "atomic"}
+  ]},
+  "data": [["deck", "ordered cards, drawn from a seeded shuffle"], ["hands", "list of {cards, result, stood, fromSplit, splitAces}"], ["active", "index into hands"], ["dealer", "cards, hole card visible"]],
+  "ports": [["Random", "shuffle{seed}", "shuffled{deck}"], ["Clock", "timer.start (dealer pacing)", "timeout.draw"]],
+  "transitions": [["WaitingForDeal", "Deal", "deal 2+2 cards", "PlayerTurn"], ["PlayerTurn", "(eventless) [natural blackjack]", "settle", "RoundOver"], ["PlayerTurn", "Hit", "add card; if bust or 21, advance active hand", "PlayerTurn"], ["PlayerTurn", "Split [can_split(active)]", "split active hand", "PlayerTurn"], ["PlayerTurn", "(eventless) [all hands done]", "—", "DealerTurn"], ["DealerTurn.drawing", "timeout.draw [dealer < 17]", "dealer draws", "drawing"], ["DealerTurn", "(eventless) [dealer ≥ 17]", "determine results", "RoundOver"]],
+  "lessons": [
+    "vingt-et-un models a split as a mode (PlayersRound vs PlayersSplitRound), while blackjack keeps one PlayerTurn and stores the active hand index as data. Apply the rule: splitting does not change which events are accepted (Hit/Stand/Split in both), and several hands is a list, not a different screen structure. So blackjack's choice is the one the model prescribes.",
+    "available_actions() in the C++ core and canHit/canStay/canSplit in the QML controller are the same thing: the set of currently enabled transitions. The model derives them and never stores them.",
+    "Game(seed) already treats randomness as an input. In the model, Random is a port, so the same seed and the same taps give the same game in Python, C++ or JavaScript. That is what lets your four front ends share one core.",
+    "The dealer's automatic play is either eventless transitions (instant) or a timed self-loop (animated). The rules don't change, only the presence of a Clock port."
+  ],
+  "src": ["blackjackrepo", "vingtetun"]
+}

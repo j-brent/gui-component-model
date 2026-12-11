@@ -1,0 +1,25 @@
+{
+  "id": "mastermind",
+  "name": "Mastermind",
+  "source": "Not found in your repos, so modelled from scratch as the smallest complete example",
+  "verdict": "fits",
+  "verdictNote": "Trivial fit. It is used here to show what a full specification looks like.",
+  "summary": "Guess a hidden code of four colours in ten tries. Feedback after each guess: black pegs for right colour in the right place, white for right colour in the wrong place.",
+  "signature": {"control": "flat with one nested state", "data": "small record + list", "ports": "Random", "time": "discrete"},
+  "chart": {"n": "mastermind", "k": "xor", "c": [
+    {"n": "Starting", "k": "atomic", "i": true, "note": "waits for the secret"},
+    {"n": "Playing", "k": "xor", "c": [{"n": "Composing", "k": "atomic", "i": true}, {"n": "Complete", "k": "atomic", "note": "4 pegs placed"}]},
+    {"n": "Won", "k": "atomic"},
+    {"n": "Lost", "k": "atomic"}
+  ]},
+  "data": [["secret", "4 colours"], ["guesses", "list of {pegs[4], black, white}"], ["draft", "up to 4 colours"]],
+  "ports": [["Random", "draw{n: 4, of: 6}", "drawn{values}"]],
+  "transitions": [["Starting", "drawn", "secret := values", "Playing"], ["Composing", "Place(colour)", "append to draft", "(eventless → Complete if 4)"], ["Complete", "Undo", "drop last peg", "Composing"], ["Complete", "Submit", "score draft; append guess; clear draft", "(eventless)"], ["Playing", "(eventless) [last.black = 4]", "—", "Won"], ["Playing", "(eventless) [10 guesses]", "—", "Lost"], ["Won / Lost", "NewGame", "clear", "Starting"]],
+  "spec": "component Mastermind\n  ports   Random: draw{n, of} -> drawn{values}\n  data    secret: Colour[4] = []\n          guesses: List<Guess> = []\n          draft: Colour[0..4] = []\n  derived score(g) = (black, white)        # pure function\n\n  state Starting  initial\n    entry  / Random.draw{4, 6}\n    on drawn(v) / secret := v      -> Playing\n  state Playing\n    state Composing  initial\n      on Place(c) / draft += c\n      always [len(draft) = 4]       -> Complete\n    state Complete\n      on Undo / draft.pop()         -> Composing\n      on Submit / guesses += score(draft); draft := []  -> Composing\n    always [last(guesses).black = 4] -> Won\n    always [len(guesses) = 10]       -> Lost\n  state Won\n    on NewGame / reset               -> Starting\n  state Lost\n    on NewGame / reset               -> Starting\n\n  view  board(guesses, draft, In(Complete))  # Submit enabled only in Complete",
+  "lessons": [
+    "'Submit is only allowed with four pegs' becomes a structural fact (Submit exists only in Complete), not a disabled-button flag to keep in sync.",
+    "Scoring is a pure function of data. Nothing about it needs a state.",
+    "The whole program fits in about 25 lines of specification. That is the size target for the notation."
+  ],
+  "src": []
+}

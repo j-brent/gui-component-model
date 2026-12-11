@@ -1,0 +1,26 @@
+{
+  "id": "mail",
+  "name": "Email client",
+  "source": "Modelled from scratch (Thunderbird / Apple Mail class)",
+  "verdict": "pattern",
+  "verdictNote": "Fits with the 'local cache of remote truth' pattern. Merging and conflicts live in pure data functions, not in the statechart.",
+  "summary": "Sign in, sync folders, read threads, compose and send, with offline use and background sync.",
+  "signature": {"control": "auth ∥ sync ∥ screens", "data": "message cache, outbox, drafts", "ports": "Network, Storage, Clock, Notifications", "time": "async + timers"},
+  "chart": {"n": "mail", "k": "xor", "c": [
+    {"n": "SignedOut", "k": "atomic", "i": true},
+    {"n": "SigningIn", "k": "atomic"},
+    {"n": "SignedIn", "k": "and", "c": [
+      {"n": "Sync", "k": "xor", "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Syncing", "k": "atomic"}, {"n": "Backoff", "k": "atomic", "note": "retry timer"}, {"n": "Offline", "k": "atomic"}]},
+      {"n": "Screen", "k": "xor", "c": [{"n": "FolderList", "k": "atomic", "i": true}, {"n": "Thread", "k": "atomic"}, {"n": "Compose", "k": "xor", "r": true, "c": [{"n": "Editing", "k": "atomic", "i": true}, {"n": "Queued", "k": "atomic"}]}]}
+    ]}
+  ]},
+  "data": [["cache", "map messageId → message, per folder, with server version"], ["outbox", "list of messages to send"], ["drafts", "list (one per Compose instance)"], ["cursor", "selected folder and thread"]],
+  "ports": [["Network", "login, fetch{folder, since}, send{msg}, idle (push)", "fetched{changes}, sent{id}, failed{retryable}, pushed"], ["Storage", "load/persist cache and outbox", "loaded"], ["Clock", "retry timer, periodic sync", "timeout.*"], ["Notifications", "notify{summary}", "opened{id}"]],
+  "transitions": [["Sync.Idle", "timeout.periodic or pushed", "Network.fetch", "Syncing"], ["Syncing", "fetched{changes}", "cache := merge(cache, changes)", "Idle"], ["Syncing", "failed [retryable]", "—", "Backoff"], ["Compose[k].Editing", "Send", "outbox += draft k", "Queued"], ["Sync.Idle", "(eventless) [outbox ≠ ∅]", "Network.send(head)", "Syncing"]],
+  "lessons": [
+    "When the authoritative state is remote, data is a cache. The statechart handles connectivity and in-flight work; reconciliation (merge) is a pure function on data that can be tested on its own.",
+    "Several compose windows are Replicate again: each draft has its own small machine.",
+    "Optimistic updates (mark as read before the server confirms) are data plus a pending-operations list. They need no extra control states."
+  ],
+  "src": []
+}

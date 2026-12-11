@@ -1,0 +1,30 @@
+{
+  "id": "texteditor",
+  "name": "Text editor",
+  "source": "Modelled from scratch (Notepad / gedit class)",
+  "verdict": "pattern",
+  "verdictNote": "Fits, using two patterns: the opaque leaf component, and the in-flight state for asynchronous saves.",
+  "summary": "Open, edit, save, find and undo in one plain-text document, with unsaved-changes protection on close.",
+  "signature": {"control": "2 parallel regions, modal dialogs", "data": "document (rope) + undo stack", "ports": "Storage, Clipboard, FileDialog", "time": "discrete + async"},
+  "chart": {"n": "editor", "k": "and", "c": [
+    {"n": "Interaction", "k": "xor", "c": [
+      {"n": "Editing", "k": "atomic", "i": true, "note": "TextArea leaf component"},
+      {"n": "Find", "k": "atomic"},
+      {"n": "ConfirmDiscard", "k": "atomic", "note": "Save / Discard / Cancel"},
+      {"n": "ChoosingPath", "k": "atomic", "note": "FileDialog port open"},
+      {"n": "Saving", "k": "atomic", "note": "write in flight"},
+      {"n": "Closed", "k": "atomic"}
+    ]},
+    {"n": "Io", "k": "xor", "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Loading", "k": "atomic"}]}
+  ]},
+  "data": [["buffer", "text (rope); owned by the TextArea leaf, mirrored by its change events"], ["selection", "anchor, cursor"], ["path", "file path or none"], ["savedVersion", "version id of the last save"], ["undo", "stack of edits (command pattern)"], ["query", "find text, options"]],
+  "ports": [["Storage", "read{path}, write{path, text, version}", "read.ok/failed, write.ok{version}/failed"], ["FileDialog", "ask{mode}", "chosen{path}, cancelled"], ["Clipboard", "put{text}, get", "got{text}"]],
+  "transitions": [["Editing", "Close [dirty]", "—", "ConfirmDiscard"], ["Editing", "Close [not dirty]", "—", "Closed"], ["ConfirmDiscard", "Save [path]", "Storage.write", "Saving"], ["ConfirmDiscard", "Save [no path]", "FileDialog.ask", "ChoosingPath"], ["Saving", "write.ok", "savedVersion := v", "Closed or Editing"], ["Saving", "write.failed", "show error", "Editing"], ["Editing", "Undo [undo not empty]", "apply inverse edit", "Editing"]],
+  "lessons": [
+    "'Dirty' is derived (buffer version ≠ savedVersion). It feeds guards and the title bar, so it is never a state and never a stored flag.",
+    "Text editing itself (cursor movement, IME, line wrap) is far too detailed to model per keystroke. It is a leaf component supplied by the toolkit, with a declared interface: props (text, selection), events (changed, selectionChanged). The model has to allow such opaque leaves.",
+    "Every asynchronous effect that the user must wait for gets an explicit in-flight state (Saving). That is where 'what happens if they press Close again while saving' gets answered.",
+    "Undo is data (a command stack), not control. Only 'is there anything to undo' reaches control, as a guard."
+  ],
+  "src": ["fowler"]
+}

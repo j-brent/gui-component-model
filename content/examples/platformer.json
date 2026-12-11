@@ -1,0 +1,36 @@
+{
+  "id": "platformer",
+  "name": "Platformer (Super Mario-like)",
+  "source": "Modelled from scratch, generic side-scrolling platformer",
+  "verdict": "strains",
+  "verdictNote": "Fits in meaning; strains in scale. It needs the hybrid-time reading and Replicate, and an implementation must batch entity updates.",
+  "summary": "A player runs and jumps through a level, grows with power-ups, stomps enemies and reaches a goal before time runs out.",
+  "signature": {"control": "game modes + player regions + replicated enemies", "data": "level tiles, entity positions/velocities, score", "ports": "Clock (frame tick), Gamepad, Audio", "time": "continuous (hybrid)"},
+  "chart": {"n": "game", "k": "xor", "c": [
+    {"n": "Title", "k": "atomic", "i": true},
+    {"n": "Level", "k": "xor", "c": [
+      {"n": "Playing", "k": "and", "i": true, "c": [
+        {"n": "Player", "k": "and", "c": [
+          {"n": "Size", "k": "xor", "c": [{"n": "Small", "k": "atomic", "i": true}, {"n": "Big", "k": "atomic"}, {"n": "Fire", "k": "atomic"}]},
+          {"n": "Motion", "k": "xor", "c": [{"n": "Grounded", "k": "atomic", "i": true}, {"n": "Rising", "k": "atomic"}, {"n": "Falling", "k": "atomic"}]},
+          {"n": "Hurt", "k": "xor", "c": [{"n": "Normal", "k": "atomic", "i": true}, {"n": "Invulnerable", "k": "atomic", "note": "2 s timer"}]}
+        ]},
+        {"n": "Enemy", "k": "xor", "r": true, "c": [{"n": "Walking", "k": "atomic", "i": true}, {"n": "Stomped", "k": "atomic"}, {"n": "Gone", "k": "atomic"}]}
+      ]},
+      {"n": "Paused", "k": "atomic"},
+      {"n": "Dying", "k": "atomic", "note": "animation timer"},
+      {"n": "Cleared", "k": "atomic"}
+    ]},
+    {"n": "GameOver", "k": "atomic"}
+  ]},
+  "data": [["tiles", "level grid"], ["player", "position, velocity"], ["enemies", "list of {id, kind, position, velocity, mode}"], ["score, coins, lives, timeLeft", "numbers"], ["camera", "x offset"]],
+  "ports": [["Clock", "frames{on}", "tick{dt}"], ["Gamepad", "—", "button down/up (also sampled into tick payload)"], ["Audio", "play{sound}", "—"]],
+  "transitions": [["Motion.Grounded", "tick [jump pressed]", "vy := −v0", "Rising"], ["Motion.Rising", "tick [vy ≥ 0 or head hits tile]", "—", "Falling"], ["Motion.Falling", "tick [feet on tile]", "vy := 0", "Grounded"], ["Playing", "tick", "flow: integrate positions per mode; collide", "(self)"], ["Enemy[k].Walking", "stomped(k)", "score += 100; Audio.play", "Stomped"], ["Hurt.Normal", "hit [Size = Small]", "lives −= 1", "Level.Dying"], ["Size.Big", "hit", "—", "Small (and Hurt.Invulnerable)"], ["Playing", "Start", "—", "Paused"]],
+  "lessons": [
+    "This is a hybrid automaton. Motion modes are discrete; position and velocity are continuous data; tick(dt) applies the flow of the current mode; landings and head-bumps are guards. The model needs no new primitive, only that reading of tick.",
+    "Enemies are Replicate: one small statechart per enemy, stored as a mode field in each list element. It is the same thing an entity-component system does, so a fast implementation can store all modes in arrays and step them in one pass.",
+    "Collision detection is a pure function of data, run inside the tick action. It produces internal events (stomped(k), hit) that the regions then react to.",
+    "Performance is the strain: one step per frame over hundreds of entities. Semantically nothing changes. An implementation must avoid per-event allocation and per-entity dispatch."
+  ],
+  "src": ["henzinger96"]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "hmi",
+  "name": "Touch HMI for strength-training equipment",
+  "source": "Modelled generically for your first use case; no product internals assumed",
+  "verdict": "fits",
+  "verdictNote": "Fits, and gains the most: safety and device agreement become checkable invariants.",
+  "summary": "A kiosk touchscreen on a training machine: user logs in, picks or loads a program, the machine sets resistance, the user trains with live feedback, results are uploaded. A hardware controller and a safety stop run alongside.",
+  "signature": {"control": "session flow ∥ device link ∥ safety ∥ connectivity", "data": "user, program, live metrics, settings", "ports": "Device (controller), Backend, Storage, Clock", "time": "timed + high-rate telemetry"},
+  "chart": {"n": "machine", "k": "and", "c": [
+    {"n": "Session", "k": "xor", "c": [
+      {"n": "Standby", "k": "atomic", "i": true, "note": "screensaver"},
+      {"n": "Login", "k": "xor", "c": [{"n": "Prompt", "k": "atomic", "i": true}, {"n": "Checking", "k": "atomic"}]},
+      {"n": "Setup", "k": "xor", "c": [{"n": "ChooseProgram", "k": "atomic", "i": true}, {"n": "Adjusting", "k": "atomic", "note": "seat, range"}]},
+      {"n": "Workout", "k": "xor", "c": [{"n": "Countdown", "k": "atomic", "i": true}, {"n": "Set", "k": "atomic", "note": "reps counted"}, {"n": "Rest", "k": "atomic", "note": "rest timer"}, {"n": "Paused", "k": "atomic"}]},
+      {"n": "Summary", "k": "atomic"}
+    ]},
+    {"n": "Device", "k": "xor", "c": [{"n": "Disconnected", "k": "atomic", "i": true}, {"n": "Connecting", "k": "atomic"}, {"n": "Ready", "k": "atomic"}, {"n": "Moving", "k": "atomic", "note": "motor engaged"}, {"n": "Fault", "k": "atomic"}]},
+    {"n": "Safety", "k": "xor", "c": [{"n": "Normal", "k": "atomic", "i": true}, {"n": "Stopped", "k": "atomic", "note": "e-stop or fault"}]},
+    {"n": "Link", "k": "xor", "c": [{"n": "Online", "k": "atomic", "i": true}, {"n": "Offline", "k": "atomic", "note": "queue uploads"}]}
+  ]},
+  "data": [["user", "profile, settings"], ["program", "exercises, sets, target load"], ["metrics", "force, position, reps for the current set (updated by telemetry)"], ["results", "completed sets"], ["outbox", "results waiting for upload"]],
+  "ports": [["Device", "connect, setLoad{kg}, engage, release", "connected, telemetry{force, pos}, repDone, fault{code}, estop"], ["Backend", "login{token}, upload{results}", "loggedIn, uploaded, failed"], ["Storage", "persist{outbox}", "—"], ["Clock", "timers (inactivity, rest, countdown)", "timeout.*"]],
+  "transitions": [["Standby", "Touch", "—", "Login"], ["Workout.Countdown", "timeout.countdown [In(Device.Ready) ∧ In(Safety.Normal)]", "Device.engage", "Set"], ["Device.*", "fault", "—", "Fault (raises safety.stop)"], ["Safety.Normal", "estop or safety.stop", "Device.release", "Stopped"], ["Workout", "safety.stop", "—", "Workout.Paused"], ["Workout.Set", "telemetry", "metrics := …", "(self)"], ["Session.*", "timeout.inactivity (owned by Session, not Workout)", "—", "Standby"], ["Summary", "Done [In(Link.Online)]", "Backend.upload", "Standby"], ["Summary", "Done [In(Link.Offline)]", "outbox += results; Storage.persist", "Standby"]],
+  "lessons": [
+    "The requirement 'UI and machine must agree' becomes invariants that a test can check on every step of every trace, for example: In(Workout.Set) ⇒ In(Device.Moving) ∧ In(Safety.Normal).",
+    "Safety is a parallel region that can preempt. It raises an internal event that every other region handles. That makes it impossible to forget the e-stop on a new screen, because the reaction is defined once and applies to the whole Session.",
+    "Telemetry at 50–100 Hz updates data, not states. Only thresholds (rep completed, overload) become events or guards.",
+    "Your 'does it talk to the outside / to moving parts' axis is visible directly in the port list: Device is the moving-parts port, Backend the outside world. A self-contained program has only Clock or no ports at all."
+  ],
+  "src": ["cockburn"]
+}

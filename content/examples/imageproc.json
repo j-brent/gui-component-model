@@ -1,0 +1,27 @@
+{
+  "id": "imageproc",
+  "name": "Image processing (Lightroom-lite)",
+  "source": "Modelled from scratch",
+  "verdict": "pattern",
+  "verdictNote": "Fits with one pattern: long computations as jobs on a port, where the latest request wins.",
+  "summary": "Open a photo, adjust exposure, contrast and curves with live preview, apply filters that take seconds, export.",
+  "signature": {"control": "load / edit / export, parallel job region", "data": "image handles + parameter record + history", "ports": "Storage, Compute (worker pool)", "time": "discrete + async jobs"},
+  "chart": {"n": "app", "k": "xor", "c": [
+    {"n": "Empty", "k": "atomic", "i": true},
+    {"n": "Opening", "k": "atomic"},
+    {"n": "Editing", "k": "and", "c": [
+      {"n": "Panel", "k": "xor", "c": [{"n": "Adjust", "k": "atomic", "i": true}, {"n": "Filters", "k": "atomic"}, {"n": "Export", "k": "atomic"}]},
+      {"n": "Preview", "k": "xor", "c": [{"n": "Current", "k": "atomic", "i": true}, {"n": "Rendering", "k": "atomic", "note": "job id in data"}]},
+      {"n": "Job", "k": "xor", "c": [{"n": "None", "k": "atomic", "i": true}, {"n": "Running", "k": "atomic", "note": "progress, Cancel"}]}
+    ]}
+  ]},
+  "data": [["source", "handle to the decoded image (pixels live in the adapter)"], ["params", "exposure, contrast, curve points, filter stack"], ["previewJob", "id of the newest preview request"], ["job", "id, progress"], ["history", "list of param snapshots"]],
+  "ports": [["Storage", "decode{path}, encode{handle, path, format}", "decoded{handle}, encoded, failed"], ["Compute", "render{handle, params, size, id}, cancel{id}", "progress{id, %}, rendered{id, handle}"]],
+  "transitions": [["Adjust", "Slider(name, v)", "params.name := v; previewJob := new id; Compute.render", "Preview.Rendering"], ["Rendering", "rendered{id} [id = previewJob]", "show", "Current"], ["Rendering", "rendered{id} [id ≠ previewJob]", "discard (stale)", "Rendering"], ["Filters", "Apply(f)", "Compute.render full size", "Job.Running"], ["Job.Running", "Cancel", "Compute.cancel", "Job.None"]],
+  "lessons": [
+    "Run-to-completion forbids long work inside a step, so heavy computation must leave the core through a port. This is also what keeps the UI responsive.",
+    "Stale results are the same problem as the watch's late timeouts: tag each request with an id stored in data, and accept only the newest. It is worth naming as a standard pattern, 'latest wins'.",
+    "Large binary data (pixels) stays in the adapter. The core holds handles, so a step stays cheap and the trace stays small enough to replay."
+  ],
+  "src": ["elmfx"]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "watch",
+  "name": "Harel's digital watch",
+  "source": "Your repo j-brent/watch-me (Qt SCXML, Harel 1987 Fig. 31)",
+  "verdict": "fits",
+  "verdictNote": "The canonical case. The model is what watch-me already does, with data moved from the host into the core.",
+  "summary": "A four-button watch with time, date, two alarms, chime, stopwatch, light and battery. Almost all of its complexity is control state: six parallel regions, deep nesting, history and timeouts.",
+  "signature": {"control": "deep, 6 parallel regions, history", "data": "small record", "ports": "Clock, Beeper, Battery", "time": "timed (timeouts)"},
+  "chart": {"n": "watch", "k": "xor", "c": [
+    {"n": "dead", "k": "atomic", "i": true},
+    {"n": "alive", "k": "and", "c": [
+      {"n": "main", "k": "xor", "c": [
+        {"n": "displays", "k": "xor", "h": "H*", "i": true, "c": [
+          {"n": "regular", "k": "and", "i": true, "c": [
+            {"n": "timedate", "k": "xor", "c": [
+              {"n": "time", "k": "atomic", "i": true},
+              {"n": "date", "k": "atomic"},
+              {"n": "update", "k": "xor", "note": "sec → 1min → … → mode", "c": [{"n": "sec", "k": "atomic", "i": true}, {"n": "…", "k": "atomic"}, {"n": "mode", "k": "atomic"}]}
+            ]},
+            {"n": "beep-test", "k": "xor", "c": [{"n": "00", "k": "atomic", "i": true}, {"n": "10", "k": "atomic"}, {"n": "01", "k": "atomic"}, {"n": "beep", "k": "atomic"}]}
+          ]},
+          {"n": "wait", "k": "atomic"},
+          {"n": "out", "k": "xor", "note": "2 min in out → regular", "c": [
+            {"n": "alarm1", "k": "xor", "h": "H", "c": [{"n": "off", "k": "atomic", "i": true}, {"n": "on", "k": "atomic"}]},
+            {"n": "update1", "k": "atomic"},
+            {"n": "alarm2", "k": "xor", "h": "H", "c": [{"n": "off", "k": "atomic", "i": true}, {"n": "on", "k": "atomic"}]},
+            {"n": "update2", "k": "atomic"},
+            {"n": "chime", "k": "xor", "h": "H", "c": [{"n": "off", "k": "atomic", "i": true}, {"n": "on", "k": "atomic"}]}
+          ]},
+          {"n": "stopwatch", "k": "xor", "h": "H*", "c": [
+            {"n": "zero", "k": "atomic", "i": true},
+            {"n": "nonzero", "k": "and", "c": [
+              {"n": "display", "k": "xor", "c": [{"n": "reg", "k": "atomic", "i": true}, {"n": "lap", "k": "atomic"}]},
+              {"n": "run", "k": "xor", "c": [{"n": "on", "k": "atomic", "i": true}, {"n": "off", "k": "atomic"}]}
+            ]}
+          ]}
+        ]},
+        {"n": "alarms-beep", "k": "xor", "c": [{"n": "alarm1-beeps", "k": "atomic", "i": true}, {"n": "alarm2-beeps", "k": "atomic"}, {"n": "both-beep", "k": "atomic"}]}
+      ]},
+      {"n": "alarm1-status", "k": "xor", "c": [{"n": "disabled", "k": "atomic", "i": true}, {"n": "enabled", "k": "atomic"}]},
+      {"n": "alarm2-status", "k": "xor", "c": [{"n": "disabled", "k": "atomic", "i": true}, {"n": "enabled", "k": "atomic"}]},
+      {"n": "chime-status", "k": "xor", "c": [{"n": "disabled", "k": "atomic", "i": true}, {"n": "enabled", "k": "xor", "c": [{"n": "quiet", "k": "atomic", "i": true}, {"n": "beep", "k": "atomic"}]}]},
+      {"n": "light", "k": "xor", "c": [{"n": "off", "k": "atomic", "i": true}, {"n": "on", "k": "atomic"}]},
+      {"n": "power", "k": "xor", "c": [{"n": "ok", "k": "atomic", "i": true}, {"n": "blink", "k": "atomic"}]}
+    ]}
+  ]},
+  "data": [["time", "wall-clock time, date, 12/24 h flag"], ["t1, t2", "alarm times in minutes after midnight"], ["stopwatch", "elapsed ms, lap ms, running flag (mirrors run.on/off for display)"], ["history", "last child of each H/H* state, plus the hv_* validity flags"]],
+  "ports": [["Clock", "timer.start{id, secs}, timer.cancel{id}", "timeout.<id>, T.hits.T1/T2/hour"], ["Beeper", "beep.short", "—"], ["Battery (sim)", "—", "battery.inserted/weakens/dies/removed"]],
+  "transitions": [["time", "c.down", "—", "wait"], ["wait", "timeout.wait (2 s, owned by wait)", "—", "update.sec"], ["update.*", "d.down", "increment current field", "(self)"], ["date / update / out", "timeout (2 min, restarted by any button)", "—", "time / regular"], ["zero", "b.down", "beep.short; start counter", "nonzero"], ["power.blink", "battery.dies", "clear history", "dead"]],
+  "lessons": [
+    "Timers as state-owned activities remove a whole class of bugs. watch-me needed a generation counter (D-20) so that a late timeout from an exited state is ignored. In the model this is part of the step rule: exiting a state cancels its timers, and adapters drop results tagged with a stale activation.",
+    "History desugars cleanly. watch-me already emulates clh(main*) with hv_* flags in the datamodel; the model makes that the only form of history.",
+    "watch-me keeps values in the host (WatchModel) and has the chart send model.increment. The model instead keeps data in the core and lets actions change it. That removes the host's need to understand field names, and puts all behaviour into one trace.",
+    "Cross-region conditions (T-20 'd (b up)' is In('bt_00') || In('bt_01')) show why guards must be able to read the configuration."
+  ],
+  "src": ["watchme", "harel09"]
+}

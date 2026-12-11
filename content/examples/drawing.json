@@ -1,0 +1,29 @@
+{
+  "id": "drawing",
+  "name": "Vector drawing (Inkscape-lite)",
+  "source": "Modelled from scratch; Inkscape as reference for scope",
+  "verdict": "fits",
+  "verdictNote": "Fits well. Tools as modes is the textbook use of statecharts.",
+  "summary": "Draw and edit shapes on a canvas: select, move, resize, rectangle, ellipse, pen paths, text, with undo and files.",
+  "signature": {"control": "tool modes × drag sub-states, parallel document region", "data": "scene tree + selection + viewport", "ports": "Storage, Clipboard", "time": "discrete"},
+  "chart": {"n": "drawing", "k": "and", "c": [
+    {"n": "Tool", "k": "xor", "c": [
+      {"n": "Select", "k": "xor", "i": true, "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Pressed", "k": "atomic", "note": "drag threshold"}, {"n": "Moving", "k": "atomic"}, {"n": "Resizing", "k": "atomic"}, {"n": "RubberBand", "k": "atomic"}]},
+      {"n": "Rect", "k": "xor", "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Dragging", "k": "atomic"}]},
+      {"n": "Pen", "k": "xor", "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Placing", "k": "atomic"}, {"n": "Bending", "k": "atomic"}]},
+      {"n": "Text", "k": "xor", "c": [{"n": "Idle", "k": "atomic", "i": true}, {"n": "Typing", "k": "atomic", "note": "TextArea leaf"}]}
+    ]},
+    {"n": "Viewport", "k": "xor", "c": [{"n": "Still", "k": "atomic", "i": true}, {"n": "Panning", "k": "atomic", "note": "space held"}]},
+    {"n": "Document", "k": "xor", "c": [{"n": "Ready", "k": "atomic", "i": true}, {"n": "Saving", "k": "atomic"}]}
+  ]},
+  "data": [["scene", "tree of shapes {id, geometry, style, children}"], ["selection", "set of shape ids"], ["viewport", "pan, zoom"], ["drag", "start point, original geometry (only meaningful in drag states)"], ["undo", "command stack"], ["style", "current fill, stroke"]],
+  "ports": [["Storage", "read/write SVG", "ok/failed"], ["Clipboard", "put/get shapes", "got"]],
+  "transitions": [["Select.Idle", "Press(p) [hit(scene, p)]", "select hit shape; drag.start := p", "Pressed"], ["Pressed", "Move(p) [dist > 3 px]", "—", "Moving"], ["Moving", "Move(p)", "translate selection", "Moving"], ["Moving", "Release", "push MoveCommand on undo", "Select.Idle"], ["Select.Idle", "Press(p) [no hit]", "—", "RubberBand"], ["Tool.*", "KeyR", "—", "Rect"], ["Viewport.Still", "Space down", "—", "Panning"]],
+  "lessons": [
+    "The canvas is a single view element whose paint is a pure function of scene, selection and viewport. The view vocabulary needs one primitive for custom-painted elements, next to ordinary widgets.",
+    "Hit-testing on the scene is a pure function of data used in guards. It is not the toolkit's widget hit-test.",
+    "Drag start data is only valid inside drag states. Here a state invariant helps: 'In(Moving) ⇒ drag ≠ none'.",
+    "Panning with space held is an orthogonal region, so it works with every tool without multiplying states (4 tools × 2 instead of 8 states)."
+  ],
+  "src": ["horrocks99"]
+}

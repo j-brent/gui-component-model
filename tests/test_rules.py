@@ -70,4 +70,23 @@ try:
 except Exception as e:
     check("payload with an unknown colour is rejected", "purple" in str(e))
 
+# 6. Views are checked against the component's view-model and accepted events.
+import json  # noqa: E402
+from rcm.view import validate_view  # noqa: E402
+d = ComponentDef(MM / "mastermind.yaml")
+view = json.loads((MM / "views" / "neutral.view.json").read_text())
+check("the neutral view is valid", validate_view(d, view) == [])
+bad = json.loads(json.dumps(view))
+for c in bad["components"]:
+    if c["id"] == "guessScore":
+        c["formatString"] = "black ${blak}"
+    if c["id"] == "submit":
+        c["action"]["event"]["name"] = "Send"
+    if c["id"] == "pRed":
+        c["action"]["event"]["context"]["colour"] = "purple"
+errs = "\n".join(validate_view(d, bad))
+check("view: misspelt field is reported", "${blak}" in errs)
+check("view: undeclared event is reported", "'Send'" in errs)
+check("view: payload of the wrong type is reported", "purple" in errs)
+
 sys.exit(0 if ok else 1)

@@ -1,19 +1,117 @@
 [
-  {"id": "harel85", "t": "Harel & Pnueli, On the Development of Reactive Systems (1985)", "u": "https://doi.org/10.1007/978-3-642-82453-1_17"},
-  {"id": "harel09", "t": "Harel, Statecharts in the Making: A Personal Account, CACM 52(3), 2009", "u": "https://weizmann.ac.il/math/harel/sites/math.harel/files/users/user56/Statecharts.History.CACM_.pdf"},
-  {"id": "harelnaamad", "t": "Harel & Naamad, The STATEMATE Semantics of Statecharts (1996)", "u": "https://chess.eecs.berkeley.edu:443/design/2009/discussion/Pdf/p293-harel.pdf"},
-  {"id": "beeck94", "t": "von der Beeck, A Comparison of Statecharts Variants (1994)", "u": "https://doi.org/10.1007/3-540-58468-4_163"},
-  {"id": "scxml", "t": "W3C, State Chart XML (SCXML) Recommendation (2015)", "u": "https://www.w3.org/TR/scxml/"},
-  {"id": "elm", "t": "The Elm Architecture (Elm guide)", "u": "https://guide.elm-lang.org/architecture"},
-  {"id": "elmfx", "t": "Commands and Subscriptions (Elm guide)", "u": "https://guide.elm-lang.org/effects/"},
-  {"id": "cockburn", "t": "Cockburn, Ports and Adapters / Hexagonal Architecture (2005)", "u": "https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)"},
-  {"id": "henzinger96", "t": "Henzinger, The Theory of Hybrid Automata (LICS 1996)", "u": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/1996/ERL-96-28.pdf"},
-  {"id": "pac87", "t": "Coutaz, PAC, an Object Oriented Model for Dialog Design (Interact'87)", "u": "https://iihm.imag.fr/en/publication/C87a/"},
-  {"id": "seeheim", "t": "Green, Report on Dialogue Specification Tools, Seeheim workshop (1985)", "u": "https://www.cs.cmu.edu/~bam/uicourse/830spring17/cmuonly/Green-Seeheim-model.pdf"},
-  {"id": "arch92", "t": "UIMS Tool Developers Workshop, A Metamodel for the Runtime Architecture of an Interactive System (Arch, 1992)", "u": "https://doi.org/10.1145/142394.142401"},
-  {"id": "horrocks99", "t": "Horrocks, Constructing the User Interface with Statecharts (1999)", "u": "https://archive.org/details/isbn_9780201342789"},
-  {"id": "fowler", "t": "Fowler, GUI Architectures (2006)", "u": "https://www.martinfowler.com/eaaDev/uiArchs.html"},
-  {"id": "watchme", "t": "j-brent/watch-me: Harel's watch in Qt SCXML, with host contract and conformance walk", "u": "https://github.com/j-brent/watch-me"},
-  {"id": "blackjackrepo", "t": "j-brent/blackjack: C++ core with CLI, TUI, web and Electron front ends", "u": "https://github.com/j-brent/blackjack"},
-  {"id": "vingtetun", "t": "j-brent/vingt-et-un: Blackjack in Qt/QML", "u": "https://github.com/j-brent/vingt-et-un"}
+ {
+  "id": "harel85",
+  "t": "Harel & Pnueli, On the Development of Reactive Systems (1985)",
+  "u": "https://doi.org/10.1007/978-3-642-82453-1_17"
+ },
+ {
+  "id": "harel09",
+  "t": "Harel, Statecharts in the Making: A Personal Account, CACM 52(3), 2009",
+  "u": "https://weizmann.ac.il/math/harel/sites/math.harel/files/users/user56/Statecharts.History.CACM_.pdf"
+ },
+ {
+  "id": "harelnaamad",
+  "t": "Harel & Naamad, The STATEMATE Semantics of Statecharts (1996)",
+  "u": "https://chess.eecs.berkeley.edu:443/design/2009/discussion/Pdf/p293-harel.pdf"
+ },
+ {
+  "id": "beeck94",
+  "t": "von der Beeck, A Comparison of Statecharts Variants (1994)",
+  "u": "https://doi.org/10.1007/3-540-58468-4_163"
+ },
+ {
+  "id": "scxml",
+  "t": "W3C, State Chart XML (SCXML) Recommendation (2015)",
+  "u": "https://www.w3.org/TR/scxml/"
+ },
+ {
+  "id": "elm",
+  "t": "The Elm Architecture (Elm guide)",
+  "u": "https://guide.elm-lang.org/architecture"
+ },
+ {
+  "id": "elmfx",
+  "t": "Commands and Subscriptions (Elm guide)",
+  "u": "https://guide.elm-lang.org/effects/"
+ },
+ {
+  "id": "cockburn",
+  "t": "Cockburn, Ports and Adapters / Hexagonal Architecture (2005)",
+  "u": "https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)"
+ },
+ {
+  "id": "henzinger96",
+  "t": "Henzinger, The Theory of Hybrid Automata (LICS 1996)",
+  "u": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/1996/ERL-96-28.pdf"
+ },
+ {
+  "id": "pac87",
+  "t": "Coutaz, PAC, an Object Oriented Model for Dialog Design (Interact'87)",
+  "u": "https://iihm.imag.fr/en/publication/C87a/"
+ },
+ {
+  "id": "seeheim",
+  "t": "Green, Report on Dialogue Specification Tools, Seeheim workshop (1985)",
+  "u": "https://www.cs.cmu.edu/~bam/uicourse/830spring17/cmuonly/Green-Seeheim-model.pdf"
+ },
+ {
+  "id": "arch92",
+  "t": "UIMS Tool Developers Workshop, A Metamodel for the Runtime Architecture of an Interactive System (Arch, 1992)",
+  "u": "https://doi.org/10.1145/142394.142401"
+ },
+ {
+  "id": "horrocks99",
+  "t": "Horrocks, Constructing the User Interface with Statecharts (1999)",
+  "u": "https://archive.org/details/isbn_9780201342789"
+ },
+ {
+  "id": "fowler",
+  "t": "Fowler, GUI Architectures (2006)",
+  "u": "https://www.martinfowler.com/eaaDev/uiArchs.html"
+ },
+ {
+  "id": "watchme",
+  "t": "j-brent/watch-me: Harel's watch in Qt SCXML, with host contract and conformance walk",
+  "u": "https://github.com/j-brent/watch-me"
+ },
+ {
+  "id": "blackjackrepo",
+  "t": "j-brent/blackjack: C++ core with CLI, TUI, web and Electron front ends",
+  "u": "https://github.com/j-brent/blackjack"
+ },
+ {
+  "id": "vingtetun",
+  "t": "j-brent/vingt-et-un: Blackjack in Qt/QML",
+  "u": "https://github.com/j-brent/vingt-et-un"
+ },
+ {
+  "id": "a2ui",
+  "t": "Google, Introducing A2UI: an open project for agent-driven interfaces",
+  "u": "https://developers.googleblog.com/introducing-a2ui-an-open-project-for-agent-driven-interfaces/"
+ },
+ {
+  "id": "a2uispec",
+  "t": "A2UI v1.0 specification",
+  "u": "https://a2ui.org/specification/v1.0-a2ui/"
+ },
+ {
+  "id": "adaptivecards",
+  "t": "Microsoft, Adaptive Cards overview",
+  "u": "https://learn.microsoft.com/en-us/adaptive-cards/"
+ },
+ {
+  "id": "yoga",
+  "t": "Yoga, an embeddable flexbox layout engine (C++)",
+  "u": "https://github.com/facebook/yoga"
+ },
+ {
+  "id": "taffy",
+  "t": "Taffy, flexbox and CSS grid layout in Rust",
+  "u": "https://github.com/DioxusLabs/taffy"
+ },
+ {
+  "id": "cel",
+  "t": "Common Expression Language specification",
+  "u": "https://github.com/cel-expr/cel-spec"
+ }
 ]

@@ -1,0 +1,4525 @@
+[
+ {
+  "step": 0,
+  "event": "start",
+  "source": "init",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [],
+    "guesses": [],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": true,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 1,
+  "event": "Random.drawn",
+  "source": "port:Random",
+  "payload": {
+   "values": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 2,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "draft": [
+     "green"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 3,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "draft": [
+     "green",
+     "green"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 4,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 5,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 6,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 7,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 8,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 9,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 10,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 11,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 12,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 13,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 14,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 15,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 16,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 17,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 18,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 19,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 20,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 21,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 22,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 23,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 24,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 25,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 26,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 27,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 28,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 29,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 30,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 31,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 32,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 33,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 34,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 35,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 36,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 37,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 38,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 39,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 40,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 41,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 42,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 43,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 44,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 45,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 46,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 47,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 48,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 49,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 50,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": [
+     "green",
+     "green",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 51,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": false,
+    "Lost": true
+   },
+   "enabled": {
+    "NewGame": true,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 52,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "red"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "red",
+     "red",
+     "red"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     },
+     {
+      "pegs": [
+       "green",
+       "green",
+       "blue",
+       "blue"
+      ],
+      "black": 0,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": false,
+    "Lost": true
+   },
+   "enabled": {
+    "NewGame": true,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ }
+]

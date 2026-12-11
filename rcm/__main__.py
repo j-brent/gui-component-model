@@ -5,6 +5,8 @@
   python -m rcm verify SPEC.yaml SCRIPT.yaml GOLDEN.jsonl [--update]
                                                     compare with (or rewrite) a golden trace
   python -m rcm all    [--update]                   verify every specs/*/scripts/*.yaml
+  python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
+                                                    record the view-model after every step
 """
 import json
 import sys
@@ -82,6 +84,19 @@ def main(argv):
         print("\nfunctions (body used by every target: cel; per-language: native):")
         for name, kind, body in d.function_table():
             print(f"  {name:<14} {kind:<8} {body}")
+        from .view import load_views, validate_view
+        bad = 0
+        for vname, v in load_views(d).items():
+            errs = validate_view(d, v)
+            print(f"\nview '{vname}': " + ("ok" if not errs else f"{len(errs)} problem(s)"))
+            for e in errs:
+                print("  " + e)
+            bad += bool(errs)
+        return 1 if bad else 0
+    if cmd == "preview":
+        from .view import preview
+        n = preview(args[0], args[1], args[2])
+        print(f"{n} frames written to {args[2]}")
         return 0
     if cmd == "run":
         trace, fails = run(args[0], args[1])

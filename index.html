@@ -48,7 +48,7 @@ nav .wrap{display:flex;gap:18px;padding-block:12px;white-space:nowrap}
 nav a{text-decoration:none;color:var(--ink);font-size:15px;flex:none}nav a:hover{color:var(--rose)}
 </style>
 <nav><div class="wrap scroll">
-  <a href="#answers">Answers</a><a href="#formalism">Formalism</a><a href="#boundaries">Boundaries</a><a href="#notation">Notation and interpreter</a><a href="#reuse">Reuse ledger</a><a href="#bench">Test bench</a><a href="#coverage">Coverage</a><a href="#next">Decisions</a><a href="#assumptions">Assumptions</a><a href="#sources">Sources</a>
+  <a href="#answers">Answers</a><a href="#formalism">Formalism</a><a href="#boundaries">Boundaries</a><a href="#notation">Notation and interpreter</a><a href="#views">Views</a><a href="#reuse">Reuse ledger</a><a href="#bench">Test bench</a><a href="#coverage">Coverage</a><a href="#next">Decisions</a><a href="#assumptions">Assumptions</a><a href="#sources">Sources</a>
 </div></nav>
 
 <style>
@@ -89,6 +89,38 @@ pre.code{max-height:520px;overflow:auto}
     <label for="traceSel" class="cap">Trace </label><select id="traceSel"></select>
     <div class="scroll" style="margin-top:12px"><table class="trace"><thead><tr><th>#</th><th>t (ms)</th><th>Event</th><th>Fired</th><th>Commands</th><th>Active afterwards</th></tr></thead><tbody id="traceBody"></tbody></table></div>
     <details><summary>Script that produced it</summary><pre class="code"><code id="scriptCode"></code></pre></details>
+  </details>
+</div></section>
+
+<style>
+.vp{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;margin-top:14px}
+@media(min-width:900px){.vp{grid-template-columns:minmax(0,420px) minmax(0,1fr)}}
+.device{background:#f6f1f7;color:#22162a;border-radius:18px;padding:22px 18px;min-height:420px;box-shadow:0 0 0 6px #2e1f36}
+.device .v-col{display:flex;flex-direction:column;gap:10px;align-items:center}
+.device .v-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.device .v-list{display:flex;flex-direction:column;gap:6px;align-items:center}
+.device h4{margin:0;font:500 26px/1.1 "Inter Tight",sans-serif}.device h5{margin:0;font:600 18px/1.2 Inter,sans-serif}
+.device .cap2{font-size:13px;color:#6b5a74}.device .ph{font-size:14px;color:#8a7a92;font-style:italic}
+.peg{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid #3a2a42}.peg.large{width:30px;height:30px}
+.device button{background:#fff;border:1.5px solid #3a2a42;color:#22162a;border-radius:10px;padding:8px 12px;font:600 15px Inter,sans-serif;min-height:44px;cursor:default}
+.device button.primary{background:#22162a;color:#fff}.device button.borderless{border-color:transparent;background:none}
+.device button:disabled{opacity:.35}
+.vpctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vpctl input[type=range]{flex:1 1 200px;accent-color:#ff8fa3;min-height:44px}
+.steplbl{font-size:15px;margin:10px 0}.steplbl code{font-size:14px}
+</style>
+<section id="views"><div class="wrap">
+  <div class="md" data-md="content/08-views.md"></div>
+  <details open><summary>Replay: the neutral view, step by step</summary>
+    <p class="cap">Each frame is the view-model the interpreter recorded after one step, drawn by a 60-line renderer that reads only the view file and that frame. Buttons look disabled when their event is not enabled. Use the slider or arrow buttons.</p>
+    <div class="vpctl"><select id="vpSel" aria-label="Script"></select>
+      <button type="button" class="copy" id="vpPrev" style="float:none">◀ Prev</button>
+      <input type="range" id="vpRange" min="0" value="0" aria-label="Step">
+      <button type="button" class="copy" id="vpNext" style="float:none">Next ▶</button></div>
+    <div class="vp"><div class="device" id="vpDevice"></div>
+      <div><p class="steplbl" id="vpLabel"></p>
+        <div class="scroll"><table><thead><tr><th>View-model</th><th>Now</th></tr></thead><tbody id="vpVm"></tbody></table></div></div></div>
+    <details><summary>The view file</summary><pre class="code"><code id="vpJson"></code></pre></details>
   </details>
 </div></section>
 
@@ -227,6 +259,54 @@ async function notation(){
   await trace(0);
 }
 
+async function views(){
+  let cfg,view;try{cfg=await get('content/view-previews.json');view=await get(cfg.view)}catch(e){return}
+  document.getElementById('vpJson').textContent=JSON.stringify(view,null,1);
+  const C=Object.fromEntries(view.components.map(c=>[c.id,c]));
+  const COL={red:'#e5484d',green:'#3dbb6b',blue:'#3e7bfa',yellow:'#f5c84c',white:'#ffffff',black:'#1a1a1a'};
+  const walk=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a==null?a:a[k],o);
+  function render(vm){
+    const res=(p,sc)=>p===''?sc:p.startsWith('/')?walk(vm,p):walk(sc,p);
+    const val=(x,sc)=>x&&typeof x==='object'&&'@path' in x?res(x['@path'],sc):x;
+    function node(id,sc){
+      const c=C[id];if(!c)return '';
+      if(c.visible&&!val(c.visible,sc))return '';
+      const kids=()=>{const ch=c.children;if(!ch)return '';
+        if(Array.isArray(ch))return ch.map(k=>node(k,sc)).join('');
+        const items=res(ch.path,sc)||[];
+        return items.length?items.map(it=>node(ch.componentId,it)).join(''):(c.placeholder?`<span class="ph">${esc(c.placeholder)}</span>`:'');};
+      switch(c.component){
+        case 'Column':return `<div class="v-col">${kids()}</div>`;
+        case 'Row':return `<div class="v-row">${kids()}</div>`;
+        case 'List':return `<div class="v-list">${kids()}</div>`;
+        case 'Text':{const t=c.formatString?c.formatString.replace(/\$\{([^}]+)\}/g,(_,p)=>String(res(p,sc)??'')):String(val(c.text,sc)??'');
+          return c.variant==='h2'?`<h4>${esc(t)}</h4>`:c.variant==='h3'?`<h5>${esc(t)}</h5>`:`<span class="${c.variant==='caption'?'cap2':''}">${esc(t)}</span>`}
+        case 'Button':{const ok=(c.checks||[]).every(k=>val(k,sc));
+          return `<button type="button" class="${esc(c.variant||'')}" ${ok?'':'disabled'} tabindex="-1">${node(c.child,sc)}</button>`}
+        case 'Swatch':{const col=String(val(c.colour,sc));return `<span class="peg ${c.size==='large'?'large':''}" title="${esc(col)}" style="background:${COL[col]||'#ccc'}"></span>`}
+        default:return '';
+      }
+    }
+    return node(view.root,null);
+  }
+  const sel=document.getElementById('vpSel'),rg=document.getElementById('vpRange');
+  sel.innerHTML=cfg.previews.map((p,i)=>`<option value="${i}">${esc(p.label)}</option>`).join('');
+  let frames=[];
+  function show(i){
+    const f=frames[i];if(!f)return;rg.value=i;
+    document.getElementById('vpDevice').innerHTML=render(f.vm);
+    document.getElementById('vpLabel').innerHTML=`Step ${f.step} of ${frames.length-1}: <code>${esc(f.event)}</code> ${Object.keys(f.payload||{}).length?`<code>${esc(JSON.stringify(f.payload))}</code>`:''} <span class="src">from ${esc(f.source)}</span>`;
+    const on=o=>Object.entries(o).filter(([,v])=>v).map(([k])=>k).join(', ')||'none';
+    document.getElementById('vpVm').innerHTML=[['/state (active)',on(f.vm.state)],['/enabled',on(f.vm.enabled)],...Object.entries(f.vm.data).map(([k,v])=>['/data/'+k,JSON.stringify(v)])].map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('');
+  }
+  async function load(i){frames=await get(cfg.previews[i].frames);rg.max=frames.length-1;show(0)}
+  sel.addEventListener('change',()=>load(+sel.value));
+  rg.addEventListener('input',()=>show(+rg.value));
+  document.getElementById('vpPrev').addEventListener('click',()=>show(Math.max(0,+rg.value-1)));
+  document.getElementById('vpNext').addEventListener('click',()=>show(Math.min(frames.length-1,+rg.value+1)));
+  await load(0);
+}
+
 async function coverage(){
   let cv;try{cv=await get('content/coverage-sample.json')}catch(e){return}
   document.getElementById('covMethod').textContent=cv.method;
@@ -272,6 +352,7 @@ function renderMd(el,text){
   document.querySelector('#sig tbody').innerHTML=ex.map(e=>`<tr><td><a href="#ex-${esc(e.id)}" data-open="${esc(e.id)}">${esc(e.name)}</a></td><td>${esc(e.signature.control)}</td><td>${esc(e.signature.data)}</td><td>${esc(e.signature.ports)}</td><td>${esc(e.signature.time)}</td><td><span class="chip v-${esc(e.verdict)}">${vlabel[e.verdict]}</span></td></tr>`).join('');
   document.getElementById('examples').innerHTML=ex.map(example).join('');
   await notation();
+  await views();
   await coverage();
   document.addEventListener('click',ev=>{
     const o=ev.target.closest('[data-open]');if(o){const d=document.getElementById('ex-'+o.dataset.open);if(d)d.open=true}

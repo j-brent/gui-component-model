@@ -13,6 +13,10 @@
       "path": "specs/mastermind/mastermind.py"
     },
     {
+      "label": "neutral.view.json (view)",
+      "path": "specs/mastermind/views/neutral.view.json"
+    },
+    {
       "label": "hmi.yaml (Machine)",
       "path": "specs/hmi/hmi.yaml"
     },

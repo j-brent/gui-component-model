@@ -1,0 +1,699 @@
+[
+ {
+  "step": 0,
+  "event": "start",
+  "source": "init",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [],
+    "guesses": [],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": true,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 1,
+  "event": "Random.drawn",
+  "source": "port:Random",
+  "payload": {
+   "values": [
+    0,
+    2,
+    2,
+    5
+   ]
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 2,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "draft": [
+     "blue"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 3,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "red"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "draft": [
+     "blue",
+     "red"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 4,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "draft": [
+     "blue",
+     "red"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 5,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "draft": [
+     "blue",
+     "red",
+     "blue"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 6,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "green"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "draft": [
+     "blue",
+     "red",
+     "blue",
+     "green"
+    ],
+    "guesses": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 7,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 8,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "red"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 9,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 10,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "blue"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 11,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "white"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red",
+     "blue",
+     "blue",
+     "white"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 12,
+  "event": "Undo",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red",
+     "blue",
+     "blue"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": true,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": true,
+    "Submit": false,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 13,
+  "event": "Place",
+  "source": "view",
+  "payload": {
+   "colour": "black"
+  },
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     }
+    ],
+    "draft": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ]
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": true,
+    "Composing": false,
+    "Complete": true,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": true,
+    "Undo": true
+   }
+  }
+ },
+ {
+  "step": 14,
+  "event": "Submit",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [
+     "red",
+     "blue",
+     "blue",
+     "black"
+    ],
+    "guesses": [
+     {
+      "pegs": [
+       "blue",
+       "red",
+       "blue",
+       "green"
+      ],
+      "black": 1,
+      "white": 2
+     },
+     {
+      "pegs": [
+       "red",
+       "blue",
+       "blue",
+       "black"
+      ],
+      "black": 4,
+      "white": 0
+     }
+    ],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": false,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": true,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": true,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ },
+ {
+  "step": 15,
+  "event": "NewGame",
+  "source": "view",
+  "payload": {},
+  "vm": {
+   "data": {
+    "secret": [],
+    "guesses": [],
+    "draft": []
+   },
+   "props": {},
+   "state": {
+    "Mastermind": true,
+    "Starting": true,
+    "Playing": false,
+    "Composing": false,
+    "Complete": false,
+    "Won": false,
+    "Lost": false
+   },
+   "enabled": {
+    "NewGame": false,
+    "Place": false,
+    "Submit": false,
+    "Undo": false
+   }
+  }
+ }
+]

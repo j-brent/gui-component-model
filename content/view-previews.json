@@ -1,0 +1,13 @@
+{
+ "view": "specs/mastermind/views/neutral.view.json",
+ "previews": [
+  {
+   "label": "Mastermind: win",
+   "frames": "specs/mastermind/views/preview-win.json"
+  },
+  {
+   "label": "Mastermind: lose",
+   "frames": "specs/mastermind/views/preview-lose.json"
+  }
+ ]
+}

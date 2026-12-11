@@ -71,6 +71,9 @@ functions:
     cel: 'size(d.guesses) == 10'
 implementation: {python: mastermind.py}   # native bodies for functions without `cel`
 
+views:                        # any number of views; each is checked against the view-model
+  neutral: views/neutral.view.json
+
 root:
   initial: Starting
   states:

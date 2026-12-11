@@ -20,9 +20,15 @@
 2. **Types in protobuf**, checked at every boundary.
 3. **Mastermind converted:** 7 of 9 functions are CEL. Its golden traces are unchanged.
 
+# Done in round four
+
+1. **Neutral views** in an A2UI-shaped format, read from a view-model (`/data`, `/props`, `/state`, `/enabled`).
+2. **A view validator** that checks any view, neutral or custom, against the component.
+3. **The Mastermind view**, plus recorded previews of both scripts.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. A neutral view description, then a generator that turns spec + view into a running app (C++/QML, Python, Rust + egui).
+4. Renderers and a generator that turn spec + view into a running app: C++/QML, Python, Rust + egui.

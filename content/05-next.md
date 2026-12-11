@@ -41,9 +41,14 @@
 1. **The C++/QML app in the browser** through Qt for WebAssembly, deployed with the explainer on GitHub Pages.
 2. **A Rust + egui target:** a Rust engine crate, CEL translated to Rust, an egui view generated from the same neutral view, both golden traces matched; it also runs in the browser.
 
+# Done in round eight
+
+1. **Nested components on every target:** the HMI (Machine with a nested Workout) generated for Python + QML, C++ + QML and Rust + egui; each reproduces all five HMI golden traces by clicking its buttons.
+2. **Typed HMI**, with CEL reading active states through `state`; **Embed** in the view format.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. Nested components in the C++ and Rust engines, so the HMI can be generated for every target.
+4. A simulated device adapter (and backend/network stubs), so the HMI is playable live and can join the Pages site.

@@ -45,4 +45,4 @@ Anything outside it is reported by `gen-cpp` and becomes a function the implemen
 
 A live run (`--live-for 400`) confirms the C++ `Random` adapter: the game starts with a freshly drawn secret, and only `Place` is enabled.
 
-**Not yet in the C++ engine:** nested components (Nest, `output`, `tell`) and payload functions. So the HMI spec cannot be generated for C++ yet.
+**Nesting** was added later (see *Nested: the HMI*): `python3 -m rcm gen-cpp specs/hmi/hmi.yaml neutral apps/hmi-cpp`, then `python3 tests/test_cpp_target.py BUILD_DIR hmi`.

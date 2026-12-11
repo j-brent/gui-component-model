@@ -2,11 +2,13 @@
 
 The same approach as cel_cpp.py: the input is the *checked* expression from the official CEL
 library (cel-expr-python), so parsing and type-checking are Google's; this module only prints
-Rust for the same subset: identifiers d / ev, field selection, integer, boolean and string
-literals, integer list literals, size(), + - * on integers (checked for overflow), list
-concatenation, indexing, comparisons, && || !, and, for actions, a top-level map literal
-{"field": value, ...} meaning "set these fields". Anything else raises Unsupported, and the
-function must then be written natively.
+Rust for a subset: identifiers d / ev / props, `state.Name` (is that state active), field
+selection, integer, boolean, string and null literals, list literals (of integers or of
+messages, and []), message construction `T{field: value}`, size(), + - * on integers (checked
+for overflow), list concatenation, indexing, comparisons, && || !, the conditional `c ? a : b`,
+and at the top a map literal {"field": value, ...}: for an action "set these fields of the
+record", for a payload function "a message of the declared `out` type with these fields".
+Anything else raises Unsupported, and the function must then be written natively.
 
 Generated code returns Result<_, String>: a CEL run-time error (index out of range, integer
 overflow, a value that is not a defined enum value) is an Err, not a panic.
@@ -49,26 +51,46 @@ def _has_presence(f):
 
 
 C = "rcm_engine::cel"
+_SIMPLE = __import__("re").compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+
+
+def _par(code):
+    return code if _SIMPLE.match(code) else f"({code})"
+
+
+def _owned(code):
+    """code already is an owned value (a struct literal, an if-expression, a defaulted clone)."""
+    return f"{code}" if code.endswith(("}", "}})", ".unwrap_or_default()")) else f"{_par(code)}.clone()"
+
+
+def _same(a, b):
+    return a is not None and b is not None and a.full_name == b.full_name
 
 
 class Translator:
-    """inputs: {"d": Descriptor, "ev": Descriptor, ...}; `ty` maps a descriptor to its Rust type name."""
+    """inputs: {"d": Descriptor, "ev": Descriptor, "props": Descriptor, "state": None};
+    `ty` maps a descriptor to its Rust type name, `find` a full message name to its descriptor."""
 
-    def __init__(self, inputs, ty):
+    def __init__(self, inputs, ty, find=None):
         self.inputs = inputs
         self.ty = ty
+        self.find = find
 
     # Every result is (code, type). Types:
-    #   ("msg", desc)  a struct place or reference      ("int",)  an i64 value
-    #   ("bool",)      a bool value                      ("string",) a String place or value
-    #   ("rep_int",)   a Vec of integers or enums (place) ("vec_int",) an owned Vec<i64>
-    #   ("rep_msg", desc) a Vec of structs (place)        ("empty",) the empty list literal
+    #   ("msg", desc)  a struct place, reference or value  ("int",)  an i64 value
+    #   ("bool",)      a bool value                         ("string",) a String place or value
+    #   ("rep_int",)   a Vec of integers or enums (place)    ("vec_int",) an owned Vec<i64>
+    #   ("rep_msg", desc) a Vec of structs (place)           ("vec_msg", desc) an owned Vec of structs
+    #   ("empty",)     the empty list literal                ("null",)  null (an unset message)
+    #   ("states",)    the `state` input: map<string, bool>
     def expr(self, e):
         k = e.WhichOneof("expr_kind")
         if k == "ident_expr":
             n = e.ident_expr.name
-            if n not in self.inputs or n == "props":
+            if n not in self.inputs:
                 raise Unsupported(f"identifier {n}")
+            if n == "state":
+                return "state", ("states",)
             return n, ("msg", self.inputs[n])
         if k == "const_expr":
             c = e.const_expr
@@ -79,13 +101,19 @@ class Translator:
                 return ("true" if c.bool_value else "false"), ("bool",)
             if ck == "string_value":
                 return f"String::from({rust_str(c.string_value)})", ("string",)
+            if ck == "null_value":
+                return "None", ("null",)
             raise Unsupported(f"constant {ck}")
         if k == "select_expr":
             code, t = self.expr(e.select_expr.operand)
-            if t[0] != "msg" or e.select_expr.test_only:
+            if e.select_expr.test_only:
+                raise Unsupported("has()")
+            if t[0] == "states":
+                return f"cx.state({rust_str(e.select_expr.field)})?", ("bool",)
+            if t[0] != "msg":
                 raise Unsupported("select on a non-message")
             f = t[1].fields_by_name[e.select_expr.field]
-            acc = f"{code}.{rust_ident(f.name)}"
+            acc = f"{_par(code)}.{rust_ident(f.name)}"
             if _repeated(f):
                 if f.type == FD.TYPE_MESSAGE:
                     return acc, ("rep_msg", f.message_type)
@@ -109,10 +137,29 @@ class Translator:
                 return "Vec::<i64>::new()", ("empty",)
             if all(t[0] == "int" for _, t in els):
                 return "vec![" + ", ".join(c for c, _ in els) + "]", ("vec_int",)
-            raise Unsupported("list of non-integers")
+            if all(t[0] == "msg" and _same(t[1], els[0][1][1]) for _, t in els):
+                return "vec![" + ", ".join(_owned(c) for c, _ in els) + "]", ("vec_msg", els[0][1][1])
+            raise Unsupported("list of mixed or unsupported elements")
+        if k == "struct_expr":
+            if not e.struct_expr.message_name:
+                raise Unsupported("a map literal inside an expression")
+            return self.construct(e.struct_expr)
         if k == "call_expr":
             return self.call(e.call_expr)
         raise Unsupported(k)
+
+    def construct(self, se):
+        """T{field: value, ...} -> an owned struct with the other fields at their defaults."""
+        desc = self.find(se.message_name) if self.find else None
+        if desc is None:
+            raise Unsupported(f"message {se.message_name}")
+        parts = []
+        for ent in se.entries:
+            f = desc.fields_by_name.get(ent.field_key)
+            if f is None:
+                raise Unsupported(f"no field {ent.field_key} in {desc.full_name}")
+            parts.append(f"{rust_ident(f.name)}: {self.conv(f, *self.expr(ent.value))}")
+        return f"{self.ty(desc)} {{ {', '.join(parts + ['..Default::default()'])} }}", ("msg", desc)
 
     @staticmethod
     def ints(code, t):
@@ -123,41 +170,90 @@ class Translator:
             return code
         raise Unsupported(f"{t[0]} is not an integer list")
 
+    @staticmethod
+    def msgs(code, t):
+        """Any message list as an owned Vec."""
+        if t[0] == "rep_msg":
+            return f"{code}.clone()"
+        if t[0] == "vec_msg":
+            return code
+        if t[0] == "empty":
+            return "Vec::new()"
+        raise Unsupported(f"{t[0]} is not a message list")
+
     def call(self, c):
         fn = c.function
         args = [self.expr(a) for a in c.args]
         if c.HasField("target"):
             raise Unsupported(f"method call .{fn}()")
+        kinds = [t[0] for _, t in args]
         if fn == "size" and len(args) == 1:
             code, t = args[0]
-            if t[0] in ("rep_int", "rep_msg", "vec_int", "empty"):
+            if t[0] in ("rep_int", "rep_msg", "vec_int", "vec_msg", "empty"):
                 return f"{C}::size(&{code})", ("int",)
             if t[0] == "string":
                 return f"{C}::str_size(&{code})", ("int",)
-        if fn in ("_&&_", "_||_") and all(t[0] == "bool" for _, t in args):
+        if fn in ("_&&_", "_||_") and all(k == "bool" for k in kinds):
             op = "&&" if fn == "_&&_" else "||"
             return f"({args[0][0]} {op} {args[1][0]})", ("bool",)
-        if fn == "!_" and args[0][1][0] == "bool":
+        if fn == "!_" and kinds[0] == "bool":
             return f"(!{args[0][0]})", ("bool",)
+        if fn == "_?_:_" and kinds[0] == "bool":
+            (cc, _), (a, ta), (b, tb) = args
+            if ta[0] == tb[0] and ta[0] in ("int", "bool"):
+                return f"(if {cc} {{ {a} }} else {{ {b} }})", ta
+            if ta[0] == tb[0] == "string":
+                return f"(if {cc} {{ {_par(a)}.clone() }} else {{ {_par(b)}.clone() }})", ta
+            if ta[0] == tb[0] == "msg" and _same(ta[1], tb[1]):
+                return f"(if {cc} {{ {_par(a)}.clone() }} else {{ {_par(b)}.clone() }})", ta
+            raise Unsupported(f"conditional over {ta[0]} and {tb[0]}")
         cmp = {"_==_": "==", "_!=_": "!=", "_<_": "<", "_<=_": "<=", "_>_": ">", "_>=_": ">="}
-        if fn in cmp and args[0][1][0] == args[1][1][0] and args[0][1][0] in ("int", "bool", "string"):
+        if fn in cmp and kinds[0] == kinds[1] and kinds[0] in ("int", "bool", "string"):
             return f"({args[0][0]} {cmp[fn]} {args[1][0]})", ("bool",)
         ops = {"_+_": "add", "_-_": "sub", "_*_": "mul"}
-        if fn in ops and all(t[0] == "int" for _, t in args):
+        if fn in ops and all(k == "int" for k in kinds):
             return f"{C}::{ops[fn]}({args[0][0]}, {args[1][0]})?", ("int",)
-        if fn == "_+_" and all(t[0] in ("rep_int", "vec_int", "empty") for _, t in args):
+        if fn == "_+_" and all(k in ("rep_int", "vec_int", "empty") for k in kinds):
             return f"{C}::concat({self.ints(*args[0])}, {self.ints(*args[1])})", ("vec_int",)
+        if fn == "_+_" and all(k in ("rep_msg", "vec_msg", "empty") for k in kinds):
+            descs = [t[1] for _, t in args if t[0] != "empty"]
+            if len(descs) == 2 and not _same(*descs):
+                raise Unsupported("concatenation of different message lists")
+            return f"{C}::concat({self.msgs(*args[0])}, {self.msgs(*args[1])})", ("vec_msg", descs[0])
         if fn == "_[_]":
             (lc, lt), (ic, it) = args
+            if lt[0] == "states" and it[0] == "string" and c.args[1].WhichOneof("expr_kind") == "const_expr":
+                return f"cx.state({rust_str(c.args[1].const_expr.string_value)})?", ("bool",)
             if it[0] != "int":
                 raise Unsupported("non-integer index")
-            if lt[0] == "rep_msg":
+            if lt[0] in ("rep_msg", "vec_msg"):
                 return f"{C}::at(&{lc}, {ic})?", ("msg", lt[1])
             if lt[0] == "rep_int":
                 return f"{C}::CelInt::to_i64(*{C}::at(&{lc}, {ic})?)", ("int",)
             if lt[0] == "vec_int":
                 return f"(*{C}::at(&{lc}, {ic})?)", ("int",)
-        raise Unsupported(f"function {fn} on {[t[0] for _, t in args]}")
+        raise Unsupported(f"function {fn} on {kinds}")
+
+    def conv(self, f, code, t):
+        """A Rust expression of field f's type from a translated value (or Unsupported)."""
+        if _repeated(f):
+            if f.type in INT_TYPES and t[0] in ("rep_int", "vec_int", "empty"):
+                return f"{C}::from_ints({self.ints(code, t)})?"
+            if f.type == FD.TYPE_MESSAGE and (t[0] == "empty" or t[0] in ("rep_msg", "vec_msg") and _same(t[1], f.message_type)):
+                return self.msgs(code, t)
+        elif f.type == FD.TYPE_MESSAGE:
+            if t[0] == "null":
+                return "None"
+            if t[0] == "msg" and _same(t[1], f.message_type):
+                return f"Some({_owned(code)})"
+        elif not _has_presence(f):
+            if t[0] == "int" and f.type in INT_TYPES:
+                return f"{C}::CelInt::from_i64({code})?"
+            if t[0] == "bool" and f.type == FD.TYPE_BOOL:
+                return code
+            if t[0] == "string" and f.type == FD.TYPE_STRING:
+                return f"{_par(code)}.clone()"
+        raise Unsupported(f"cannot assign {t[0]} to field {f.name}")
 
     # ---- whole functions
     def guard(self, e):
@@ -166,41 +262,42 @@ class Translator:
             raise Unsupported("guard does not return bool")
         return f"    Ok({code})"
 
+    def _entries(self, e, desc):
+        """The entries of a top-level map literal {"field": value} (or T{field: value}) of desc."""
+        se = e.struct_expr
+        out = []
+        for ent in se.entries:
+            if se.message_name:
+                fname = ent.field_key
+            else:
+                key = ent.map_key
+                if key.WhichOneof("expr_kind") != "const_expr" or not key.const_expr.HasField("string_value"):
+                    raise Unsupported("map keys must be string literals")
+                fname = key.const_expr.string_value
+            f = desc.fields_by_name.get(fname)
+            if f is None:
+                raise Unsupported(f"no field {fname} in {desc.full_name}")
+            out.append((f, self.conv(f, *self.expr(ent.value))))
+        return out
+
     def action(self, e, record):
         if e.WhichOneof("expr_kind") != "struct_expr" or e.struct_expr.message_name:
             raise Unsupported("an action body must be a map literal {\"field\": value, ...}")
-        temps, sets = [], []
-        for i, ent in enumerate(e.struct_expr.entries):
-            key = ent.map_key
-            if key.WhichOneof("expr_kind") != "const_expr" or not key.const_expr.HasField("string_value"):
-                raise Unsupported("map keys must be string literals")
-            fname = key.const_expr.string_value
-            f = record.fields_by_name.get(fname)
-            if f is None:
-                raise Unsupported(f"no field {fname}")
-            code, t = self.expr(ent.value)
-            n = f"out.{rust_ident(f.name)}"
-            v = f"v{i}"
-            if _repeated(f) and f.type in INT_TYPES and t[0] in ("rep_int", "vec_int", "empty"):
-                temps.append(f"    let {v}: Vec<i64> = {self.ints(code, t)};")
-                sets.append(f"    {n} = {C}::from_ints({v})?;")
-            elif _repeated(f) and f.type == FD.TYPE_MESSAGE and t[0] == "empty":
-                sets.append(f"    {n} = Vec::new();")
-            elif _repeated(f) and f.type == FD.TYPE_MESSAGE and t[0] == "rep_msg" and t[1] is f.message_type:
-                temps.append(f"    let {v} = {code}.clone();")
-                sets.append(f"    {n} = {v};")
-            elif not _repeated(f) and not _has_presence(f) and t[0] == "int" and f.type in INT_TYPES:
-                temps.append(f"    let {v}: i64 = {code};")
-                sets.append(f"    {n} = {C}::CelInt::from_i64({v})?;")
-            elif not _repeated(f) and not _has_presence(f) and t[0] == "bool" and f.type == FD.TYPE_BOOL:
-                temps.append(f"    let {v}: bool = {code};")
-                sets.append(f"    {n} = {v};")
-            elif not _repeated(f) and not _has_presence(f) and t[0] == "string" and f.type == FD.TYPE_STRING:
-                temps.append(f"    let {v}: String = {code}.clone();")
-                sets.append(f"    {n} = {v};")
-            elif f.type == FD.TYPE_MESSAGE and not _repeated(f) and t[0] == "msg" and t[1] is f.message_type:
-                temps.append(f"    let {v} = {code}.clone();")
-                sets.append(f"    {n} = Some({v});")
-            else:
-                raise Unsupported(f"cannot assign {t[0]} to field {fname}")
+        # every new value is computed from the old record, then the fields are set
+        ents = self._entries(e, record)
+        temps = [f"    let v{i} = {code};" for i, (_, code) in enumerate(ents)]
+        sets = [f"    out.{rust_ident(f.name)} = v{i};" for i, (f, _) in enumerate(ents)]
         return "\n".join(temps + ["    let mut out = d.clone();"] + sets + ["    Ok(out)"])
+
+    def payload(self, e, out_desc):
+        """A map literal (or T{...} of the out type) -> the out message, other fields default."""
+        if e.WhichOneof("expr_kind") != "struct_expr":
+            raise Unsupported("a payload body must be a map literal {\"field\": value, ...}")
+        se = e.struct_expr
+        if se.message_name and not _same(self.find(se.message_name) if self.find else None, out_desc):
+            raise Unsupported(f"payload builds {se.message_name}, not {out_desc.full_name}")
+        ents = self._entries(e, out_desc)
+        temps = [f"    let v{i} = {code};" for i, (_, code) in enumerate(ents)]
+        sets = [f"    out.{rust_ident(f.name)} = v{i};" for i, (f, _) in enumerate(ents)]
+        T = self.ty(out_desc)
+        return "\n".join(temps + [f"    let mut out = {T}::default();"] + sets + [f"    Ok(Payload::{T}(out))"])

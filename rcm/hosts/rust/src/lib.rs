@@ -1,6 +1,6 @@
 //! rcm_engine: the reactive component model for generated Rust apps (written once).
 //!
-//! - [`engine`]: the step rule, trace and view-model (same semantics as rcm/runtime.py)
+//! - [`engine`]: the step rule, nested components, trace and view-model (same semantics as rcm/runtime.py)
 //! - [`cel`]: helpers for Rust code translated from CEL bodies
 //! - [`pbjson`]: protobuf JSON form for generated plain structs and enums
 //! - [`view`]: view-model paths and the generated button table

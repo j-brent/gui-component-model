@@ -33,7 +33,8 @@ pub fn from_ints<T: CelInt>(v: Vec<i64>) -> CelResult<Vec<T>> {
     v.into_iter().map(T::from_i64).collect()
 }
 
-pub fn concat(mut a: Vec<i64>, b: Vec<i64>) -> Vec<i64> {
+/// List concatenation (integer lists as Vec<i64>, message lists as Vec of the struct).
+pub fn concat<T>(mut a: Vec<T>, b: Vec<T>) -> Vec<T> {
     a.extend(b);
     a
 }

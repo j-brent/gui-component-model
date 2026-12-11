@@ -9,6 +9,7 @@ mod view;
 
 use std::collections::BTreeMap;
 
+#[allow(unused_imports)]
 use rcm_engine::host::{self, Adapter, Host, Machine};
 
 fn engine() -> rcm_engine::engine::Res<Box<dyn Machine>> {
@@ -16,6 +17,7 @@ fn engine() -> rcm_engine::engine::Res<Box<dyn Machine>> {
 }
 
 /// One adapter per port, the same for every app that declares that port.
+#[allow(unused_mut)]
 fn adapters() -> BTreeMap<String, Adapter> {
     let mut a: BTreeMap<String, Adapter> = BTreeMap::new();
     a.insert("Random".into(), host::random_adapter());

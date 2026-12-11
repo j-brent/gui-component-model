@@ -3,10 +3,19 @@
 //! Run to completion, inner-first selection, guards on the pre-step state, exit deepest-first,
 //! enter outermost-first, eventless transitions until stable, timers owned by states (a
 //! generation counter makes a stale timer harmless), region write conflicts are errors,
-//! invariants checked after every step. Single component (no Nest yet).
+//! invariants checked after every step.
 //!
-//! The data record `D` is a plain generated struct; `M` is the generated enum of all payload
-//! messages. Values cross the trace and the view-model in protobuf JSON form (serde_json).
+//! Components nest (Nest): a state may hold a child component, created with fresh data when the
+//! state is entered and stopped (its exit actions run) when the state is exited. The parent
+//! passes props down (a payload function, recomputed after each parent macrostep), the child
+//! sends `output` events up (the parent sees "<State>.<output>"), the parent can `tell` the
+//! child an event. Every component has its own queue of internal events; the drain loop runs the
+//! first non-empty queue in tree order, exactly as `Runtime._drain` does.
+//!
+//! Each component has its own record type `D`; `M` is the generated enum of all payload
+//! messages of the app, shared by every component. Values cross the trace and the view-model in
+//! protobuf JSON form (serde_json). Components of different record types live in one tree as
+//! `Box<dyn Node<M>>`.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
@@ -27,27 +36,72 @@ impl std::error::Error for Error {}
 
 pub type Res<T> = Result<T, Error>;
 
-/// A guard: (record, payload) -> bool. Err is a CEL run-time error (e.g. index out of range).
-pub type GuardFn<D, M> = fn(&D, Option<&M>) -> Result<bool, String>;
-/// An action: (record, payload) -> the new record.
-pub type ActionFn<D, M> = fn(&D, Option<&M>) -> Result<D, String>;
-/// Parse a payload for an event or `Port.cmd` into its message type. Ok(None): the name has no type.
+/// The inputs of a function: the record `d`, the event payload `ev`, the props from the parent,
+/// and `state(name)`, which says whether a state of this component is active.
+pub struct In<'a, D, M> {
+    pub d: &'a D,
+    pub ev: Option<&'a M>,
+    pub props: Option<&'a M>,
+    states: &'a [State<D, M>],
+    active: &'a BTreeSet<usize>,
+}
+
+impl<D, M> In<'_, D, M> {
+    /// CEL `state.Name`: Err for a name that is not a state (CEL: no such key).
+    pub fn state(&self, name: &str) -> Result<bool, String> {
+        self.states
+            .iter()
+            .position(|s| s.name == name)
+            .map(|i| self.active.contains(&i))
+            .ok_or_else(|| format!("no such key: {name}"))
+    }
+}
+
+/// A function body: (inputs) -> T. Err is a CEL run-time error (e.g. index out of range).
+pub type Fun<D, M, T> = fn(&In<D, M>) -> Result<T, String>;
+pub type GuardFn<D, M> = Fun<D, M, bool>;
+/// An action returns the new record.
+pub type ActionFn<D, M> = Fun<D, M, D>;
+/// A payload function returns a message (for emit, raise, output, tell, or a child's props).
+pub type PayloadFn<D, M> = Fun<D, M, M>;
+/// Parse a payload for an event, `Port.cmd` or `output:<name>` into its message type.
+/// Ok(None): the name has no type.
 pub type ParseFn<M> = fn(&str, &Value) -> Result<Option<M>, String>;
 
 pub enum Cond<D, M> {
     True,
     Fn(GuardFn<D, M>),
     In(usize),
+    /// `{in: Child/State}`: the state (index) holding a child, and a path inside the child.
+    InChild(usize, &'static str),
     All(Vec<Cond<D, M>>),
     Any(Vec<Cond<D, M>>),
     Not(Box<Cond<D, M>>),
     Implies(Box<Cond<D, M>>, Box<Cond<D, M>>),
 }
 
+/// The payload of an action: none ({}), a JSON literal, or a payload function.
+pub enum With<D, M> {
+    Default,
+    Literal(Value),
+    Fn(PayloadFn<D, M>),
+}
+
 pub enum Action<D, M> {
     Fn(ActionFn<D, M>),
-    Emit { port: &'static str, cmd: &'static str, literal: Value },
-    Raise(&'static str),
+    Emit { port: &'static str, cmd: &'static str, with: With<D, M> },
+    Raise { event: &'static str, with: With<D, M> },
+    /// An output event to the parent (the parent sees "<State>.<name>"); at the top: the trace.
+    Output { name: &'static str, with: With<D, M> },
+    /// An event for the child component in state `state`.
+    Tell { state: usize, event: &'static str, with: With<D, M> },
+}
+
+/// A child component held by a state.
+pub struct Nest<D, M> {
+    pub component: &'static str,
+    pub make: fn() -> Res<Box<dyn Node<M>>>,
+    pub props: Option<PayloadFn<D, M>>,
 }
 
 pub struct Branch<D, M> {
@@ -77,13 +131,14 @@ pub struct State<D, M> {
     pub after: Vec<Branch<D, M>>,
     pub always: Vec<Branch<D, M>>,
     pub on: BTreeMap<&'static str, Vec<Branch<D, M>>>,
+    pub nest: Option<Nest<D, M>>,
 }
 
 impl<D, M> State<D, M> {
     pub fn new(name: &'static str, parent: Option<usize>, depth: usize, order: usize, kind: Kind) -> Self {
         State {
             name, parent, depth, order, kind, initial: None, children: vec![], entry: vec![], exit: vec![],
-            after: vec![], always: vec![], on: BTreeMap::new(),
+            after: vec![], always: vec![], on: BTreeMap::new(), nest: None,
         }
     }
 }
@@ -99,35 +154,105 @@ pub struct Spec<D, M> {
     pub invariants: Vec<(&'static str, Cond<D, M>)>,
 }
 
-struct Event<M> {
+/// An event inside the engine. `timer`: (state, index into `after`).
+pub struct Event<M> {
     name: String,
     msg: Option<M>,
-    timer: Option<(usize, usize)>, // (state, index into `after`)
+    timer: Option<(usize, usize)>,
 }
 
 #[derive(Clone, Copy)]
-struct Timer {
+pub struct Timer {
     due: i64,
     seq: u64,
+    comp: u64,
     state: usize,
     index: usize,
     gen: u64,
 }
 
-type Chosen<'a, D, M> = Vec<(usize, &'a Branch<D, M>)>;
-
-pub struct Engine<D, M> {
-    spec: Rc<Spec<D, M>>,
-    data: D,
-    active: BTreeSet<usize>,
-    gen: BTreeMap<usize, u64>,
-    timers: Vec<Timer>,
+/// What all components of one run share: the clock, the timers, the queues of internal events
+/// (one per component, by id), and the trace step being built.
+pub struct Shared<M> {
     now: i64,
     seq: u64,
-    queue: VecDeque<Event<M>>,
+    next_id: u64,
+    timers: Vec<Timer>,
+    queues: BTreeMap<u64, VecDeque<Event<M>>>,
     trace: Vec<Value>,
     step: Map<String, Value>,
     changed: Map<String, Value>,
+}
+
+impl<M> Shared<M> {
+    fn push(&mut self, key: &str, v: Value) {
+        self.step.get_mut(key).and_then(Value::as_array_mut).expect("step has the list").push(v);
+    }
+
+    fn enqueue(&mut self, comp: u64, ev: Event<M>) {
+        self.queues.entry(comp).or_default().push_back(ev);
+    }
+
+    fn begin(&mut self, name: &str, payload: &Value, source: &str) {
+        let mut m = Map::new();
+        m.insert("step".into(), json!(self.trace.len()));
+        m.insert("t".into(), json!(self.now));
+        m.insert("event".into(), json!(name));
+        m.insert("source".into(), json!(source));
+        m.insert("payload".into(), payload.clone());
+        m.insert("fired".into(), json!([]));
+        m.insert("commands".into(), json!([]));
+        m.insert("outputs".into(), json!([]));
+        self.step = m;
+        self.changed = Map::new();
+    }
+}
+
+/// A running component of any record type, as the tree and the engine see it.
+/// Implemented by [`Comp`]; generated code only names it as the result of a child factory.
+pub trait Node<M> {
+    #[doc(hidden)]
+    fn init(&mut self, id: u64, parent: Option<u64>, at: &'static str, path: String, props: Option<M>);
+    #[doc(hidden)]
+    fn start(&mut self, sh: &mut Shared<M>) -> Res<()>;
+    #[doc(hidden)]
+    fn stop(&mut self, sh: &mut Shared<M>) -> Res<()>;
+    #[doc(hidden)]
+    fn id(&self) -> u64;
+    #[doc(hidden)]
+    fn set_props(&mut self, props: Option<M>);
+    #[doc(hidden)]
+    fn parse_payload(&self, name: &str, payload: &Value) -> Res<Option<M>>;
+    #[doc(hidden)]
+    fn deliver(&mut self, name: &str, payload: &Value, sh: &mut Shared<M>, hit: &mut Vec<String>) -> Res<()>;
+    /// Some(hit) when the component at `target` exists, None otherwise.
+    #[doc(hidden)]
+    fn send_to(&mut self, target: &str, name: &str, payload: &Value, sh: &mut Shared<M>) -> Res<Option<bool>>;
+    #[doc(hidden)]
+    fn drain_one(&mut self, sh: &mut Shared<M>) -> Res<bool>;
+    /// Some(fired) when the timer's component exists, None otherwise.
+    #[doc(hidden)]
+    fn fire_timer(&mut self, t: &Timer, sh: &mut Shared<M>) -> Res<Option<bool>>;
+    fn is_in_path(&self, path: &str) -> bool;
+    fn config(&self, out: &mut Map<String, Value>);
+    fn view_model(&self) -> Value;
+    fn data_at(&self, path: &str) -> Option<Value>;
+}
+
+type Chosen<'a, D, M> = Vec<(usize, &'a Branch<D, M>)>;
+
+/// One running component: its record, active states, timers' generations and children.
+pub struct Comp<D, M> {
+    spec: Rc<Spec<D, M>>,
+    id: u64,
+    parent: Option<u64>,
+    at: &'static str,
+    path: String,
+    data: D,
+    props: Option<M>,
+    active: BTreeSet<usize>,
+    gen: BTreeMap<usize, u64>,
+    children: Vec<(usize, Box<dyn Node<M>>)>, // in the order they were created
 }
 
 fn err<T>(s: impl Into<String>) -> Res<T> {
@@ -138,40 +263,39 @@ pub fn to_value<T: Serialize>(v: &T) -> Value {
     serde_json::to_value(v).expect("record serialises")
 }
 
-impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
-    pub fn new(spec: Spec<D, M>) -> Res<Self> {
+/// A child factory's body: a fresh, not yet started component of this spec.
+pub fn boxed<D, M>(spec: Spec<D, M>) -> Res<Box<dyn Node<M>>>
+where
+    D: Clone + Serialize + DeserializeOwned + 'static,
+    M: 'static,
+{
+    Ok(Box::new(Comp::new(Rc::new(spec))?))
+}
+
+/// The payload of an action before it is given its type: a message, or a JSON value.
+enum Pay<M> {
+    Msg(M),
+    Json(Value),
+}
+
+impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
+    fn new(spec: Rc<Spec<D, M>>) -> Res<Self> {
         let data: D = serde_json::from_value(spec.data_init.clone())
-            .map_err(|e| Error(format!("initial data does not fit the record: {e}")))?;
-        let mut e = Engine {
-            spec: Rc::new(spec), data, active: BTreeSet::new(), gen: BTreeMap::new(), timers: vec![], now: 0,
-            seq: 0, queue: VecDeque::new(), trace: vec![], step: Map::new(), changed: Map::new(),
-        };
-        e.begin("start", &json!({}), "init");
-        let mut nodes = vec![];
-        e.default_set(0, &mut nodes);
-        for s in nodes {
-            e.enter(s, None)?;
+            .map_err(|e| Error(format!("{}: initial data does not fit the record: {e}", spec.component)))?;
+        Ok(Comp {
+            spec, id: 0, parent: None, at: "", path: String::new(), data, props: None, active: BTreeSet::new(),
+            gen: BTreeMap::new(), children: vec![],
+        })
+    }
+
+    fn cx<'a>(&'a self, ev: Option<&'a Event<M>>) -> In<'a, D, M> {
+        In {
+            d: &self.data,
+            ev: ev.and_then(|e| e.msg.as_ref()),
+            props: self.props.as_ref(),
+            states: &self.spec.states,
+            active: &self.active,
         }
-        e.settle()?;
-        e.drain()?;
-        e.end()?;
-        Ok(e)
-    }
-
-    pub fn trace(&self) -> &[Value] {
-        &self.trace
-    }
-
-    pub fn data(&self) -> Value {
-        to_value(&self.data)
-    }
-
-    pub fn now(&self) -> i64 {
-        self.now
-    }
-
-    pub fn is_in(&self, name: &str) -> bool {
-        self.active.iter().any(|&s| self.spec.states[s].name == name)
     }
 
     fn parse(&self, name: &str, payload: &Value) -> Res<Option<M>> {
@@ -180,11 +304,16 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
         (self.spec.parse)(name, p).map_err(|e| Error(format!("payload of {name} does not fit its type: {e}")))
     }
 
+    fn child(&self, state: usize) -> Option<&dyn Node<M>> {
+        self.children.iter().find(|c| c.0 == state).map(|c| &*c.1)
+    }
+
     fn cond(&self, c: &Cond<D, M>, ev: Option<&Event<M>>) -> Res<bool> {
         Ok(match c {
             Cond::True => true,
-            Cond::Fn(f) => f(&self.data, ev.and_then(|e| e.msg.as_ref())).map_err(Error)?,
+            Cond::Fn(f) => f(&self.cx(ev)).map_err(Error)?,
             Cond::In(s) => self.active.contains(s),
+            Cond::InChild(s, rest) => self.child(*s).map(|ch| ch.is_in_path(rest)).unwrap_or(false),
             Cond::All(k) => {
                 for x in k {
                     if !self.cond(x, ev)? {
@@ -206,61 +335,119 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
         })
     }
 
-    fn act(&mut self, a: &Action<D, M>, ev: Option<&Event<M>>, writes: &mut BTreeSet<String>) -> Res<()> {
+    fn pay(&self, w: &With<D, M>, ev: Option<&Event<M>>) -> Res<Pay<M>> {
+        Ok(match w {
+            With::Default => Pay::Json(json!({})),
+            With::Literal(v) => Pay::Json(v.clone()),
+            With::Fn(f) => Pay::Msg(f(&self.cx(ev)).map_err(Error)?),
+        })
+    }
+
+    /// A payload as the message of `name`, parsed with `parse` (this component's or a child's).
+    fn typed(&self, p: Pay<M>, name: &str, parse: impl Fn(&str, &Value) -> Res<Option<M>>) -> Res<Option<M>> {
+        match p {
+            Pay::Msg(m) => Ok(Some(m)),
+            Pay::Json(v) => parse(name, &v),
+        }
+    }
+
+    fn act(&mut self, a: &Action<D, M>, ev: Option<&Event<M>>, writes: &mut BTreeSet<String>, sh: &mut Shared<M>) -> Res<()> {
         match a {
             Action::Fn(f) => {
                 let before = to_value(&self.data);
-                let out = f(&self.data, ev.and_then(|e| e.msg.as_ref())).map_err(Error)?;
+                let out = f(&self.cx(ev)).map_err(Error)?;
                 let after = to_value(&out);
                 if let (Value::Object(b), Value::Object(a)) = (&before, &after) {
                     for (k, v) in a {
                         if b.get(k) != Some(v) {
                             writes.insert(k.clone());
-                            let c = self.changed.entry("").or_insert_with(|| json!({}));
+                            let c = sh.changed.entry(self.path.clone()).or_insert_with(|| json!({}));
                             c.as_object_mut().unwrap().insert(k.clone(), v.clone());
                         }
                     }
                 }
                 self.data = out;
             }
-            Action::Emit { port, cmd, literal } => {
+            Action::Emit { port, cmd, with } => {
                 let name = format!("{port}.{cmd}");
-                let payload = match self.parse(&name, literal)? {
-                    Some(m) => (self.spec.to_json)(&m),
-                    None => literal.clone(),
+                // as in Python: the payload is read as the command's message type
+                let v = match self.pay(with, ev)? {
+                    Pay::Msg(m) => (self.spec.to_json)(&m),
+                    Pay::Json(v) => v,
                 };
-                let c = json!({"from": self.spec.component, "port": port, "cmd": cmd, "payload": payload});
-                self.step.get_mut("commands").unwrap().as_array_mut().unwrap().push(c);
+                let payload = match self.parse(&name, &v)? {
+                    Some(m) => (self.spec.to_json)(&m),
+                    None => v,
+                };
+                let from = if self.path.is_empty() { self.spec.component.to_string() } else { self.path.clone() };
+                sh.push("commands", json!({"from": from, "port": port, "cmd": cmd, "payload": payload}));
             }
-            Action::Raise(event) => {
-                let msg = self.parse(event, &json!({}))?;
-                self.queue.push_back(Event { name: event.to_string(), msg, timer: None });
+            Action::Raise { event, with } => {
+                let p = self.pay(with, ev)?;
+                let msg = self.typed(p, event, |n, v| self.parse(n, v))?;
+                sh.enqueue(self.id, Event { name: event.to_string(), msg, timer: None });
+            }
+            Action::Output { name, with } => {
+                let p = self.pay(with, ev)?;
+                let msg = self.typed(p, &format!("output:{name}"), |n, v| self.parse(n, v))?;
+                match self.parent {
+                    Some(parent) => sh.enqueue(parent, Event { name: format!("{}.{name}", self.at), msg, timer: None }),
+                    None => {
+                        let payload = msg.as_ref().map(|m| (self.spec.to_json)(m)).unwrap_or_else(|| json!({}));
+                        sh.push("outputs", json!({"name": name, "payload": payload}));
+                    }
+                }
+            }
+            Action::Tell { state, event, with } => {
+                if let Some(ch) = self.child(*state) {
+                    let p = self.pay(with, ev)?;
+                    let msg = self.typed(p, event, |n, v| ch.parse_payload(n, v))?;
+                    let id = ch.id();
+                    sh.enqueue(id, Event { name: event.to_string(), msg, timer: None });
+                }
             }
         }
         Ok(())
     }
 
-    fn enter(&mut self, s: usize, ev: Option<&Event<M>>) -> Res<()> {
+    fn enter(&mut self, s: usize, ev: Option<&Event<M>>, sh: &mut Shared<M>) -> Res<()> {
         let spec = self.spec.clone();
         self.active.insert(s);
         *self.gen.entry(s).or_insert(0) += 1;
         let mut w = BTreeSet::new();
         for a in &spec.states[s].entry {
-            self.act(a, ev, &mut w)?;
+            self.act(a, ev, &mut w, sh)?;
         }
         let gen = self.gen[&s];
         for (i, b) in spec.states[s].after.iter().enumerate() {
-            self.seq += 1;
-            self.timers.push(Timer { due: self.now + b.ms, seq: self.seq, state: s, index: i, gen });
+            sh.seq += 1;
+            sh.timers.push(Timer { due: sh.now + b.ms, seq: sh.seq, comp: self.id, state: s, index: i, gen });
+        }
+        if let Some(n) = &spec.states[s].nest {
+            let props = match n.props {
+                Some(f) => Some(f(&self.cx(ev)).map_err(Error)?),
+                None => None,
+            };
+            let mut ch = (n.make)()?;
+            sh.next_id += 1;
+            let name = spec.states[s].name;
+            let path = if self.path.is_empty() { name.to_string() } else { format!("{}/{name}", self.path) };
+            ch.init(sh.next_id, Some(self.id), name, path, props);
+            self.children.push((s, ch));
+            self.children.last_mut().unwrap().1.start(sh)?;
         }
         Ok(())
     }
 
-    fn exit_state(&mut self, s: usize, ev: Option<&Event<M>>) -> Res<()> {
+    fn exit_state(&mut self, s: usize, ev: Option<&Event<M>>, sh: &mut Shared<M>) -> Res<()> {
         let spec = self.spec.clone();
+        if let Some(i) = self.children.iter().position(|c| c.0 == s) {
+            let (_, mut ch) = self.children.remove(i);
+            ch.stop(sh)?;
+        }
         let mut w = BTreeSet::new();
         for a in &spec.states[s].exit {
-            self.act(a, ev, &mut w)?;
+            self.act(a, ev, &mut w, sh)?;
         }
         self.active.remove(&s);
         *self.gen.entry(s).or_insert(0) += 1; // invalidates its timers
@@ -348,7 +535,7 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
         Ok(chosen)
     }
 
-    fn execute(&mut self, chosen: &Chosen<'_, D, M>, ev: Option<&Event<M>>) -> Res<()> {
+    fn execute(&mut self, chosen: &Chosen<'_, D, M>, ev: Option<&Event<M>>, sh: &mut Shared<M>) -> Res<()> {
         let mut exits = BTreeSet::new();
         for (s, b) in chosen {
             exits.extend(self.exit_set(*s, b));
@@ -359,13 +546,13 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
             (std::cmp::Reverse(st.depth), std::cmp::Reverse(st.order))
         });
         for s in ex {
-            self.exit_state(s, ev)?;
+            self.exit_state(s, ev, sh)?;
         }
         let mut all = BTreeSet::new();
         for (s, b) in chosen {
             let mut w = BTreeSet::new();
             for a in &b.actions {
-                self.act(a, ev, &mut w)?;
+                self.act(a, ev, &mut w, sh)?;
             }
             let clash: Vec<&String> = w.intersection(&all).collect();
             if !clash.is_empty() {
@@ -373,8 +560,8 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
             }
             all.extend(w);
             let tgt = b.target.map(|t| self.spec.states[t].name).unwrap_or("(internal)");
-            let f = format!("{} -> {}", self.spec.states[*s].name, tgt);
-            self.step.get_mut("fired").unwrap().as_array_mut().unwrap().push(Value::String(f));
+            let prefix = if self.path.is_empty() { String::new() } else { format!("{}: ", self.path) };
+            sh.push("fired", Value::String(format!("{prefix}{} -> {tgt}", self.spec.states[*s].name)));
         }
         let mut enter = vec![];
         for (s, b) in chosen {
@@ -406,88 +593,47 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
         let mut done = BTreeSet::new();
         for s in enter {
             if !self.active.contains(&s) && done.insert(s) {
-                self.enter(s, ev)?;
+                self.enter(s, ev, sh)?;
             }
         }
         Ok(())
     }
 
-    fn settle(&mut self) -> Res<()> {
+    fn settle(&mut self, sh: &mut Shared<M>) -> Res<()> {
         let spec = self.spec.clone();
         for _ in 0..100 {
             let ch = self.select(&spec, None)?;
             if ch.is_empty() {
                 return Ok(());
             }
-            self.execute(&ch, None)?;
+            self.execute(&ch, None, sh)?;
         }
         err(format!("{}: eventless transitions do not settle", self.spec.component))
     }
 
-    fn macrostep(&mut self, ev: &Event<M>) -> Res<()> {
+    /// One event: select, execute, settle; then the children's props are computed again.
+    fn macrostep(&mut self, ev: &Event<M>, sh: &mut Shared<M>) -> Res<()> {
         let spec = self.spec.clone();
         let ch = self.select(&spec, Some(ev))?;
         if !ch.is_empty() {
-            self.execute(&ch, Some(ev))?;
+            self.execute(&ch, Some(ev), sh)?;
         }
-        self.settle()
-    }
-
-    fn drain(&mut self) -> Res<()> {
-        for _ in 0..1000 {
-            let Some(e) = self.queue.pop_front() else { return Ok(()) };
-            self.macrostep(&e)?;
-        }
-        err("internal events do not settle")
-    }
-
-    /// An event from outside: a view intent (source "view") or a port event (source "port:P").
-    pub fn send(&mut self, name: &str, payload: &Value, source: &str) -> Res<()> {
-        let empty = json!({});
-        let payload = if payload.is_null() { &empty } else { payload };
-        self.begin(name, payload, source);
-        if self.spec.accepted.contains(name) {
-            let msg = self.parse(name, payload)?;
-            self.macrostep(&Event { name: name.to_string(), msg, timer: None })?;
-        } else {
-            self.step.insert("ignored".into(), Value::Bool(true));
-        }
-        self.drain()?;
-        self.end()
-    }
-
-    /// Move the virtual clock forward; every due timer whose state is still active fires.
-    pub fn advance(&mut self, ms: i64) -> Res<()> {
-        let target = self.now + ms;
-        loop {
-            let Some(i) = (0..self.timers.len()).min_by_key(|&i| (self.timers[i].due, self.timers[i].seq)) else {
-                break;
-            };
-            if self.timers[i].due > target {
-                break;
-            }
-            let t = self.timers.remove(i);
-            self.now = t.due;
-            if self.active.contains(&t.state) && self.gen.get(&t.state) == Some(&t.gen) {
-                let name = self.spec.states[t.state].name;
-                self.begin(&format!("after {name}"), &json!({}), "timer");
-                let ev = Event { name: format!("after:{name}"), msg: None, timer: Some((t.state, t.index)) };
-                self.macrostep(&ev)?;
-                self.drain()?;
-                self.end()?;
+        self.settle(sh)?;
+        for i in 0..self.children.len() {
+            let s = self.children[i].0;
+            if let Some(f) = spec.states[s].nest.as_ref().and_then(|n| n.props) {
+                let p = f(&self.cx(None)).map_err(Error)?;
+                self.children[i].1.set_props(Some(p));
             }
         }
-        self.now = target;
         Ok(())
     }
 
-    /// True while some timer is waiting (the host keeps its clock running only then).
-    pub fn has_timers(&self) -> bool {
-        !self.timers.is_empty()
+    fn accepts(&self, name: &str) -> bool {
+        self.spec.accepted.contains(name)
     }
 
-    /// {data, props, state: {State: bool}, enabled: {Event: bool}}, as in rcm/view.py.
-    pub fn view_model(&self) -> Value {
+    fn view_model_of(&self) -> Value {
         let spec = self.spec.clone();
         let mut state = Map::new();
         for (i, s) in spec.states.iter().enumerate() {
@@ -506,39 +652,296 @@ impl<D: Clone + Serialize + DeserializeOwned, M> Engine<D, M> {
             };
             enabled.insert(e.to_string(), Value::Bool(on));
         }
-        json!({"data": to_value(&self.data), "props": {}, "state": state, "enabled": enabled})
+        let mut children = Map::new();
+        for (s, ch) in &self.children {
+            children.insert(spec.states[*s].name.to_string(), ch.view_model());
+        }
+        let props = self.props.as_ref().map(|p| (spec.to_json)(p)).unwrap_or_else(|| json!({}));
+        json!({"data": to_value(&self.data), "props": props, "state": state, "enabled": enabled, "children": children})
     }
 
-    fn begin(&mut self, name: &str, payload: &Value, source: &str) {
-        let mut m = Map::new();
-        m.insert("step".into(), json!(self.trace.len()));
-        m.insert("t".into(), json!(self.now));
-        m.insert("event".into(), json!(name));
-        m.insert("source".into(), json!(source));
-        m.insert("payload".into(), payload.clone());
-        m.insert("fired".into(), json!([]));
-        m.insert("commands".into(), json!([]));
-        m.insert("outputs".into(), json!([]));
-        self.step = m;
-        self.changed = Map::new();
-    }
-
-    fn end(&mut self) -> Res<()> {
-        let mut s = std::mem::take(&mut self.step);
-        s.insert("changed".into(), Value::Object(std::mem::take(&mut self.changed)));
-        let cfg: Vec<Value> = self.atomics().iter().map(|&a| json!(self.spec.states[a].name)).collect();
-        s.insert("config".into(), json!({"": cfg}));
-        let spec = self.spec.clone();
+    fn invariants(&self) -> Res<Vec<Value>> {
         let mut bad = vec![];
-        for (name, c) in &spec.invariants {
+        for (name, c) in &self.spec.invariants {
             if !self.cond(c, None)? {
                 bad.push(json!(name));
             }
         }
+        Ok(bad)
+    }
+}
+
+impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for Comp<D, M> {
+    fn init(&mut self, id: u64, parent: Option<u64>, at: &'static str, path: String, props: Option<M>) {
+        self.id = id;
+        self.parent = parent;
+        self.at = at;
+        self.path = path;
+        self.props = props;
+    }
+
+    fn start(&mut self, sh: &mut Shared<M>) -> Res<()> {
+        let mut nodes = vec![];
+        self.default_set(0, &mut nodes);
+        for s in nodes {
+            self.enter(s, None, sh)?;
+        }
+        self.settle(sh)
+    }
+
+    /// Children first, then the exit actions of every active state, deepest first. The
+    /// component's queue goes with it, and its timers can no longer find it.
+    fn stop(&mut self, sh: &mut Shared<M>) -> Res<()> {
+        for (_, mut ch) in std::mem::take(&mut self.children) {
+            ch.stop(sh)?;
+        }
+        let spec = self.spec.clone();
+        let mut act: Vec<usize> = self.active.iter().copied().collect();
+        act.sort_by_key(|&s| (std::cmp::Reverse(spec.states[s].depth), std::cmp::Reverse(spec.states[s].order)));
+        for s in act {
+            for a in &spec.states[s].exit {
+                self.act(a, None, &mut BTreeSet::new(), sh)?;
+            }
+        }
+        self.active.clear();
+        sh.queues.remove(&self.id);
+        Ok(())
+    }
+
+    fn id(&self) -> u64 {
+        self.id
+    }
+
+    fn set_props(&mut self, props: Option<M>) {
+        self.props = props;
+    }
+
+    fn parse_payload(&self, name: &str, payload: &Value) -> Res<Option<M>> {
+        self.parse(name, payload)
+    }
+
+    /// Children first (in creation order), then this component if it accepts the event.
+    fn deliver(&mut self, name: &str, payload: &Value, sh: &mut Shared<M>, hit: &mut Vec<String>) -> Res<()> {
+        for i in 0..self.children.len() {
+            self.children[i].1.deliver(name, payload, sh, hit)?;
+        }
+        if self.accepts(name) {
+            let msg = self.parse(name, payload)?;
+            hit.push(self.path.clone());
+            self.macrostep(&Event { name: name.to_string(), msg, timer: None }, sh)?;
+        }
+        Ok(())
+    }
+
+    fn send_to(&mut self, target: &str, name: &str, payload: &Value, sh: &mut Shared<M>) -> Res<Option<bool>> {
+        if self.path == target {
+            if !self.accepts(name) {
+                return Ok(Some(false));
+            }
+            let msg = self.parse(name, payload)?;
+            self.macrostep(&Event { name: name.to_string(), msg, timer: None }, sh)?;
+            return Ok(Some(true));
+        }
+        for i in 0..self.children.len() {
+            if let Some(r) = self.children[i].1.send_to(target, name, payload, sh)? {
+                return Ok(Some(r));
+            }
+        }
+        Ok(None)
+    }
+
+    fn drain_one(&mut self, sh: &mut Shared<M>) -> Res<bool> {
+        if let Some(ev) = sh.queues.get_mut(&self.id).and_then(VecDeque::pop_front) {
+            self.macrostep(&ev, sh)?;
+            return Ok(true);
+        }
+        for i in 0..self.children.len() {
+            if self.children[i].1.drain_one(sh)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn fire_timer(&mut self, t: &Timer, sh: &mut Shared<M>) -> Res<Option<bool>> {
+        if t.comp == self.id {
+            if !(self.active.contains(&t.state) && self.gen.get(&t.state) == Some(&t.gen)) {
+                return Ok(Some(false));
+            }
+            let name = self.spec.states[t.state].name;
+            sh.begin(&format!("after {name}"), &json!({}), "timer");
+            let ev = Event { name: format!("after:{name}"), msg: None, timer: Some((t.state, t.index)) };
+            self.macrostep(&ev, sh)?;
+            return Ok(Some(true));
+        }
+        for i in 0..self.children.len() {
+            if let Some(r) = self.children[i].1.fire_timer(t, sh)? {
+                return Ok(Some(r));
+            }
+        }
+        Ok(None)
+    }
+
+    fn is_in_path(&self, path: &str) -> bool {
+        match path.split_once('/') {
+            None => self.active.iter().any(|&s| self.spec.states[s].name == path),
+            Some((child, rest)) => self
+                .children
+                .iter()
+                .find(|(s, _)| self.spec.states[*s].name == child)
+                .map(|(_, ch)| ch.is_in_path(rest))
+                .unwrap_or(false),
+        }
+    }
+
+    fn config(&self, out: &mut Map<String, Value>) {
+        let cfg: Vec<Value> = self.atomics().iter().map(|&a| json!(self.spec.states[a].name)).collect();
+        out.insert(self.path.clone(), Value::Array(cfg));
+        for (_, ch) in &self.children {
+            ch.config(out);
+        }
+    }
+
+    fn view_model(&self) -> Value {
+        self.view_model_of()
+    }
+
+    fn data_at(&self, path: &str) -> Option<Value> {
+        if self.path == path {
+            return Some(to_value(&self.data));
+        }
+        self.children.iter().find_map(|(_, ch)| ch.data_at(path))
+    }
+}
+
+/// A run: the top component (record type `D`) with its tree of children, and the shared clock,
+/// timers, queues and trace.
+pub struct Engine<D, M> {
+    root: Comp<D, M>,
+    sh: Shared<M>,
+}
+
+impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Engine<D, M> {
+    pub fn new(spec: Spec<D, M>) -> Res<Self> {
+        let root = Comp::new(Rc::new(spec))?;
+        let sh = Shared {
+            now: 0, seq: 0, next_id: 0, timers: vec![], queues: BTreeMap::new(), trace: vec![], step: Map::new(),
+            changed: Map::new(),
+        };
+        let mut e = Engine { root, sh };
+        e.sh.begin("start", &json!({}), "init");
+        e.root.start(&mut e.sh)?;
+        e.drain()?;
+        e.end()?;
+        Ok(e)
+    }
+
+    pub fn trace(&self) -> &[Value] {
+        &self.sh.trace
+    }
+
+    /// The record of the top component.
+    pub fn data(&self) -> Value {
+        to_value(&self.root.data)
+    }
+
+    /// The record of the component at `path` ("" is the top, "Workout" a child), if it runs.
+    pub fn data_at(&self, path: &str) -> Option<Value> {
+        self.root.data_at(path)
+    }
+
+    pub fn now(&self) -> i64 {
+        self.sh.now
+    }
+
+    /// Whether a state of the top component is active.
+    pub fn is_in(&self, name: &str) -> bool {
+        self.root.is_in_path(name)
+    }
+
+    /// The same for a path into children, e.g. "Workout/Set".
+    pub fn is_in_path(&self, path: &str) -> bool {
+        self.root.is_in_path(path)
+    }
+
+    fn drain(&mut self) -> Res<()> {
+        for _ in 0..1000 {
+            if !self.root.drain_one(&mut self.sh)? {
+                return Ok(());
+            }
+        }
+        err("internal events do not settle")
+    }
+
+    /// An event from outside: a view intent (source "view") or a port event (source "port:P"),
+    /// delivered to every component that accepts it, children first.
+    pub fn send(&mut self, name: &str, payload: &Value, source: &str) -> Res<()> {
+        self.send_to(None, name, payload, source)
+    }
+
+    /// `target`: the path of the component that owns the button ("" is the top, "Workout" a
+    /// child); None delivers to every active component that accepts the event.
+    pub fn send_to(&mut self, target: Option<&str>, name: &str, payload: &Value, source: &str) -> Res<()> {
+        let empty = json!({});
+        let payload = if payload.is_null() { &empty } else { payload };
+        self.sh.begin(name, payload, source);
+        let hit = match target {
+            None => {
+                let mut hit = vec![];
+                self.root.deliver(name, payload, &mut self.sh, &mut hit)?;
+                !hit.is_empty()
+            }
+            Some(t) => self.root.send_to(t, name, payload, &mut self.sh)?.unwrap_or(false),
+        };
+        if !hit {
+            self.sh.step.insert("ignored".into(), Value::Bool(true));
+        }
+        self.drain()?;
+        self.end()
+    }
+
+    /// Move the virtual clock forward; every due timer whose state is still active fires.
+    pub fn advance(&mut self, ms: i64) -> Res<()> {
+        let target = self.sh.now + ms;
+        loop {
+            let timers = &self.sh.timers;
+            let Some(i) = (0..timers.len()).min_by_key(|&i| (timers[i].due, timers[i].seq)) else { break };
+            if timers[i].due > target {
+                break;
+            }
+            let t = self.sh.timers.remove(i);
+            self.sh.now = t.due;
+            if self.root.fire_timer(&t, &mut self.sh)? == Some(true) {
+                self.drain()?;
+                self.end()?;
+            }
+        }
+        self.sh.now = target;
+        Ok(())
+    }
+
+    /// True while some timer is waiting (the host keeps its clock running only then).
+    pub fn has_timers(&self) -> bool {
+        !self.sh.timers.is_empty()
+    }
+
+    /// {data, props, state: {State: bool}, enabled: {Event: bool}, children: {State: vm}},
+    /// as in rcm/view.py.
+    pub fn view_model(&self) -> Value {
+        self.root.view_model_of()
+    }
+
+    fn end(&mut self) -> Res<()> {
+        let mut s = std::mem::take(&mut self.sh.step);
+        s.insert("changed".into(), Value::Object(std::mem::take(&mut self.sh.changed)));
+        let mut cfg = Map::new();
+        self.root.config(&mut cfg);
+        s.insert("config".into(), Value::Object(cfg));
+        let bad = self.root.invariants()?;
         if !bad.is_empty() {
             s.insert("violations".into(), Value::Array(bad));
         }
-        self.trace.push(Value::Object(s));
+        self.sh.trace.push(Value::Object(s));
         Ok(())
     }
 }

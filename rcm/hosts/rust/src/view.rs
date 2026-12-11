@@ -1,7 +1,7 @@
 //! Reading the view-model and the generated button table (shared by the egui view and replay).
 //!
 //! Paths follow rcm/view.py: "/data/…", "/props/…", "/state/<State>", "/enabled/<Event>" are
-//! absolute; inside a list template a path without a leading "/" is relative to the current
+//! absolute ("/children/<State>" holds the view-model of the component nested in that state); inside a list template a path without a leading "/" is relative to the current
 //! item, and "" is the item itself.
 
 use serde_json::{Map, Value};
@@ -59,11 +59,30 @@ pub struct Button {
     pub event: &'static str,
     pub context: &'static str,
     pub checks: &'static [&'static str],
-    /// Defined at the top level of the view (not inside a list template), so a script can press it.
+    /// Defined at the top level of its view (not inside a list template), so a script can press it.
     pub top_level: bool,
+    /// The path of the component whose view holds the button ("Workout" for a button inside an
+    /// Embed); None for the top view. Its bindings read that component's view-model.
+    pub target: Option<&'static str>,
+}
+
+/// A pressed button: what the app sends to the host after the frame.
+pub struct Press {
+    pub target: Option<&'static str>,
+    pub event: String,
+    pub payload: Value,
 }
 
 impl Button {
+    /// The part of the top view-model the button's bindings read: the view-model of its component.
+    pub fn scope<'a>(&self, vm: &'a Value) -> &'a Value {
+        let mut v = vm;
+        for part in self.target.into_iter().flat_map(|t| t.split('/')) {
+            v = v.get("children").and_then(|c| c.get(part)).unwrap_or(&NULL);
+        }
+        v
+    }
+
     pub fn enabled(&self, vm: &Value, item: Option<&Value>) -> bool {
         self.checks.iter().all(|p| truthy(resolve(p, vm, item)))
     }

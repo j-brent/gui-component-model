@@ -12,15 +12,19 @@ use crate::view::Button;
 /// What a host needs from an engine, independent of the record and message types.
 pub trait Machine {
     fn send(&mut self, name: &str, payload: &Value, source: &str) -> Res<()>;
+    fn send_to(&mut self, target: Option<&str>, name: &str, payload: &Value, source: &str) -> Res<()>;
     fn advance(&mut self, ms: i64) -> Res<()>;
     fn view_model(&self) -> Value;
     fn trace(&self) -> &[Value];
     fn has_timers(&self) -> bool;
 }
 
-impl<D: Clone + Serialize + DeserializeOwned, M> Machine for Engine<D, M> {
+impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Machine for Engine<D, M> {
     fn send(&mut self, name: &str, payload: &Value, source: &str) -> Res<()> {
         Engine::send(self, name, payload, source)
+    }
+    fn send_to(&mut self, target: Option<&str>, name: &str, payload: &Value, source: &str) -> Res<()> {
+        Engine::send_to(self, target, name, payload, source)
     }
     fn advance(&mut self, ms: i64) -> Res<()> {
         Engine::advance(self, ms)
@@ -69,7 +73,13 @@ impl Host {
     }
 
     pub fn send(&mut self, name: &str, payload: &Value) -> Res<()> {
-        let r = self.engine.send(name, payload, "view");
+        self.send_to(None, name, payload)
+    }
+
+    /// A view intent for the component at `target` (a button inside an embedded child view);
+    /// None: every component that accepts it, as for a button of the top view.
+    pub fn send_to(&mut self, target: Option<&str>, name: &str, payload: &Value) -> Res<()> {
+        let r = self.engine.send_to(target, name, payload, "view");
         self.after();
         r
     }
@@ -164,21 +174,23 @@ pub fn random_adapter() -> Adapter {
 
 /// Plays a script (the JSON form of specs/*/scripts/*.yaml) through the view's button table.
 ///
-/// A view step presses the top-level button whose event and context match. If that button is
-/// disabled (its `checks` are false), the event is sent anyway and must fire nothing; otherwise
-/// it is a problem. Port events and time come from the script. Returns the list of problems.
+/// A view step presses the button (outside list templates) whose event and context match. A
+/// button of an embedded child view reads the child's view-model and sends to that child. If
+/// the button is disabled (its `checks` are false), the event is sent anyway and must fire
+/// nothing; otherwise it is a problem. Port events and time come from the script. Returns the
+/// list of problems.
 pub fn replay(host: &mut Host, buttons: &[Button], script: &Value) -> Res<Vec<String>> {
     let mut problems = vec![];
     let empty = json!({});
     for (i, st) in script.as_array().into_iter().flatten().enumerate() {
         if let Some(ev) = st.get("view").and_then(Value::as_str) {
             let ctx = st.get("with").filter(|v| !v.is_null()).unwrap_or(&empty);
-            let btn = buttons.iter().filter(|b| b.top_level && b.event == ev && &b.literal_context() == ctx).last();
+            let btn = buttons.iter().rfind(|b| b.top_level && b.event == ev && &b.literal_context() == ctx);
             let vm = host.vm().clone();
             match btn {
-                Some(b) if b.enabled(&vm, None) => host.send(b.event, &b.payload(&vm, None))?,
+                Some(b) if b.enabled(b.scope(&vm), None) => host.send_to(b.target, b.event, &b.payload(b.scope(&vm), None))?,
                 _ => {
-                    host.send(ev, ctx)?;
+                    host.send_to(btn.and_then(|b| b.target), ev, ctx)?;
                     let fired = host.trace().last().map(|s| !s["fired"].as_array().map(Vec::is_empty).unwrap_or(true));
                     if let (Some(b), Some(true)) = (btn, fired) {
                         problems.push(format!("script step {i}: button {} was disabled, but {ev} fired", b.id));

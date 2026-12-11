@@ -2,7 +2,7 @@
 //! tests/fixtures/rules.yaml, built by hand. The expected trace lines are those of the Python
 //! interpreter (rcm/runtime.py) for the same inputs. Run: cargo test (in rcm/hosts/rust).
 
-use rcm_engine::engine::{Action, Branch, Cond, Engine, Kind, Spec, State};
+use rcm_engine::engine::{Action, Branch, Cond, Engine, In, Kind, Spec, State};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -39,14 +39,14 @@ fn to_json(p: &Payload) -> Value {
     }
 }
 
-fn inc_n(d: &Data, _: Option<&Payload>) -> Result<Data, String> {
-    Ok(Data { n: d.n + 1, ..d.clone() })
+fn inc_n(cx: &In<Data, Payload>) -> Result<Data, String> {
+    Ok(Data { n: cx.d.n + 1, ..cx.d.clone() })
 }
-fn inc_m(d: &Data, _: Option<&Payload>) -> Result<Data, String> {
-    Ok(Data { m: d.m + 1, ..d.clone() })
+fn inc_m(cx: &In<Data, Payload>) -> Result<Data, String> {
+    Ok(Data { m: cx.d.m + 1, ..cx.d.clone() })
 }
-fn m_small(d: &Data, _: Option<&Payload>) -> Result<bool, String> {
-    Ok(d.m < 1)
+fn m_small(cx: &In<Data, Payload>) -> Result<bool, String> {
+    Ok(cx.d.m < 1)
 }
 
 fn br(actions: Vec<Action<Data, Payload>>, target: Option<usize>, ms: i64) -> Branch<Data, Payload> {
@@ -157,4 +157,5 @@ fn view_model_shape() {
     assert_eq!(vm["enabled"]["Go"], json!(false));
     assert_eq!(vm["data"], json!({"n": 0, "m": 0}));
     assert_eq!(vm["props"], json!({}));
+    assert_eq!(vm["children"], json!({}));
 }

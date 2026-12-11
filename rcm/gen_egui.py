@@ -3,11 +3,14 @@
 python3 -m rcm gen-egui SPEC.yaml VIEW OUT_DIR
 
 Per app it writes:
-  src/types.rs     plain Rust structs and enums from the protobuf descriptors (serde, protobuf JSON form)
-  src/spec.rs      statechart tables + CEL bodies translated to Rust
+  src/types.rs     plain Rust structs and enums from the protobuf descriptors (serde, protobuf JSON
+                   form), the Payload enum shared by all components, one parser per component
+  src/spec.rs      one module per component of the tree (the top one and every nested one):
+                   statechart tables + CEL bodies translated to Rust
   src/native.rs    the functions without a translatable CEL body: signatures and contracts,
-                   forwarding to the hand-written specs/<name>/native/<name>.rs
-  src/view.rs      the egui view from the neutral view, and the button table it shares with replay
+                   forwarding to the hand-written <spec dir>/native/<spec file stem>.rs
+  src/view.rs      the egui view from the neutral view (an Embed draws the child's own view over
+                   the child's view-model), and the button table it shares with replay
   src/main.rs      adapters, command line (--replay), native window or web canvas
   Cargo.toml, web/index.html, .gitignore
 Shared, written once: rcm/hosts/rust (crate rcm_engine).
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from google.protobuf.descriptor import FieldDescriptor as FD
@@ -53,19 +57,56 @@ SCALARS = {
 WIDE = {FD.TYPE_INT64, FD.TYPE_SINT64, FD.TYPE_SFIXED64, FD.TYPE_UINT64, FD.TYPE_FIXED64}
 
 
-class RustGen:
-    def __init__(self, d: ComponentDef):
-        if not d.types:
-            raise SystemExit("the Rust target needs a typed spec (types: proto ...)")
-        self.d = d
-        self.pkg = d.types.package
-        self.order = sorted(d.nodes.values(), key=lambda n: n.order)
-        self.idx = {n.name: i for i, n in enumerate(self.order)}
-        self.native, self.bodies, self.report = [], [], []
-        self.file = d.types.cls(d.record).DESCRIPTOR.file
+def snake(name: str) -> str:
+    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).replace("-", "_").replace("/", "_").lower()
+    return s if s and not s[0].isdigit() else "c_" + s
+
+
+def components(root: ComponentDef):
+    """Every component of the tree, the top one first (each kind once)."""
+    out, seen = [], set()
+
+    def walk(d):
+        if d.name in seen:
+            return
+        seen.add(d.name)
+        out.append(d)
+        for cd in d.children_defs.values():
+            walk(cd)
+
+    walk(root)
+    return out
+
+
+class AppGen:
+    """Types shared by every component of the app (one protobuf file, one Payload enum)."""
+
+    def __init__(self, root: ComponentDef):
+        self.comps = components(root)
+        for d in self.comps:
+            if not d.types:
+                raise SystemExit(f"{d.name}: the Rust target needs a typed spec (types: proto ...)")
+        self.root = root
+        self.pkg = root.types.package
+        self.file = root.types.cls(root.record).DESCRIPTOR.file
+        for d in self.comps:
+            f = d.types.cls(d.record).DESCRIPTOR.file
+            if f.name != self.file.name or d.types.package != self.pkg:
+                raise SystemExit(f"{d.name}: every component of an app must use the same proto file "
+                                 f"({self.file.name}, package {self.pkg}) in the Rust target")
+        self.mods = {d.name: snake(d.name) for d in self.comps}
+        if len(set(self.mods.values())) != len(self.mods):
+            raise SystemExit(f"component names give the same Rust module name: {self.mods}")
 
     def msg(self, name):
-        return self.d.types.cls(name).DESCRIPTOR
+        return self.root.types.cls(name).DESCRIPTOR
+
+    def find(self, full_name):
+        name = full_name[len(self.pkg) + 1:] if self.pkg and full_name.startswith(self.pkg + ".") else full_name
+        try:
+            return self.msg(name)
+        except KeyError:
+            return None
 
     def ty(self, desc) -> str:
         """Rust name of a message or enum: its full name without the package, dots as underscores."""
@@ -73,6 +114,24 @@ class RustGen:
         if self.pkg and full.startswith(self.pkg + "."):
             full = full[len(self.pkg) + 1:]
         return full.replace(".", "_")
+
+    @staticmethod
+    def outputs(d):
+        return {o: t for o, t in (d.spec.get("outputs") or {}).items() if isinstance(t, str)}
+
+    def payload_types(self):
+        """Every message that travels as a payload: events, port messages, outputs, the inputs
+        ev and props of functions, and what payload functions return."""
+        used = set()
+        for d in self.comps:
+            used |= set(d.msg_types.values()) | set(self.outputs(d).values())
+            if isinstance(d.spec.get("props"), str):
+                used.add(d.spec["props"])
+            for f in d.contracts.values():
+                used |= {v for k, v in (f.get("in") or {}).items() if k in ("ev", "props")}
+                if f.get("kind") == "payload" and f.get("out"):
+                    used.add(f["out"])
+        return sorted(used)
 
     # ---------------------------------------------------------------- types
     def field_type(self, f):
@@ -91,6 +150,10 @@ class RustGen:
             if f.type in WIDE:
                 attrs.append('#[serde(with = "rcm_engine::pbjson::vec_i64_str")]')
             return f"Vec<{base}>", attrs
+        if f.type == FD.TYPE_MESSAGE:
+            # a singular message field: None when unset, written as null (as the Python
+            # interpreter writes it, so every field is always present)
+            return f"Option<{base}>", attrs
         if _has_presence(f):
             if f.type in WIDE:
                 raise SystemExit(f"field {f.full_name}: optional 64-bit integers are not supported by the Rust target yet")
@@ -135,29 +198,62 @@ class RustGen:
             out.append(self.enum_rs(e))
         for m in self.file.message_types_by_name.values():
             walk_msg(m)
-        # the payload enum: one variant per message type used by an event or a port message
-        used = sorted(set(self.d.msg_types.values()))
-        variants = "\n".join(f"    {self.ty(self.msg(t))}({self.ty(self.msg(t))})," for t in used)
-        arms = "\n".join(f"        {rust_str(name)} => Payload::{self.ty(self.msg(t))}(from(v)?),"
-                         for name, t in sorted(self.d.msg_types.items()))
-        back = "\n".join(f"        Payload::{self.ty(self.msg(t))}(x) => rcm_engine::engine::to_value(x),"
-                         for t in used)
-        return (HEADER.format(src=self.d.path.name) +
-                f"// Types of {self.d.name} from {self.file.name} (package {self.pkg}).\n"
-                "#![allow(dead_code)]\n"
+        used = [self.ty(self.msg(t)) for t in self.payload_types()]
+        variants = "\n".join(f"    {t}({t})," for t in used)
+        back = "\n".join(f"        Payload::{t}(x) => rcm_engine::engine::to_value(x)," for t in used)
+        parsers = []
+        for d in self.comps:
+            names = dict(d.msg_types)
+            names.update({f"output:{o}": t for o, t in self.outputs(d).items()})
+            arms = "\n".join(f"        {rust_str(n)} => Payload::{self.ty(self.msg(t))}(from(v)?),"
+                             for n, t in sorted(names.items()))
+            parsers.append(
+                f"/// Parses the payload of an event, `Port.message` or `output:name` of {d.name} into its type\n"
+                "/// (the run-time type check).\n"
+                f"pub fn parse_{self.mods[d.name]}(name: &str, v: &Value) -> Result<Option<Payload>, String> {{\n"
+                f"    Ok(Some(match name {{\n{arms}\n        _ => return Ok(None),\n    }}))\n}}")
+        views = "\n\n".join(
+            f"/// A function input as {t}: the payload itself, the default message when there is none, or\n"
+            f"/// another message read as {t} through its JSON form (as the Python interpreter reads it).\n"
+            f"pub fn as_{t}(p: Option<&Payload>) -> Result<Cow<'_, {t}>, String> {{\n"
+            f"    match p {{\n"
+            f"        Some(Payload::{t}(m)) => Ok(Cow::Borrowed(m)),\n"
+            f"        None => Ok(Cow::Owned({t}::default())),\n"
+            f"        Some(other) => from(&to_json(other)).map(Cow::Owned),\n"
+            f"    }}\n}}" for t in used)
+        names = ", ".join(d.name for d in self.comps)
+        return (HEADER.format(src=self.root.path.name) +
+                f"// Types of {names} from {self.file.name} (package {self.pkg}).\n"
+                "#![allow(dead_code, non_snake_case, unreachable_patterns)]\n"
+                "use std::borrow::Cow;\n\n"
                 "use rcm_engine::serde::{Deserialize, Serialize};\n"
                 "use rcm_engine::serde_json::Value;\n\n"
                 + "\n\n".join(out) +
-                "\n\n/// Every payload an event or a port message can carry.\n"
+                "\n\n/// Every payload an event, a port message, an output or a child's props can carry.\n"
                 "#[derive(Clone, Debug, PartialEq)]\n"
                 f"pub enum Payload {{\n{variants}\n}}\n\n"
                 "fn from<T: for<'de> Deserialize<'de>>(v: &Value) -> Result<T, String> {\n"
                 "    T::deserialize(v).map_err(|e| e.to_string())\n}\n\n"
-                "/// Parses the payload of an event or `Port.message` into its type (the run-time type check).\n"
-                "pub fn parse(name: &str, v: &Value) -> Result<Option<Payload>, String> {\n"
-                f"    Ok(Some(match name {{\n{arms}\n        _ => return Ok(None),\n    }}))\n}}\n\n"
+                + "\n\n".join(parsers) + "\n\n"
                 "pub fn to_json(p: &Payload) -> Value {\n"
-                f"    match p {{\n{back}\n    }}\n}}\n")
+                f"    match p {{\n{back}\n    }}\n}}\n\n" + views + "\n")
+
+
+class RustGen:
+    """One component: its function bodies and statechart tables."""
+
+    def __init__(self, app: AppGen, d: ComponentDef):
+        self.app, self.d = app, d
+        self.mod = app.mods[d.name]
+        self.order = sorted(d.nodes.values(), key=lambda n: n.order)
+        self.idx = {n.name: i for i, n in enumerate(self.order)}
+        self.native, self.bodies, self.report = [], [], []
+
+    def msg(self, name):
+        return self.app.msg(name)
+
+    def ty(self, desc):
+        return self.app.ty(desc)
 
     # ---------------------------------------------------------------- functions
     def functions(self):
@@ -166,81 +262,108 @@ class RustGen:
         for name, f in self.d.contracts.items():
             ins = f.get("in") or {}
             kind = f.get("kind")
-            if kind not in ("guard", "action"):
-                raise SystemExit(f"function {name}: kind '{kind}' is not supported by the Rust target yet")
-            if "props" in ins:
-                raise SystemExit(f"function {name}: props need Nest, not supported by the Rust target yet")
-            descs = {k: self.msg(v) for k, v in ins.items()}
+            if kind not in ("guard", "action", "payload"):
+                raise SystemExit(f"{self.d.name}.{name}: kind '{kind}' is not supported by the Rust target")
+            bad = set(ins) - {"d", "ev", "props", "state"}
+            if bad:
+                raise SystemExit(f"{self.d.name}.{name}: unknown input(s) {sorted(bad)} (use d, ev, props or state)")
+            out_desc = None
+            if kind == "payload":
+                if not f.get("out"):
+                    raise SystemExit(f"{self.d.name}.{name}: a payload function needs `out: Message`")
+                out_desc = self.msg(f["out"])
+            descs = {k: (None if k == "state" else self.msg(v)) for k, v in ins.items()}
             body, why = None, None
             if name in self.d.compiled:
                 try:
                     ast = checked_ast(self.d.compiled[name])
-                    tr = Translator(descs, self.ty)
-                    body = tr.guard(ast) if kind == "guard" else tr.action(ast, rec)
+                    tr = Translator(descs, self.ty, self.app.find)
+                    body = (tr.guard(ast) if kind == "guard" else tr.action(ast, rec) if kind == "action"
+                            else tr.payload(ast, out_desc))
                 except Unsupported as e:
                     why = str(e)
             else:
                 why = "no cel body"
             fn = rust_ident(name)
-            ret = "bool" if kind == "guard" else R
-            unpack = []
-            if "d" in ins:
-                unpack.append("    let d = d_;")
-            for k, v in ins.items():
-                if k == "d":
-                    continue
-                t = self.ty(self.msg(v))
-                unpack.append(f"    let {rust_ident(k)} = match ev_ {{ Some(Payload::{t}(m)) => m, _ => "
-                              f"return Err({rust_str(f'{name}: the event has no {t} payload')}.into()) }};")
-            sig = f"pub fn {fn}(d_: &{R}, ev_: Option<&Payload>) -> Result<{ret}, String>"
+            ret = {"guard": "bool", "action": R, "payload": "Payload"}[kind]
+            unpack = ["    let d = cx.d;"]
+            for k in ("ev", "props"):
+                if k in ins:
+                    t = self.ty(descs[k])
+                    unpack.append(f"    let {k}_ = as_{t}(cx.{k})?;")
+                    unpack.append(f"    let {k} = &*{k}_;")
+            sig = f"pub fn {fn}(cx: &e::In<{R}, Payload>) -> Result<{ret}, String>"
             if body is not None:
                 self.bodies.append(f"{sig} {{\n" + "\n".join(unpack + [body]) + "\n}")
-                self.report.append((name, "cel → Rust"))
+                self.report.append((f"{self.d.name}.{name}", "cel → Rust"))
             else:
-                typed = [f"{rust_ident(k)}: &{self.ty(self.msg(v))}" for k, v in ins.items()]
-                self.native.append((name, f"pub fn {fn}({', '.join(typed)}) -> {ret}", f.get("contract", "").strip(),
+                typed, args = [], []
+                for k, v in ins.items():
+                    if k == "state":
+                        typed.append("state: &dyn Fn(&str) -> Result<bool, String>")
+                        args.append("&|n: &str| cx.state(n)")
+                    else:
+                        typed.append(f"{rust_ident(k)}: &{self.ty(descs[k])}")
+                        args.append(rust_ident(k))
+                nret = self.ty(out_desc) if kind == "payload" else ret
+                self.native.append((name, f"pub fn {fn}({', '.join(typed)}) -> {nret}", f.get("contract", "").strip(),
                                     [rust_ident(k) for k in ins]))
-                args = ", ".join(rust_ident(k) for k in ins)
-                self.bodies.append(f"{sig} {{\n" + "\n".join(unpack + [f"    Ok(native::{fn}({args}))"]) + "\n}")
-                self.report.append((name, f"native Rust ({why})"))
+                call = f"native::{self.mod}::{fn}({', '.join(args)})"
+                if kind == "payload":
+                    call = f"Payload::{nret}({call})"
+                self.bodies.append(f"{sig} {{\n" + "\n".join(unpack + [f"    Ok({call})"]) + "\n}")
+                self.report.append((f"{self.d.name}.{name}", f"native Rust ({why})"))
 
     # ---------------------------------------------------------------- statechart tables
     def cond(self, c):
         if isinstance(c, str):
-            return f"Cond::Fn(fns::{rust_ident(c)})"
+            return f"e::Cond::Fn(fns::{rust_ident(c)})"
         (k, v), = c.items()
         if k == "in":
             if "/" in v:
-                raise SystemExit("invariants into child components are not supported by the Rust target yet")
-            return f"Cond::In({self.idx[v]})"
+                child, rest = v.split("/", 1)
+                n = self.d.nodes.get(child)
+                if n is None or not n.component:
+                    raise SystemExit(f"{self.d.name}: In('{v}'): '{child}' is not a state holding a component")
+                return f"e::Cond::InChild({self.idx[child]}, {rust_str(rest)})"
+            return f"e::Cond::In({self.idx[v]})"
         if k == "not":
-            return f"Cond::Not(Box::new({self.cond(v)}))"
+            return f"e::Cond::Not(Box::new({self.cond(v)}))"
         if k == "implies":
-            return f"Cond::Implies(Box::new({self.cond(v[0])}), Box::new({self.cond(v[1])}))"
+            return f"e::Cond::Implies(Box::new({self.cond(v[0])}), Box::new({self.cond(v[1])}))"
         kk = {"all": "All", "any": "Any"}[k]
-        return f"Cond::{kk}(vec![{', '.join(self.cond(x) for x in v)}])"
+        return f"e::Cond::{kk}(vec![{', '.join(self.cond(x) for x in v)}])"
+
+    def with_(self, w):
+        if w is None:
+            return "e::With::Default"
+        if isinstance(w, str):
+            if self.d.contracts[w].get("kind") != "payload":
+                raise SystemExit(f"{self.d.name}: '{w}' is used as a payload but its kind is not payload")
+            return f"e::With::Fn(fns::{rust_ident(w)})"
+        return f"e::With::Literal(json({raw(json.dumps(w))}))"
 
     def action(self, a):
         if isinstance(a, str):
-            return f"Action::Fn(fns::{rust_ident(a)})"
+            return f"e::Action::Fn(fns::{rust_ident(a)})"
+        w = self.with_(a.get("with"))
         if "emit" in a:
             port, cmd = a["emit"].split(".", 1)
-            w = a.get("with")
-            if isinstance(w, str):
-                raise SystemExit("emit with a payload function is not supported by the Rust target yet")
-            return f"Action::Emit {{ port: {rust_str(port)}, cmd: {rust_str(cmd)}, literal: json({raw(json.dumps(w or {}))}) }}"
+            return f"e::Action::Emit {{ port: {rust_str(port)}, cmd: {rust_str(cmd)}, with: {w} }}"
         if "raise" in a:
-            if a.get("with") is not None:
-                raise SystemExit("raise with a payload is not supported by the Rust target yet")
-            return f"Action::Raise({rust_str(a['raise'])})"
-        raise SystemExit(f"action {a} is not supported by the Rust target yet (output/tell need Nest)")
+            return f"e::Action::Raise {{ event: {rust_str(a['raise'])}, with: {w} }}"
+        if "output" in a:
+            return f"e::Action::Output {{ name: {rust_str(a['output'])}, with: {w} }}"
+        if "tell" in a:
+            return f"e::Action::Tell {{ state: {self.idx[a['tell']]}, event: {rust_str(a['event'])}, with: {w} }}"
+        raise SystemExit(f"{self.d.name}: action {a} is not supported by the Rust target")
 
     def branch(self, b, ms=0):
         acts = b.get("do")
         acts = acts if isinstance(acts, list) else ([acts] if acts else [])
-        cond = self.cond(b["if"]) if "if" in b else "Cond::True"
+        cond = self.cond(b["if"]) if "if" in b else "e::Cond::True"
         tgt = f"Some({self.idx[b['to']]})" if "to" in b else "None"
-        return f"Branch {{ cond: {cond}, actions: vec![{', '.join(self.action(x) for x in acts)}], target: {tgt}, ms: {ms} }}"
+        return f"e::Branch {{ cond: {cond}, actions: vec![{', '.join(self.action(x) for x in acts)}], target: {tgt}, ms: {ms} }}"
 
     def tables(self):
         out = []
@@ -248,7 +371,7 @@ class RustGen:
             kind = {"atomic": "Atomic", "xor": "Xor", "and": "And"}[n.kind]
             par = f"Some({self.idx[n.parent.name]})" if n.parent else "None"
             lines = [f"    // {self.idx[n.name]}: {n.name}",
-                     f"    let mut s = State::new({rust_str(n.name)}, {par}, {n.depth}, {n.order}, Kind::{kind});"]
+                     f"    let mut s = e::State::new({rust_str(n.name)}, {par}, {n.depth}, {n.order}, e::Kind::{kind});"]
             if n.initial:
                 lines.append(f"    s.initial = Some({self.idx[n.initial]});")
             if n.children:
@@ -263,75 +386,107 @@ class RustGen:
                 lines.append(f"    s.always = vec![{', '.join(self.branch(b) for b in n.always)}];")
             for ev, bs in n.on.items():
                 lines.append(f"    s.on.insert({rust_str(ev)}, vec![{', '.join(self.branch(b) for b in bs)}]);")
+            if n.component:
+                cd = self.d.children_defs[n.component]
+                props = f"Some(fns::{rust_ident(n.props)})" if n.props else "None"
+                if n.props and self.d.contracts[n.props].get("kind") != "payload":
+                    raise SystemExit(f"{self.d.name}: props '{n.props}' must be a payload function")
+                lines.append(f"    s.nest = Some(e::Nest {{ component: {rust_str(cd.name)}, "
+                             f"make: super::{self.app.mods[cd.name]}::make, props: {props} }});")
             lines.append("    states.push(s);")
             out += lines
         return "\n".join(out)
 
-    def spec_rs(self):
+    def module_rs(self):
         d = self.d
         R = self.ty(self.msg(d.record))
         accepted = sorted(d.events | d.port_events)
         inv = ", ".join(f"({rust_str(k)}, {self.cond(v)})" for k, v in d.invariants.items())
         bodies = "\n\n".join(self.bodies)
-        return (HEADER.format(src=d.path.name) +
-                f"""// Statechart tables and function bodies of {d.name}.
-#![allow(unused_variables, unused_parens, unused_imports, non_snake_case, clippy::all)]
-use rcm_engine::engine::{{Action, Branch, Cond, Engine, Kind, Res, Spec, State}};
-use rcm_engine::serde_json::{{self, Value}};
+        return f"""/// Component {d.name} ({d.path.name}).
+pub mod {self.mod} {{
+    use rcm_engine::engine as e;
 
-use crate::types::*;
+    use super::json;
+    use crate::types::*;
 
-/// Guards and actions in the form the engine calls them. Bodies translated from CEL, or
-/// forwarding to the native module.
-pub mod fns {{
-    use super::*;
-    use crate::native;
+    /// Guards, actions and payload functions in the form the engine calls them. Bodies
+    /// translated from CEL, or forwarding to the native module.
+    pub mod fns {{
+        use super::*;
+        use crate::native;
 
-{_indent(bodies)}
-}}
-
-fn json(s: &str) -> Value {{
-    serde_json::from_str(s).expect("generated JSON literal")
-}}
-
-pub fn spec() -> Spec<{R}, Payload> {{
-    let mut states = Vec::new();
-{self.tables()}
-    Spec {{
-        component: {rust_str(d.name)},
-        states,
-        data_init: json({raw(json.dumps(d.data_init, sort_keys=True))}),
-        parse: parse,
-        to_json: to_json,
-        view_events: vec![{', '.join(rust_str(e) for e in sorted(d.events))}],
-        accepted: [{', '.join(rust_str(e) for e in accepted)}].into_iter().collect(),
-        invariants: vec![{inv}],
+{_indent(bodies, 8)}
     }}
-}}
 
-pub fn engine() -> Res<Engine<{R}, Payload>> {{
-    Engine::new(spec())
-}}
-""")
+    pub fn spec() -> e::Spec<{R}, Payload> {{
+        let mut states = Vec::new();
+{_indent(self.tables(), 4)}
+        e::Spec {{
+            component: {rust_str(d.name)},
+            states,
+            data_init: json({raw(json.dumps(d.data_init, sort_keys=True))}),
+            parse: parse_{self.mod},
+            to_json,
+            view_events: vec![{', '.join(rust_str(x) for x in sorted(d.events))}],
+            accepted: [{', '.join(rust_str(x) for x in accepted)}].into_iter().collect(),
+            invariants: vec![{inv}],
+        }}
+    }}
 
-    def native_rs(self, native_rel):
-        if not self.native:
-            return HEADER.format(src=self.d.path.name) + "// Every function of this component has a translated CEL body.\n"
-        decls = []
-        for name, sig, contract, args in self.native:
-            doc = "\n".join(f"/// {line}" for line in contract.splitlines())
-            decls.append(f"{doc}\n{sig} {{\n    imp::{rust_ident(name)}({', '.join(args)})\n}}")
-        return (HEADER.format(src=self.d.path.name) +
-                f"""// The functions of {self.d.name} without a CEL body the generator could translate.
-// The implementer writes them, with exactly these signatures, in {native_rel.replace(os.sep, '/')}
-// (relative to this file); the forwarding functions below make the compiler check the signatures.
-#![allow(non_snake_case)]
+    /// A fresh, not yet started {d.name}, for a state that nests it.
+    pub fn make() -> e::Res<Box<dyn e::Node<Payload>>> {{
+        e::boxed(spec())
+    }}
+}}"""
+
+
+def spec_rs(app: AppGen, gens):
+    root = gens[0]
+    R = app.ty(app.msg(app.root.record))
+    names = ", ".join(g.d.name for g in gens)
+    return (HEADER.format(src=app.root.path.name) +
+            f"""// Statechart tables and function bodies of every component: {names}.
+#![allow(unused_variables, unused_parens, unused_imports, non_snake_case, dead_code, clippy::all)]
+use rcm_engine::engine::{{Engine, Res}};
+
 use crate::types::*;
 
-#[path = {rust_str(native_rel.replace(os.sep, '/'))}]
-mod imp;
+fn json(s: &str) -> rcm_engine::serde_json::Value {{
+    rcm_engine::serde_json::from_str(s).expect("generated JSON literal")
+}}
 
-""" + "\n\n".join(decls) + "\n")
+/// A run of the top component, {app.root.name}.
+pub fn engine() -> Res<Engine<{R}, Payload>> {{
+    Engine::new({root.mod}::spec())
+}}
+
+""" + "\n\n".join(g.module_rs() for g in gens) + "\n")
+
+
+def native_rs(app: AppGen, gens, rels):
+    """rels: component name -> path of its hand-written file, relative to src/."""
+    gens = [g for g in gens if g.native]
+    if not gens:
+        return HEADER.format(src=app.root.path.name) + "// Every function of every component has a translated CEL body.\n"
+    out = [HEADER.format(src=app.root.path.name) +
+           "// The functions without a CEL body the generator could translate. The implementer writes them,\n"
+           "// with exactly these signatures, in the files named below (relative to this file); the\n"
+           "// forwarding functions make the compiler check the signatures.\n"
+           "#![allow(non_snake_case)]\n"]
+    files = {}
+    for g in gens:
+        files.setdefault(rels[g.d.name], f"imp_{snake(Path(rels[g.d.name]).stem)}")
+    for rel, mod in files.items():
+        out.append(f"#[path = {rust_str(rel.replace(os.sep, '/'))}]\nmod {mod};\n")
+    for g in gens:
+        decls = []
+        for name, sig, contract, args in g.native:
+            doc = "\n".join(f"    /// {line}" for line in contract.splitlines())
+            decls.append(f"{doc}\n    {sig} {{\n        super::{files[rels[g.d.name]]}::{rust_ident(name)}({', '.join(args)})\n    }}")
+        out.append(f"/// {g.d.name} (written in {rels[g.d.name].replace(os.sep, '/')})\n"
+                   f"pub mod {g.mod} {{\n    use crate::types::*;\n\n" + "\n\n".join(decls) + "\n}\n")
+    return "\n".join(out)
 
 
 def _indent(s, n=4):
@@ -342,12 +497,20 @@ def _indent(s, n=4):
 
 
 class EguiViewGen:
-    """Neutral view (A2UI-shaped JSON) -> an immediate-mode egui function over the view-model."""
+    """Neutral view (A2UI-shaped JSON) -> an immediate-mode egui function over the view-model.
 
-    def __init__(self, view):
+    An Embed element draws the nested component's own view, generated as a separate function
+    over the child's view-model (/children/<State>); its buttons send to that child (target)."""
+
+    def __init__(self, view, d=None, target=None, fname="view", shared=None):
         self.view = view
+        self.d = d
+        self.target = target          # path of the component this view belongs to; None: the top
+        self.fname = fname
         self.comps = {c["id"]: c for c in view["components"]}
-        self.buttons = []           # (id, event, context, checks, top_level)
+        # (id, event, context, checks, top_level, target); and the generated functions
+        self.shared = shared if shared is not None else {"buttons": [], "fns": []}
+        self.buttons = self.shared["buttons"]
 
     def binding(self, x):
         """Code for a &Value: a binding resolved against vm and the current item."""
@@ -387,7 +550,8 @@ class EguiViewGen:
             opener = "ui.vertical(|ui| {" if in_row else "ui.vertical_centered(|ui| {"
             return [f"{p}{opener}  // {cid}"] + self.children(c, False, ind + 1, top) + [f"{p}}});"]
         if k == "Row":
-            opener = "ui.horizontal(|ui| {" if in_row else f"ui::centered_row(ui, {rust_str(cid)}, |ui| {{"
+            salt = cid if self.target is None else f"{self.target}.{cid}"
+            opener = "ui.horizontal(|ui| {" if in_row else f"ui::centered_row(ui, {rust_str(salt)}, |ui| {{"
             return [f"{p}{opener}  // {cid}"] + self.children(c, True, ind + 1, top) + [f"{p}}});"]
         if k == "Text":
             return [f"{p}ui::text(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))});"]
@@ -401,7 +565,7 @@ class EguiViewGen:
             checks = [x["@path"] if isinstance(x, dict) else None for x in c.get("checks", [])]
             if None in checks:
                 raise SystemExit(f"{cid}: checks must be bindings")
-            self.buttons.append((cid, ev["name"], ev.get("context") or {}, checks, top))
+            self.buttons.append((cid, ev["name"], ev.get("context") or {}, checks, top, self.target))
             child = self.comps.get(c.get("child"))
             if child and child["component"] == "Text":
                 content = f"Content::Label({self.text_of(child)})"
@@ -410,6 +574,21 @@ class EguiViewGen:
             else:
                 raise SystemExit(f"{cid}: a Button's child must be a Text or a Swatch in the egui generator")
             return [f"{p}ui::button(ui, &BUTTONS[{i}], vm, item, {content}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
+        if k == "Embed":
+            if self.d is None:
+                raise SystemExit(f"{cid}: Embed needs the component definition")
+            if not top:
+                raise SystemExit(f"{cid}: Embed inside a list template is not supported by the egui generator")
+            state = c["state"]
+            node = self.d.nodes[state]
+            cd = self.d.children_defs[node.component]
+            path = state if self.target is None else f"{self.target}/{state}"
+            fname = "view_" + snake(path)
+            child = EguiViewGen(load_views(cd)[c["view"]], cd, path, fname, self.shared)
+            child.generate()
+            return [f"{p}if let Some(cvm) = vm.get(\"children\").and_then(|c| c.get({rust_str(state)})) {{  // {cid}",
+                    f"{p}    {fname}(ui, cvm, out);  // {cd.name}'s view '{c['view']}'",
+                    f"{p}}}"]
         raise SystemExit(f"no egui mapping for component '{k}'")
 
     def children(self, c, in_row, ind, top):
@@ -430,24 +609,37 @@ class EguiViewGen:
             return out
         return []
 
-    def view_rs(self, src):
+    def generate(self):
         body = "\n".join(self.node(self.view["root"], False, 1, True))
+        who = "the top view" if self.target is None else f"the view of {self.d.name if self.d else '?'} at {self.target}; vm is its own view-model"
+        vis = "pub fn" if self.target is None else "fn"
+        self.shared["fns"].append(
+            f"/// {who[0].upper() + who[1:]}.\n"
+            f"{vis} {self.fname}(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {{\n"
+            f"    let item: Option<&Value> = None;\n{body}\n}}")
+
+    def view_rs(self, src):
+        self.generate()
+        fns = "\n\n".join(reversed(self.shared["fns"]))     # the top view first
         btns = "\n".join(
             f"    Button {{ id: {rust_str(i)}, event: {rust_str(e)}, context: {raw(json.dumps(ctx, sort_keys=True))}, "
-            f"checks: &[{', '.join(rust_str(x) for x in ch)}], top_level: {'true' if top else 'false'} }},"
-            for i, e, ctx, ch, top in self.buttons)
+            f"checks: &[{', '.join(rust_str(x) for x in ch)}], top_level: {'true' if top else 'false'}, "
+            f"target: {('Some(' + rust_str(t) + ')') if t is not None else 'None'} }},"
+            for i, e, ctx, ch, top, t in self.buttons)
         cols = "\n".join(f"        {rust_str(k)} => Color32::from_rgb(0x{v[1:3]}, 0x{v[3:5]}, 0x{v[5:7]}),"
                          for k, v in COLOURS.items())
-        return (HEADER.format(src=src) + f"""// The egui view: immediate mode, drawn from the view-model every frame. It contains no game
-// logic: it reads /data, /state and /enabled and sends events through the button table.
-#![allow(unused_variables, unused_parens, unused_imports, non_snake_case, clippy::all)]
+        return (HEADER.format(src=src) + f"""// The egui view: immediate mode, drawn from the view-model every frame. It contains no
+// logic of the model: it reads /data, /props, /state and /enabled and sends events through the
+// button table. An embedded component's view reads that component's view-model.
+#![allow(unused_variables, unused_parens, unused_imports, non_snake_case, dead_code, clippy::all)]
 use rcm_engine::ui::eframe::egui::{{Color32, Ui}};
 use rcm_engine::ui::{{self, Content}};
 use rcm_engine::serde_json::Value;
-use rcm_engine::view::{{format, resolve, show, truthy, Button}};
+use rcm_engine::view::{{format, resolve, show, truthy, Button, Press}};
 
-/// Every button of the view: the event and context it sends and the bindings that enable it.
-/// The egui view and the replay (--replay) both press buttons through this table.
+/// Every button of the view and of the embedded views: the event and context it sends, the
+/// bindings that enable it, and the component it is for (target). The egui view and the replay
+/// (--replay) both press buttons through this table.
 pub static BUTTONS: &[Button] = &[
 {btns}
 ];
@@ -459,10 +651,7 @@ pub fn colour_of(name: &str) -> Color32 {{
     }}
 }}
 
-pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<(String, Value)>) {{
-    let item: Option<&Value> = None;
-{body}
-}}
+{fns}
 """)
 
 
@@ -505,6 +694,7 @@ mod view;
 
 use std::collections::BTreeMap;
 
+#[allow(unused_imports)]
 use rcm_engine::host::{{self, Adapter, Host, Machine}};
 
 fn engine() -> rcm_engine::engine::Res<Box<dyn Machine>> {{
@@ -512,6 +702,7 @@ fn engine() -> rcm_engine::engine::Res<Box<dyn Machine>> {{
 }}
 
 /// One adapter per port, the same for every app that declares that port.
+#[allow(unused_mut)]
 fn adapters() -> BTreeMap<String, Adapter> {{
     let mut a: BTreeMap<String, Adapter> = BTreeMap::new();
 {adapters}
@@ -578,18 +769,22 @@ def generate(spec_path, view_name, out_dir):
     out = Path(out_dir).resolve()
     (out / "src").mkdir(parents=True, exist_ok=True)
     (out / "web").mkdir(parents=True, exist_ok=True)
-    g = RustGen(d)
-    g.functions()
+    app = AppGen(d)
+    gens = [RustGen(app, cd) for cd in app.comps]
+    for g in gens:
+        g.functions()
     crate = out.name
-    native_file = spec_path.parent / "native" / f"{spec_path.stem}.rs"
-    native_rel = os.path.relpath(native_file, out / "src")
-    (out / "src" / "types.rs").write_text(g.types_rs())
-    (out / "src" / "spec.rs").write_text(g.spec_rs())
-    (out / "src" / "native.rs").write_text(g.native_rs(native_rel))
-    v = EguiViewGen(view)
+    # the hand-written bodies of a component live next to its spec: native/<spec file stem>.rs
+    native_files = {g.d.name: g.d.path.parent / "native" / f"{g.d.path.stem}.rs" for g in gens}
+    rels = {k: os.path.relpath(v, out / "src") for k, v in native_files.items()}
+    (out / "src" / "types.rs").write_text(app.types_rs())
+    (out / "src" / "spec.rs").write_text(spec_rs(app, gens))
+    (out / "src" / "native.rs").write_text(native_rs(app, gens, rels))
+    v = EguiViewGen(view, d)
     (out / "src" / "view.rs").write_text(v.view_rs(f"{spec_path.name}, view '{view_name}'"))
     lines, missing = [], []
-    for p in sorted(d.ports):
+    ports = sorted({p for cd in app.comps for p in cd.ports})
+    for p in ports:
         if p in KNOWN_ADAPTERS:
             lines.append(f"    a.insert({rust_str(p)}.into(), {KNOWN_ADAPTERS[p]});")
         else:
@@ -599,8 +794,11 @@ def generate(spec_path, view_name, out_dir):
     (out / "web" / "index.html").write_text(INDEX.format(title=d.name, crate=crate))
     (out / ".gitignore").write_text(GITIGNORE)
     notes = []
-    if g.native and not native_file.exists():
-        notes.append(f"write {native_file} (see src/native.rs for the signatures)")
+    for g in gens:
+        if g.native and not native_files[g.d.name].exists():
+            notes.append(f"write {native_files[g.d.name]} (see src/native.rs for the signatures)")
     if missing:
         notes.append("no adapter yet for port(s): " + ", ".join(missing))
-    return out, g.report, [n for n, *_ in g.native], notes
+    report = [r for g in gens for r in g.report]
+    native = [f"{g.d.name}.{n}" for g in gens for n, *_ in g.native]
+    return out, report, native, notes

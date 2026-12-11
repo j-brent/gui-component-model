@@ -1,17 +1,17 @@
 //! egui helpers for generated views, and the eframe app that runs one (feature `egui`).
 //!
-//! A generated view is a plain function `fn(&mut Ui, &vm, &mut Vec<(event, payload)>)`. It is
-//! immediate mode: every frame it reads the current view-model and collects the events of the
-//! buttons pressed. The app sends them to the host after the frame.
+//! A generated view is a plain function `fn(&mut Ui, &vm, &mut Vec<Press>)`. It is immediate
+//! mode: every frame it reads the current view-model and collects the events of the buttons
+//! pressed (with the component they are for). The app sends them to the host after the frame.
 
 pub use eframe;
 use eframe::egui::{self, Color32, RichText, Stroke, Ui, Vec2};
 use serde_json::Value;
 
 use crate::host::Host;
-use crate::view::Button;
+use crate::view::{Button, Press};
 
-pub type ViewFn = fn(&mut Ui, &Value, &mut Vec<(String, Value)>);
+pub type ViewFn = fn(&mut Ui, &Value, &mut Vec<Press>);
 
 pub const BACKGROUND: Color32 = Color32::from_rgb(0xf6, 0xf1, 0xf7);
 pub const INK: Color32 = Color32::from_rgb(0x22, 0x16, 0x2a);
@@ -51,7 +51,7 @@ pub enum Content<'a> {
 
 /// Draws a button of the view and, when it is pressed, records the event its table entry sends.
 pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content: Content, variant: &str,
-              out: &mut Vec<(String, Value)>) {
+              out: &mut Vec<Press>) {
     let enabled = b.enabled(vm, item);
     let resp = match content {
         Content::Label(s) => {
@@ -81,7 +81,7 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
         }
     };
     if resp.clicked() {
-        out.push((b.event.to_string(), b.payload(vm, item)));
+        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
     }
 }
 
@@ -148,8 +148,8 @@ impl eframe::App for App {
                 ui.add_space(16.0);
             });
         });
-        for (e, p) in sent {
-            let r = self.host.send(&e, &p);
+        for p in sent {
+            let r = self.host.send_to(p.target, &p.event, &p.payload);
             self.check(r);
             let r = self.host.pump();
             self.check(r);

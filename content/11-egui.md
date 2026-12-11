@@ -65,7 +65,7 @@ python3 -m http.server -d web 8000                  # then open http://localhost
 
 ## Limits
 
-- **Single component.** As in C++, there are no nested components (Nest, `output`, `tell`), no props and no payload functions (`emit` with a function). The HMI spec cannot be generated yet.
+- **Nesting** (Nest, props, `output`, `tell`, payload functions) was added later; see *Nested: the HMI*. `python3 -m rcm gen-egui specs/hmi/hmi.yaml neutral apps/hmi-egui` builds the HMI, and `python3 tests/test_rust_target.py all` replays both apps.
 - **Types.** Proto `oneof`, `map` and `bytes` fields are not supported, and neither are optional 64-bit integers. The generator stops with a message.
 - **Parsing is stricter than protobuf JSON.** Payloads must use proto field names, not lowerCamelCase names. A field cannot be `null`, an `int32` cannot be a quoted string, and an enum number must be a defined value. Values that are valid for both pass identically; the golden traces contain only such values.
 - **CEL errors on the left of `&&`.** CEL defines `error && false` as `false`. The translated code evaluates left to right and returns the error, as the C++ target does.

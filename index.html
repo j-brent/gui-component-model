@@ -24,32 +24,43 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;v
 <body>
 
 <style>
-header{padding:40px 0 24px}
+header{padding:32px 0 24px}
 .lede{font-size:19px;max-width:62ch;color:var(--mute)}
 .lede b{color:var(--ink)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:24px}
 @media(min-width:980px){.hero{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}}
 .cap{font-size:14px;color:var(--mute);margin:8px 0 0}
 </style>
-<header class="wrap">
+
+
+<style>
+nav{position:static;background:var(--bg);border-block:1px solid var(--line)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+nav .row{display:flex;gap:6px;padding-block:8px;white-space:nowrap}
+nav .tabs1 a{text-decoration:none;color:var(--ink);font:500 16px/1 "Inter Tight",Inter,sans-serif;padding:12px 14px;border-radius:8px;flex:none;min-height:44px;display:inline-flex;align-items:center}
+nav .tabs1 a[aria-selected=true]{background:var(--rose);color:#1a0f1f}
+nav .tabs1 a:hover{color:var(--rose)}nav .tabs1 a[aria-selected=true]:hover{color:#1a0f1f}
+nav .tabs2{border-top:1px solid var(--line);gap:18px;padding-block:10px}
+nav .tabs2 a{text-decoration:none;color:var(--mute);font-size:14.5px;flex:none}nav .tabs2 a:hover{color:var(--rose)}
+nav a:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.demos{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.demos a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--rose);border-radius:999px;text-decoration:none;font-weight:600}
+</style>
+<nav aria-label="Sections"><div class="wrap">
+  <div class="row tabs1 scroll" role="tablist" id="tabs1"></div>
+  <div class="row tabs2 scroll" id="tabs2"></div>
+</div></nav>
+
+<header class="wrap" id="hero">
   <h1>A GUI program is a statechart, a record and some ports</h1>
   <p class="lede">A minimal formalism for describing existing programs as compositions of named parts, tested on nine programs in depth and thirty in outline, with a notation and a running reference interpreter. <b>Modes</b> go in a statechart, <b>everything else</b> goes in one typed record, the screen is a <b>pure function</b> of both, and the outside world is reached only through <b>ports</b>.</p>
+  <div class="demos"><a href="https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html">Play: C++ + QML in the browser</a><a href="https://j-brent.github.io/gui-component-model/mastermind-egui/">Play: Rust + egui in the browser</a></div>
   <div class="hero">
     <div><div class="scroll" id="heroChart"><p class="cap">Loading the HMI example…</p></div>
     <p class="cap">The touch-HMI test case drawn as literal nesting: the session flow runs in parallel with the device link, the safety monitor and connectivity.</p></div>
     <aside id="legend"></aside>
   </div>
 </header>
-
-<style>
-nav{position:static;background:var(--bg);border-block:1px solid var(--line)}
-@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
-nav .wrap{display:flex;gap:18px;padding-block:12px;white-space:nowrap}
-nav a{text-decoration:none;color:var(--ink);font-size:15px;flex:none}nav a:hover{color:var(--rose)}
-</style>
-<nav><div class="wrap scroll">
-  <a href="#answers">Answers</a><a href="#formalism">Formalism</a><a href="#boundaries">Boundaries</a><a href="#notation">Notation and interpreter</a><a href="#views">Views</a><a href="#qml">Python + QML</a><a href="#cpp">C++ + QML</a><a href="#egui">Rust + egui</a><a href="#reuse">Reuse ledger</a><a href="#bench">Test bench</a><a href="#coverage">Coverage</a><a href="#next">Decisions</a><a href="#assumptions">Assumptions</a><a href="#sources">Sources</a>
-</div></nav>
 
 <style>
 section{padding:44px 0;border-bottom:1px solid var(--line)}
@@ -66,6 +77,7 @@ sup a{text-decoration:none;font-size:12px;padding:0 1px}
 <section id="answers"><div class="wrap md" data-md="content/01-answers.md"></div></section>
 <section id="formalism"><div class="wrap md" data-md="content/02-formalism.md"></div></section>
 <section id="boundaries"><div class="wrap md" data-md="content/02b-boundaries.md"></div></section>
+<section id="redux"><div class="wrap md" data-md="content/12-redux.md"></div></section>
 
 <style>
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -194,6 +206,41 @@ pre{background:var(--panel);padding:14px;border-radius:6px;font-size:13.5px;line
 </style>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const TABS=[
+  {id:'start',label:'Start',secs:[['answers','Short answers'],['next','Decisions and next steps']]},
+  {id:'theory',label:'Theory',secs:[['formalism','The formalism'],['boundaries','Boundaries'],['redux','Compared with Redux'],['reuse','Reuse ledger']]},
+  {id:'evidence',label:'Evidence',secs:[['bench','Nine programs'],['coverage','Thirty programs']]},
+  {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['views','Views']]},
+  {id:'targets',label:'Targets',secs:[['qml','Python + QML'],['cpp','C++ + QML'],['egui','Rust + egui']]},
+  {id:'about',label:'About',secs:[['assumptions','Assumptions'],['sources','Sources']]}];
+const t1=document.getElementById('tabs1'),t2=document.getElementById('tabs2'),hero=document.getElementById('hero');
+t1.innerHTML=TABS.map(t=>`<a role="tab" href="#${t.id}" data-tab="${t.id}">${t.label}</a>`).join('');
+const tabOf=sec=>TABS.find(t=>t.secs.some(([id])=>id===sec));
+let current=null;
+function show(tab){
+  if(current===tab)return;current=tab;
+  for(const t of TABS)for(const [id] of t.secs){const el=document.getElementById(id);if(el)el.hidden=t!==tab}
+  hero.hidden=tab.id!=='start';
+  t1.querySelectorAll('a').forEach(a=>a.setAttribute('aria-selected',a.dataset.tab===tab.id));
+  t2.innerHTML=tab.secs.map(([id,l])=>`<a href="#${id}">${l}</a>`).join('');
+  t1.querySelector(`[data-tab="${tab.id}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function route(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  const tab=TABS.find(t=>t.id===h);
+  if(tab||!h){show(tab||TABS[0]);window.scrollTo(0,0);return}
+  const el=document.getElementById(h);
+  const sec=el&&el.closest('section');
+  const t=sec&&tabOf(sec.id);
+  if(t)show(t);
+  if(el){const d=el.closest('details');if(d)d.open=true;requestAnimationFrame(()=>el.scrollIntoView())}
+}
+window.addEventListener('hashchange',route);
+route();
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script>
 {

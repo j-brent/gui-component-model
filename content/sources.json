@@ -113,5 +113,25 @@
   "id": "cel",
   "t": "Common Expression Language specification",
   "u": "https://github.com/cel-expr/cel-spec"
+ },
+ {
+  "id": "reduxreducers",
+  "t": "Redux docs: Structuring Reducers",
+  "u": "https://redux.js.org/recipes/structuringreducers"
+ },
+ {
+  "id": "reduxconcepts",
+  "t": "Redux Fundamentals, Part 2: Concepts and Data Flow",
+  "u": "https://redux.js.org/basics/actions"
+ },
+ {
+  "id": "reduxstyle",
+  "t": "Redux Style Guide: Treat Reducers as State Machines",
+  "u": "https://redux.js.org/style-guide"
+ },
+ {
+  "id": "halfpattern",
+  "t": "David Khourshid, Redux is half of a pattern (Stately blog, 2020)",
+  "u": "https://prod.stately.ai/blog/2020-01-20-redux-is-half-a-pattern-1-2"
  }
 ]

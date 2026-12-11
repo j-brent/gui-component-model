@@ -44,8 +44,8 @@ pub mod blackjack {
     /// is active; the total of the dealer cards face up. Per hand: its cards, total, soft, active
     /// (PlayerTurn and index == active), frame ("#6d3f8f" when active, else "#d9cfe0") and a label:
     /// "Bust" when total > 21, else by result: Blackjack!, Win, Lose, Push, or "" (none).
-    /// A card face up: face A 2..10 J Q K, suit ♣ ♦ ♥ ♠, colour red for ♦ ♥ else black, up;
-    /// face down: face "", suit "", colour black, down.
+    /// A card face up: face A 2..10 J Q K, suit ♣ ♦ ♥ ♠, colour red for ♦ ♥ else black,
+    /// fill "#ffffff"; face down: face "", suit "", colour black, fill "#6d3f8f", down.
     pub fn table(d: &Data, state: &dyn Fn(&str) -> Result<bool, String>) -> Table {
         super::imp_blackjack::table(d, state)
     }

@@ -85,7 +85,7 @@ pub struct CardView {
     pub face: String,
     pub suit: String,
     pub colour: String,
-    pub up: bool,
+    pub fill: String,
     pub down: bool,
 }
 

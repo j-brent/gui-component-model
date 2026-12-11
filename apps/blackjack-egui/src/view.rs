@@ -46,16 +46,8 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
             for (i, it) in items.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     let item = Some(it);
-                    ui.horizontal(|ui| {  // card
-                        if truthy(resolve("up", vm, item)) {
-                            ui::boxed(ui, Some(paint("#ffffff")), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // cardFace
-                                ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
-                            });
-                        }
-                        if truthy(resolve("down", vm, item)) {
-                            ui::boxed(ui, Some(paint("#6d3f8f")), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // cardBack
-                            });
-                        }
+                    ui::boxed(ui, None, Some(paint(resolve("fill", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
+                        ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
                     });
                 });
             }
@@ -69,27 +61,19 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
             for (i, it) in items.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     let item = Some(it);
-                    ui::boxed(ui, Some(paint("#ffffff")), Some(paint(resolve("frame", vm, item).as_str().unwrap_or_default())), 10.0f32, None, |ui| {  // hand
-                        ui::centered_row(ui, "handCards", |ui| {  // handCards
+                    ui::boxed(ui, Some("hand"), Some(paint("#ffffff")), Some(paint(resolve("frame", vm, item).as_str().unwrap_or_default())), 10.0f32, None, |ui| {  // hand
+                        ui.horizontal(|ui| {  // handCards
                             let items = resolve("cards", vm, item).as_array().map(Vec::as_slice).unwrap_or_default();
                             for (i, it) in items.iter().enumerate() {
                                 ui.push_id(i, |ui| {
                                     let item = Some(it);
-                                    ui.horizontal(|ui| {  // card
-                                        if truthy(resolve("up", vm, item)) {
-                                            ui::boxed(ui, Some(paint("#ffffff")), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // cardFace
-                                                ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
-                                            });
-                                        }
-                                        if truthy(resolve("down", vm, item)) {
-                                            ui::boxed(ui, Some(paint("#6d3f8f")), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // cardBack
-                                            });
-                                        }
+                                    ui::boxed(ui, None, Some(paint(resolve("fill", vm, item).as_str().unwrap_or_default())), Some(paint("#3a2a42")), 6.0f32, Some(rcm_engine::ui::eframe::egui::vec2(46.0f32, 64.0f32)), |ui| {  // card
+                                        ui::text_coloured(ui, &format("${face}${suit}", vm, item), "h3", paint(resolve("colour", vm, item).as_str().unwrap_or_default()));
                                     });
                                 });
                             }
                         });
-                        ui::centered_row(ui, "handInfo", |ui| {  // handInfo
+                        ui.horizontal(|ui| {  // handInfo
                             ui::text(ui, &format("Total ${total}", vm, item), "");
                             if truthy(resolve("soft", vm, item)) {
                                 ui::text(ui, "(soft)", "caption");

@@ -72,9 +72,9 @@ SYMBOLS = {"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades"
 
 def card_view(card, up=True):
     if not up:
-        return {"face": "", "suit": "", "colour": "black", "up": False, "down": True}
+        return {"face": "", "suit": "", "colour": "black", "fill": "#6d3f8f", "down": True}
     return {"face": FACES[RANKS.index(card["rank"])], "suit": SYMBOLS[card["suit"]],
-            "colour": "red" if card["suit"] in ("hearts", "diamonds") else "black", "up": True, "down": False}
+            "colour": "red" if card["suit"] in ("hearts", "diamonds") else "black", "fill": "#ffffff", "down": False}
 
 
 def table(d, c):

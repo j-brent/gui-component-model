@@ -1,5 +1,5 @@
 {
-  "$comment": "Neutral view for Blackjack (A2UI-shaped; see content/08-views.md and 14-blackjack.md). Only generic catalog elements: a playing card is the ordinary component `card` (a Box with a Text, or a filled Box when face down), reused through list templates for the dealer's and the player's hands. Cards are read only from /derived/table, the projection that turns the hole card face down while the player plays.",
+  "$comment": "Neutral view for Blackjack (A2UI-shaped; see content/08-views.md and 14-blackjack.md). Only generic catalog elements: a playing card is the ordinary component `card` (a Box whose fill is bound to the card, with a Text), reused through list templates for the dealer's and the player's hands. Cards are read only from /derived/table, the projection that turns the hole card face down while the player plays.",
   "component": "Blackjack",
   "catalog": ["Text", "Row", "Column", "List", "Button", "Box"],
   "root": "root",
@@ -11,10 +11,8 @@
     {"id": "dealerCards", "component": "Row", "children": {"path": "/derived/table/dealer", "componentId": "card"}, "placeholder": "No cards yet"},
     {"id": "dealerTotal", "component": "Text", "variant": "caption", "formatString": "Dealer shows ${/derived/table/dealer_total}", "visible": {"@path": "/derived/table/dealer/0"}},
 
-    {"id": "card", "component": "Row", "children": ["cardFace", "cardBack"]},
-    {"id": "cardFace", "component": "Box", "visible": {"@path": "up"}, "fill": "#ffffff", "border": "#3a2a42", "radius": 6, "width": 46, "height": 64, "children": ["cardText"]},
+    {"id": "card", "component": "Box", "fill": {"@path": "fill"}, "border": "#3a2a42", "radius": 6, "width": 46, "height": 64, "children": ["cardText"]},
     {"id": "cardText", "component": "Text", "variant": "h3", "formatString": "${face}${suit}", "color": {"@path": "colour"}},
-    {"id": "cardBack", "component": "Box", "visible": {"@path": "down"}, "fill": "#6d3f8f", "border": "#3a2a42", "radius": 6, "width": 46, "height": 64, "children": []},
 
     {"id": "hands", "component": "List", "children": {"path": "/derived/table/hands", "componentId": "hand"}},
     {"id": "hand", "component": "Box", "fill": "#ffffff", "border": {"@path": "frame"}, "radius": 10, "children": ["handCards", "handInfo"]},

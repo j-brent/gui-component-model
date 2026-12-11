@@ -57,30 +57,36 @@ pub fn hex(s: &str) -> Option<Color32> {
 }
 
 /// The generic Box: a rectangle with optional fill, border and radius, holding its children
-/// in a column. With a width and a height it has that fixed size and centres its content;
-/// without, it wraps its content with a margin, as the QML targets do.
-pub fn boxed(ui: &mut Ui, fill: Option<Color32>, border: Option<Color32>, radius: f32, size: Option<Vec2>,
-             add: impl FnOnce(&mut Ui)) {
-    let mut f = egui::Frame::new().corner_radius(radius);
-    if let Some(c) = fill {
-        f = f.fill(c);
-    }
-    if let Some(c) = border {
-        f = f.stroke(Stroke::new(2.0, c));
-    }
+/// in a column. With a size it has that fixed size and centres its content; without, it wraps
+/// its content with a margin, as the QML targets do, centred in a column (`salt` remembers its
+/// width, as `centered_row` does) or placed in turn in a row.
+pub fn boxed(ui: &mut Ui, salt: Option<&str>, fill: Option<Color32>, border: Option<Color32>, radius: f32,
+             size: Option<Vec2>, add: impl FnOnce(&mut Ui)) {
+    let stroke = border.map(|c| Stroke::new(2.0, c)).unwrap_or(Stroke::NONE);
     match size {
         Some(sz) => {
-            f.show(ui, |ui| {
-                ui.allocate_ui_with_layout(sz, egui::Layout::centered_and_justified(egui::Direction::TopDown), |ui| {
-                    ui.set_min_size(sz);
-                    add(ui)
-                });
-            });
+            let (rect, _) = ui.allocate_exact_size(sz, egui::Sense::hover());
+            let p = ui.painter();
+            p.rect_filled(rect, radius, fill.unwrap_or(Color32::TRANSPARENT));
+            p.rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
+            let b = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::centered_and_justified(egui::Direction::TopDown));
+            ui.scope_builder(b, add);
         }
         None => {
-            f.inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
-                ui.vertical_centered(add);
-            });
+            let frame = egui::Frame::new()
+                .corner_radius(radius)
+                .fill(fill.unwrap_or(Color32::TRANSPARENT))
+                .stroke(stroke)
+                .inner_margin(egui::Margin::symmetric(12, 10));
+            let draw = |ui: &mut Ui| {
+                frame.show(ui, |ui| {
+                    ui.vertical(add);
+                });
+            };
+            match salt {
+                Some(s) => centered_row(ui, s, draw),
+                None => draw(ui),
+            }
         }
     }
 }

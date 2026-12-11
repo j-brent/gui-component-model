@@ -41,7 +41,7 @@ message CardView {
   string face   = 1;          // "A", "2" ... "10", "J", "Q", "K"; "" when face down
   string suit   = 2;          // "♣", "♦", "♥", "♠"; "" when face down
   string colour = 3;          // "red" for hearts and diamonds, else "black"
-  bool   up     = 4;          // shown face up
+  string fill   = 4;          // the card's colour: white face up, the accent when face down
   bool   down   = 5;          // shown face down (the hole card while the player plays)
 }
 message HandView {

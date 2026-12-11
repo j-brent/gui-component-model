@@ -42,46 +42,26 @@ ApplicationWindow {
                     spacing: 8
                     Repeater {
                         model: root.vm?.["derived"]?.["table"]?.["dealer"] || []
-                        delegate: RowLayout {
+                        delegate: Rectangle {
                             required property var modelData
                             readonly property var it5: modelData
                             Layout.alignment: Qt.AlignHCenter
-                            spacing: 8
-                            Rectangle {
-                                visible: Boolean(it5?.["up"])
-                                Layout.alignment: Qt.AlignHCenter
-                                color: root.paint("#ffffff")
-                                border.color: root.paint("#3a2a42")
-                                border.width: 2
-                                radius: 6
-                                implicitWidth: 46
-                                implicitHeight: 64
-                                ColumnLayout {
-                                    id: box_cardFace
-                                    anchors.centerIn: parent
-                                    spacing: 10
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: String(it5?.["face"] ?? "") + String(it5?.["suit"] ?? "")
-                                        font.pixelSize: 19
-                                        font.bold: true
-                                        color: root.paint(it5?.["colour"])
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                visible: Boolean(it5?.["down"])
-                                Layout.alignment: Qt.AlignHCenter
-                                color: root.paint("#6d3f8f")
-                                border.color: root.paint("#3a2a42")
-                                border.width: 2
-                                radius: 6
-                                implicitWidth: 46
-                                implicitHeight: 64
-                                ColumnLayout {
-                                    id: box_cardBack
-                                    anchors.centerIn: parent
-                                    spacing: 10
+                            color: root.paint(it5?.["fill"])
+                            border.color: root.paint("#3a2a42")
+                            border.width: 2
+                            radius: 6
+                            implicitWidth: 46
+                            implicitHeight: 64
+                            ColumnLayout {
+                                id: box_card
+                                anchors.centerIn: parent
+                                spacing: 10
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: String(it5?.["face"] ?? "") + String(it5?.["suit"] ?? "")
+                                    font.pixelSize: 19
+                                    font.bold: true
+                                    color: root.paint(it5?.["colour"])
                                 }
                             }
                         }
@@ -120,46 +100,26 @@ ApplicationWindow {
                                     spacing: 8
                                     Repeater {
                                         model: it5?.["cards"] || []
-                                        delegate: RowLayout {
+                                        delegate: Rectangle {
                                             required property var modelData
                                             readonly property var it9: modelData
                                             Layout.alignment: Qt.AlignHCenter
-                                            spacing: 8
-                                            Rectangle {
-                                                visible: Boolean(it9?.["up"])
-                                                Layout.alignment: Qt.AlignHCenter
-                                                color: root.paint("#ffffff")
-                                                border.color: root.paint("#3a2a42")
-                                                border.width: 2
-                                                radius: 6
-                                                implicitWidth: 46
-                                                implicitHeight: 64
-                                                ColumnLayout {
-                                                    id: box_cardFace
-                                                    anchors.centerIn: parent
-                                                    spacing: 10
-                                                    Text {
-                                                        Layout.alignment: Qt.AlignHCenter
-                                                        text: String(it9?.["face"] ?? "") + String(it9?.["suit"] ?? "")
-                                                        font.pixelSize: 19
-                                                        font.bold: true
-                                                        color: root.paint(it9?.["colour"])
-                                                    }
-                                                }
-                                            }
-                                            Rectangle {
-                                                visible: Boolean(it9?.["down"])
-                                                Layout.alignment: Qt.AlignHCenter
-                                                color: root.paint("#6d3f8f")
-                                                border.color: root.paint("#3a2a42")
-                                                border.width: 2
-                                                radius: 6
-                                                implicitWidth: 46
-                                                implicitHeight: 64
-                                                ColumnLayout {
-                                                    id: box_cardBack
-                                                    anchors.centerIn: parent
-                                                    spacing: 10
+                                            color: root.paint(it9?.["fill"])
+                                            border.color: root.paint("#3a2a42")
+                                            border.width: 2
+                                            radius: 6
+                                            implicitWidth: 46
+                                            implicitHeight: 64
+                                            ColumnLayout {
+                                                id: box_card
+                                                anchors.centerIn: parent
+                                                spacing: 10
+                                                Text {
+                                                    Layout.alignment: Qt.AlignHCenter
+                                                    text: String(it9?.["face"] ?? "") + String(it9?.["suit"] ?? "")
+                                                    font.pixelSize: 19
+                                                    font.bold: true
+                                                    color: root.paint(it9?.["colour"])
                                                 }
                                             }
                                         }

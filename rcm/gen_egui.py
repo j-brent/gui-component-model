@@ -583,8 +583,10 @@ class EguiViewGen:
             opt = lambda key: f"Some({self.paint(c[key])})" if key in c else "None"  # noqa: E731
             size = f"Some(rcm_engine::ui::eframe::egui::vec2({self.num(c['width'])}, {self.num(c['height'])}))" \
                 if "width" in c and "height" in c else "None"
-            return ([f"{p}ui::boxed(ui, {opt('fill')}, {opt('border')}, {self.num(c.get('radius', 0))}, {size}, |ui| {{  // {cid}"]
-                    + self.children(c, False, ind + 1, top) + [f"{p}}});"])
+            salt = "None" if in_row else f"Some({rust_str(cid if self.target is None else f'{self.target}.{cid}')})"
+            # the children of a Box are laid out in a plain column (rows not centred again)
+            return ([f"{p}ui::boxed(ui, {salt}, {opt('fill')}, {opt('border')}, {self.num(c.get('radius', 0))}, {size}, |ui| {{  // {cid}"]
+                    + self.children(c, True, ind + 1, top) + [f"{p}}});"])
         if k == "Swatch":
             return [f"{p}ui::swatch(ui, {self.colour(c['colour'])}, {'true' if c.get('size') == 'large' else 'false'});"]
         if k == "Button":

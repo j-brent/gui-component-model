@@ -85,7 +85,7 @@ static void cardView(::bj::CardView& v, const ::bj::Card& c, bool up) {
     v.set_face(up ? faces[c.rank()] : "");
     v.set_suit(up ? symbols[c.suit()] : "");
     v.set_colour(up && red ? "red" : "black");
-    v.set_up(up);
+    v.set_fill(up ? "#ffffff" : "#6d3f8f");
     v.set_down(!up);
 }
 

@@ -83,7 +83,7 @@ pub fn settle(d: &Data) -> Data {
 
 fn card_view(c: &Card, up: bool) -> CardView {
     if !up {
-        return CardView { face: String::new(), suit: String::new(), colour: "black".into(), up: false, down: true };
+        return CardView { face: String::new(), suit: String::new(), colour: "black".into(), fill: "#6d3f8f".into(), down: true };
     }
     const FACES: [&str; 14] = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
     let suit = match c.suit {
@@ -97,7 +97,7 @@ fn card_view(c: &Card, up: bool) -> CardView {
         face: FACES[c.rank.number() as usize].into(),
         suit: suit.into(),
         colour: if red { "red" } else { "black" }.into(),
-        up: true,
+        fill: "#ffffff".into(),
         down: false,
     }
 }

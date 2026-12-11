@@ -47,4 +47,27 @@ except SpecError as e:
     check("validator reports undeclared event", "'Typo' is not declared" in msg)
     check("validator reports unknown target", "'Nowhere' does not exist" in msg)
 
+# 5. Typed specs: CEL bodies are type-checked when the spec loads ...
+import shutil, tempfile  # noqa: E401,E402
+MM = Path(__file__).resolve().parent.parent / "specs" / "mastermind"
+tmp = Path(tempfile.mkdtemp())
+for f in ("mastermind.yaml", "mastermind.proto", "mastermind.py"):
+    shutil.copy(MM / f, tmp / f)
+src = (tmp / "mastermind.yaml").read_text()
+(tmp / "mastermind.yaml").write_text(src.replace("size(d.draft) == 4", 'size(d.draft) == "4"'))
+try:
+    ComponentDef(tmp / "mastermind.yaml")
+    check("CEL type error is caught at load", False)
+except SpecError as e:
+    check("CEL type error is caught at load", "draftFull" in str(e))
+
+# ... and payloads are checked against their protobuf message.
+rt = Runtime(MM / "mastermind.yaml")
+rt.send("Random.drawn", {"values": [0, 1, 2, 3]}, "port:Random")
+try:
+    rt.send("Place", {"colour": "purple"})
+    check("payload with an unknown colour is rejected", False)
+except Exception as e:
+    check("payload with an unknown colour is rejected", "purple" in str(e))
+
 sys.exit(0 if ok else 1)

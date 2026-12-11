@@ -77,7 +77,11 @@ def main(argv):
     update = "--update" in args
     args = [a for a in args if a != "--update"]
     if cmd == "check":
-        print("\n".join(tree(ComponentDef(args[0]))))
+        d = ComponentDef(args[0])
+        print("\n".join(tree(d)))
+        print("\nfunctions (body used by every target: cel; per-language: native):")
+        for name, kind, body in d.function_table():
+            print(f"  {name:<14} {kind:<8} {body}")
         return 0
     if cmd == "run":
         trace, fails = run(args[0], args[1])

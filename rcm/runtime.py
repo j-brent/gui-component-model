@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+from .typing_cel import Types
+
 
 class _Loader(yaml.SafeLoader):
     """YAML 1.2-style booleans: only true/false, so `on:` and `off` stay strings."""
@@ -88,13 +90,26 @@ class ComponentDef:
         spec = load_yaml(self.path.read_text())
         self.spec = spec
         self.name = spec["component"]
-        self.data_init = {k: v.get("init") for k, v in (spec.get("data") or {}).items()}
+        t = spec.get("types")
+        self.types = Types(self.path.parent, t["proto"], t["package"], t.get("record")) if t else None
+        self.record = t.get("record") if t else None
+        self.data_init = {k: (v.get("init") if isinstance(v, dict) and "init" in v else v)
+                          for k, v in (spec.get("data") or {}).items()}
+        if self.record:
+            self.data_init = self.types.canon(self.data_init, self.record)
         self.events = set((spec.get("events") or {}).keys())
         self.outputs = set((spec.get("outputs") or {}).keys())
         self.ports = spec.get("ports") or {}
         self.port_events = {f"{p}.{e}" for p, d in self.ports.items() for e in (d.get("events") or {})}
         self.port_commands = {f"{p}.{c}" for p, d in self.ports.items() for c in (d.get("commands") or {})}
-        self.contracts = spec.get("functions") or {}
+        self.contracts = {k: (v if isinstance(v, dict) else {"contract": v})
+                          for k, v in (spec.get("functions") or {}).items()}
+        self.msg_types = {}
+        if self.types:
+            self.msg_types.update({e: v for e, v in (spec.get("events") or {}).items() if isinstance(v, str)})
+            for pname, pd in self.ports.items():
+                for kind in ("commands", "events"):
+                    self.msg_types.update({f"{pname}.{x}": v for x, v in (pd.get(kind) or {}).items() if isinstance(v, str)})
         self.invariants = spec.get("invariants") or {}
         impl = (spec.get("implementation") or {}).get("python")
         self.fns = {}
@@ -104,6 +119,16 @@ class ComponentDef:
             mod = importlib.util.module_from_spec(s)
             s.loader.exec_module(mod)
             self.fns = {k: getattr(mod, k) for k in self.contracts if hasattr(mod, k)}
+        self.compiled, self._cel_errors = {}, []
+        for k, f in self.contracts.items():
+            if f.get("cel"):
+                if not self.types:
+                    self._cel_errors.append(f"function '{k}': a cel body needs `types`")
+                    continue
+                try:
+                    self.compiled[k] = self.types.compile(f["cel"], f.get("in") or {})
+                except Exception as e:      # compile and type-check errors
+                    self._cel_errors.append(f"function '{k}': CEL does not compile: {e}")
         cache = cache if cache is not None else {}
         self.children_defs = {}
         for cname, cpath in (spec.get("components") or {}).items():
@@ -141,7 +166,7 @@ class ComponentDef:
         return n
 
     def _validate(self):
-        errs = []
+        errs = list(self._cel_errors)
         child_outputs = set()
         for n in self.nodes.values():
             if n.kind == "xor" and n.initial not in [c.name for c in n.children]:
@@ -181,9 +206,40 @@ class ComponentDef:
     def _check_fn(self, where, f):
         if f not in self.contracts:
             return [f"{where}: function '{f}' has no contract in 'functions'"]
-        if f not in self.fns:
-            return [f"{where}: function '{f}' is not implemented"]
+        if f not in self.fns and not self.contracts[f].get("cel"):
+            return [f"{where}: function '{f}' has no cel body and no native implementation"]
         return []
+
+    # -- calling functions: a CEL body if there is one, else the native implementation
+    def call(self, name, data, ctx, use):
+        f = self.contracts[name]
+        if name in self.compiled:
+            ins = f.get("in") or {}
+            vals = {}
+            for var in ins:
+                vals[var] = {"d": data, "ev": ctx.ev, "props": ctx.props}.get(var)
+                if var not in ("d", "ev", "props"):
+                    raise RunError(f"{self.name}.{name}: unknown input '{var}' (use d, ev or props)")
+            r = self.types.eval(self.compiled[name], ins, vals)
+        else:
+            r = self.fns[name](copy.deepcopy(data), ctx)
+        if use == "guard":
+            return bool(r)
+        if use == "action":
+            # an action returns the fields it changes (all of them is fine too)
+            if not isinstance(r, dict) or not set(r) <= set(data):
+                raise RunError(f"{self.name}.{name} must return a record of data fields, got {r!r}")
+            new = {**data, **r}
+            return self.types.canon(new, self.record) if self.record else new
+        return r
+
+    def canon_msg(self, name, payload):
+        t = self.msg_types.get(name)
+        return self.types.canon(payload, t) if t else payload
+
+    def function_table(self):
+        return [(k, f.get("kind", "?"), "cel" if f.get("cel") else ("native" if k in self.fns else "MISSING"))
+                for k, f in self.contracts.items()]
 
     def _check_cond(self, where, c, allow_paths=False):
         if isinstance(c, str):
@@ -250,7 +306,7 @@ class Comp:
     # -- conditions and actions
     def cond(self, c, ev):
         if isinstance(c, str):
-            return bool(self.d.fns[c](copy.deepcopy(self.data), Ctx(self, ev)))
+            return self.d.call(c, self.data, Ctx(self, ev), "guard")
         (k, v), = c.items()
         if k == "in":
             return self.rt.is_in(self, v)
@@ -268,15 +324,13 @@ class Comp:
         if w is None:
             return {}
         if isinstance(w, str):
-            return self.d.fns[w](copy.deepcopy(self.data), Ctx(self, ev))
+            return self.d.call(w, self.data, Ctx(self, ev), "payload")
         return copy.deepcopy(w)
 
     def act(self, a, ev, writes):
         rt = self.rt
         if isinstance(a, str):
-            new = self.d.fns[a](copy.deepcopy(self.data), Ctx(self, ev))
-            if not isinstance(new, dict) or set(new) != set(self.data):
-                raise RunError(f"{self.d.name}.{a} must return the whole data record")
+            new = self.d.call(a, self.data, Ctx(self, ev), "action")
             for k in new:
                 if new[k] != self.data[k]:
                     writes.add(k)
@@ -285,7 +339,7 @@ class Comp:
         elif "emit" in a:
             port, cmd = a["emit"].split(".", 1)
             rt.step["commands"].append({"from": self.path or self.d.name, "port": port, "cmd": cmd,
-                                        "payload": self.payload(a.get("with"), ev)})
+                                        "payload": self.d.canon_msg(a["emit"], self.payload(a.get("with"), ev))})
         elif "raise" in a:
             self.queue.append(Event(a["raise"], self.payload(a.get("with"), ev), "internal"))
         elif "output" in a:
@@ -504,7 +558,7 @@ class Runtime:
             self._deliver(ch, ev, hit)
         if comp.alive and comp.accepts(ev.name):
             hit.append(comp.path)
-            comp.macrostep(ev)
+            comp.macrostep(Event(ev.name, comp.d.canon_msg(ev.name, ev.payload), ev.source))
 
     def _all(self, comp=None):
         comp = comp or self.root

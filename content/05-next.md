@@ -14,9 +14,15 @@
 3. **Golden traces** for both specs, plus a runner that compares a new run with them. A future C++/Qt implementation passes if it produces the same traces.
 4. **A 30-program coverage sample**, scored at outline depth.
 
+# Done in round three
+
+1. **Function bodies:** each function has a typed signature and a contract. A CEL body is optional and shared by every target; without one, each target writes a native body.
+2. **Types in protobuf**, checked at every boundary.
+3. **Mastermind converted:** 7 of 9 functions are CEL. Its golden traces are unchanged.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. Decide whether guard and action bodies should become portable too, through a small expression language, instead of being written once per language.
+4. A neutral view description, then a generator that turns spec + view into a running app (C++/QML, Python, Rust + egui).

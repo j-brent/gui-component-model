@@ -1,0 +1,23 @@
+// Types for the Mastermind component (notation v0.2).
+// Enum value names are lower case so that the JSON form matches the traces ("red", not "COLOUR_RED").
+syntax = "proto3";
+package mastermind;
+
+enum Colour { red = 0; green = 1; blue = 2; yellow = 3; white = 4; black = 5; }
+
+message Guess { repeated Colour pegs = 1; int32 black = 2; int32 white = 3; }
+
+// The component's data record.
+message Data {
+  repeated Colour secret  = 1;
+  repeated Guess  guesses = 2;
+  repeated Colour draft   = 3;
+}
+
+// Event payloads.
+message Place { Colour colour = 1; }
+message Empty {}
+
+// Port messages.
+message Draw  { int32 n = 1; int32 of = 2; }
+message Drawn { repeated int32 values = 1; }

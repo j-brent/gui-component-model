@@ -1,4 +1,4 @@
-# Notation v0 and the reference interpreter
+# Notation and the reference interpreter
 
 ## The notation
 
@@ -37,6 +37,36 @@ An **action** is one of these:
 
 The Mastermind and HMI specs on this page are the complete examples. The HMI uses all of it: four parallel regions, a nested `Workout` component with props and an output, timers, internal events, ports and invariants.
 
+## v0.2: types in protobuf, function bodies in CEL
+
+A component may declare `types: {proto, package, record}`. Then:
+
+- **Types.** The data record, event payloads and port messages are protobuf messages, so every target gets generated types for free. Values are still kept and traced in protobuf's JSON form (enum values as names), and each one is parsed into its message type at every boundary. That parse is the runtime type check.
+- **Functions.** Every function has a signature and a contract. Its body is optional:
+
+```yaml
+place:
+  kind: action                 # guard → bool, action → fields it changes, payload → a message
+  in: {d: Data, ev: Place}      # d = the record, ev = the event payload, props = the parent's props
+  contract: "draft := draft + [ev.colour]"
+  cel: '{"draft": d.draft + [ev.colour]}'
+submit:
+  kind: action
+  in: {d: Data}
+  contract: |
+    black := positions where draft and secret agree; white := common colours − black
+    guesses += Guess{pegs: draft, black, white}; draft := []
+  # no cel: each target writes this one natively
+```
+
+- **CEL bodies** are compiled and type-checked against the declared inputs when the spec loads, and every target uses them unchanged. The Python interpreter uses Google's official `cel-expr-python`, which wraps the C++ implementation a Qt target would use.
+- **Functions without a CEL body** are written natively by whoever builds that target. `python3 -m rcm check SPEC` lists which functions are `cel` and which need a `native` body, as the implementer's checklist.
+- **An action returns only the fields it changes.** Returning the whole record is also fine.
+
+**Mastermind after conversion:** 7 of 9 functions have CEL bodies. The two left native are `unplace` (core CEL has no list slicing) and `submit` (its scoring is index-wise counting). Both golden traces are unchanged byte for byte, so the CEL bodies behave exactly like the Python functions they replaced. Two new rule checks confirm that a type error in a CEL body is caught at load and that an invalid payload (the colour `purple`) is rejected at run time.
+
+The HMI spec is still untyped (v0). Both forms run side by side.
+
 ## How it maps to SCXML later
 
 | Notation v0 | SCXML |
@@ -67,7 +97,7 @@ python3 -m rcm check SPEC     # validate and print the state tree
 python3 tests/test_rules.py   # timers, stale timers, write conflict, validator
 ```
 
-Seven scripts (two for Mastermind, five for the HMI) and six rule checks all pass. A C++/Qt implementation is conforming when it reproduces the same seven traces.
+Seven scripts (two for Mastermind, five for the HMI) and eight rule checks all pass. A C++/Qt implementation is conforming when it reproduces the same seven traces.
 
 ## What building it taught us
 
@@ -81,4 +111,4 @@ Seven scripts (two for Mastermind, five for the HMI) and six rule checks all pas
 - There is no history; it would be written with data, as the formalism prescribes.
 - Invariants are checked only on the top component.
 - Port events go to every active component that declares them. View intents go to every active component that accepts them. A later version should route an intent to the component that owns the view element it came from.
-- Function bodies are per language. A small portable expression language would remove that, at the cost of a second language to define.
+- The HMI spec does not yet use protobuf types and CEL bodies.

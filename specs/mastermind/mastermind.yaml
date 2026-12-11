@@ -1,38 +1,75 @@
-# Notation v0 — see content/07-notation.md
+# Notation v0.2 — types in protobuf, function bodies in CEL where possible. See content/07-notation.md
 component: Mastermind
 doc: Guess a hidden code of 4 colours (from 6) in at most 10 tries.
 
-data:
-  secret:  {type: "list<Colour>", init: []}
-  guesses: {type: "list<Guess>",  init: []}
-  draft:   {type: "list<Colour>", init: []}
+types: {proto: mastermind.proto, package: mastermind, record: Data}
 
-types:
-  Colour: {enum: [red, green, blue, yellow, white, black]}
-  Guess:  {pegs: "list<Colour>", black: int, white: int}
+data:                         # initial values; field types come from message Data
+  secret:  []
+  guesses: []
+  draft:   []
 
-events:                       # intents from the view
-  Place:   {colour: Colour}
-  Undo:    {}
-  Submit:  {}
-  NewGame: {}
+events:                       # intents from the view: event -> payload message
+  Place:   Place
+  Undo:    Empty
+  Submit:  Empty
+  NewGame: Empty
 
 ports:
   Random:
-    commands: {draw: {n: int, of: int}}
-    events:   {drawn: {values: "list<int>"}}
+    commands: {draw: Draw}
+    events:   {drawn: Drawn}
 
-functions:                    # pure; one implementation per language, checked by traces
-  setSecret:  "secret := [COLOURS[v] for v in ev.values]"
-  place:      "draft := draft + [ev.colour]"
-  unplace:    "draft := draft without its last element"
-  submit:     "guesses += {pegs: draft, black, white} scored against secret; draft := []"
-  reset:      "all fields back to their initial values"
-  draftFull:  "len(draft) = 4"
-  draftEmpty: "len(draft) = 0"
-  won:        "guesses not empty and last guess has black = 4"
-  outOfTries: "len(guesses) = 10"
-implementation: {python: mastermind.py}
+# Every function has a signature and a contract. A `cel` body, when present, is used by
+# every target. Without one, each target supplies a native implementation.
+functions:
+  setSecret:
+    kind: action
+    in: {d: Data, ev: Drawn}
+    contract: "secret := the drawn values, read as colours (0 = red … 5 = black)"
+    cel: '{"secret": ev.values}'
+  place:
+    kind: action
+    in: {d: Data, ev: Place}
+    contract: "draft := draft + [ev.colour]"
+    cel: '{"draft": d.draft + [ev.colour]}'
+  unplace:
+    kind: action
+    in: {d: Data}
+    contract: "draft := draft without its last element"
+  submit:
+    kind: action
+    in: {d: Data}
+    contract: |
+      black := number of positions i with draft[i] == secret[i]
+      white := (sum over colours c of min(count(c, secret), count(c, draft))) - black
+      guesses := guesses + [Guess{pegs: draft, black, white}]; draft := []
+  reset:
+    kind: action
+    in: {d: Data}
+    contract: "every field back to its initial value"
+    cel: '{"secret": [], "guesses": [], "draft": []}'
+  draftFull:
+    kind: guard
+    in: {d: Data}
+    contract: "the draft has 4 pegs"
+    cel: 'size(d.draft) == 4'
+  draftEmpty:
+    kind: guard
+    in: {d: Data}
+    contract: "the draft has no pegs"
+    cel: 'size(d.draft) == 0'
+  won:
+    kind: guard
+    in: {d: Data}
+    contract: "the last guess has 4 black pegs"
+    cel: 'size(d.guesses) > 0 && d.guesses[size(d.guesses) - 1].black == 4'
+  outOfTries:
+    kind: guard
+    in: {d: Data}
+    contract: "10 guesses have been made"
+    cel: 'size(d.guesses) == 10'
+implementation: {python: mastermind.py}   # native bodies for functions without `cel`
 
 root:
   initial: Starting

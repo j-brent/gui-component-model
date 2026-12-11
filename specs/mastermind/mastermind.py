@@ -1,13 +1,5 @@
-"""Python implementation of the Mastermind functions. Pure: (data, ctx) -> value."""
-COLOURS = ["red", "green", "blue", "yellow", "white", "black"]
-
-
-def setSecret(d, c):
-    return {**d, "secret": [COLOURS[v] for v in c.ev["values"]]}
-
-
-def place(d, c):
-    return {**d, "draft": d["draft"] + [c.ev["colour"]]}
+"""Native Python bodies for the Mastermind functions that have no CEL body.
+Pure: (data, ctx) -> new data. Data uses the protobuf JSON form (colours as names)."""
 
 
 def unplace(d, c):
@@ -23,23 +15,3 @@ def score(secret, pegs):
 def submit(d, c):
     b, w = score(d["secret"], d["draft"])
     return {**d, "guesses": d["guesses"] + [{"pegs": d["draft"], "black": b, "white": w}], "draft": []}
-
-
-def reset(d, c):
-    return {"secret": [], "guesses": [], "draft": []}
-
-
-def draftFull(d, c):
-    return len(d["draft"]) == 4
-
-
-def draftEmpty(d, c):
-    return len(d["draft"]) == 0
-
-
-def won(d, c):
-    return bool(d["guesses"]) and d["guesses"][-1]["black"] == 4
-
-
-def outOfTries(d, c):
-    return len(d["guesses"]) == 10

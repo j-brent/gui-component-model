@@ -1,6 +1,7 @@
 # Builds the generated C++/QML Mastermind app for WebAssembly and publishes it on GitHub Pages
 # together with the explainer (index.html and the files it fetches).
-# Site layout: the repository files at the root, the app under /mastermind-cpp/.
+# It also builds the generated Rust + egui app for the web.
+# Site layout: the repository files at the root, the apps under /mastermind-cpp/ and /mastermind-egui/.
 name: Pages
 
 on:
@@ -73,14 +74,33 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
           cmake --build "$RUNNER_TEMP/wasm"
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130     # must equal wasm-bindgen in apps/mastermind-egui/Cargo.lock
+
+      - name: Regenerate and build apps/mastermind-egui for the web
+        run: |
+          python3 -m rcm gen-egui specs/mastermind/mastermind.yaml neutral apps/mastermind-egui
+          git diff --stat -- apps/mastermind-egui
+          cd apps/mastermind-egui
+          cargo build --profile web --target wasm32-unknown-unknown
+          wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/mastermind-egui.wasm
+
       - name: Assemble the site
         run: |
           mkdir -p _site/mastermind-cpp
-          rsync -a --exclude .git --exclude .github --exclude _site ./ _site/
+          rsync -a --exclude .git --exclude .github --exclude _site --exclude target ./ _site/
           for f in mastermind_app.html mastermind_app.js mastermind_app.wasm qtloader.js qtlogo.svg; do
             cp "$RUNNER_TEMP/wasm/$f" _site/mastermind-cpp/
           done
-          ls -la _site _site/mastermind-cpp
+          mkdir -p _site/mastermind-egui
+          cp -r apps/mastermind-egui/web/. _site/mastermind-egui/
+          rm -rf _site/apps/mastermind-egui/target
+          ls -la _site _site/mastermind-cpp _site/mastermind-egui
 
       - uses: actions/upload-pages-artifact@v3
         with:

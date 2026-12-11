@@ -1,0 +1,3 @@
+# rcm_engine is a library: no lock file; build output stays local.
+target/
+Cargo.lock

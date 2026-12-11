@@ -36,9 +36,14 @@
 1. **A C++ target:** a C++ engine (the same step rule), a C++ Qt host, and CEL translated to typed C++ through the official checked syntax tree.
 2. **The same `Main.qml`** runs on both targets; the C++ app reproduces both golden traces by clicking its buttons.
 
+# Done in round seven
+
+1. **The C++/QML app in the browser** through Qt for WebAssembly, deployed with the explainer on GitHub Pages.
+2. **A Rust + egui target:** a Rust engine crate, CEL translated to Rust, an egui view generated from the same neutral view, both golden traces matched; it also runs in the browser.
+
 # Next steps
 
 1. A C++/Qt environment for the same two specs, checked against the golden traces.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. Nested components in the C++ engine, so the HMI can be generated; then Rust + egui.
+4. Nested components in the C++ and Rust engines, so the HMI can be generated for every target.

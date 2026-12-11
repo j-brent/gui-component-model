@@ -7,6 +7,7 @@
   python -m rcm all    [--update]                   verify every specs/*/scripts/*.yaml
   python -m rcm gen-qml SPEC.yaml VIEW OUT_DIR       generate a Python + QML app from a view
   python -m rcm gen-cpp SPEC.yaml VIEW OUT_DIR       generate a C++/QML app (CMake project)
+  python -m rcm gen-egui SPEC.yaml VIEW OUT_DIR      generate a Rust + egui app (Cargo project)
   python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
                                                     record the view-model after every step
 """
@@ -108,6 +109,17 @@ def main(argv):
             print(f"  {name:<14} {how}")
         if native:
             print("the implementer provides: " + ", ".join(native) + " (see generated/*_native.hpp)")
+        return 0
+    if cmd == "gen-egui":
+        from .gen_egui import generate
+        out, report, native, notes = generate(args[0], args[1], args[2])
+        print(f"generated {out}")
+        for name, how in report:
+            print(f"  {name:<14} {how}")
+        if native:
+            print("the implementer provides: " + ", ".join(native) + " (see src/native.rs)")
+        for n in notes:
+            print("note: " + n)
         return 0
     if cmd == "preview":
         from .view import preview

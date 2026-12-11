@@ -1,0 +1,203 @@
+//! egui helpers for generated views, and the eframe app that runs one (feature `egui`).
+//!
+//! A generated view is a plain function `fn(&mut Ui, &vm, &mut Vec<(event, payload)>)`. It is
+//! immediate mode: every frame it reads the current view-model and collects the events of the
+//! buttons pressed. The app sends them to the host after the frame.
+
+pub use eframe;
+use eframe::egui::{self, Color32, RichText, Stroke, Ui, Vec2};
+use serde_json::Value;
+
+use crate::host::Host;
+use crate::view::Button;
+
+pub type ViewFn = fn(&mut Ui, &Value, &mut Vec<(String, Value)>);
+
+pub const BACKGROUND: Color32 = Color32::from_rgb(0xf6, 0xf1, 0xf7);
+pub const INK: Color32 = Color32::from_rgb(0x22, 0x16, 0x2a);
+pub const MUTED: Color32 = Color32::from_rgb(0x6b, 0x5a, 0x74);
+pub const PLACEHOLDER: Color32 = Color32::from_rgb(0x8a, 0x7a, 0x92);
+pub const ACCENT: Color32 = Color32::from_rgb(0x6d, 0x3f, 0x8f);
+const RIM: Color32 = Color32::from_rgb(0x3a, 0x2a, 0x42);
+
+/// Text with a catalog variant: h2, h3, caption, or body (anything else).
+pub fn text(ui: &mut Ui, s: &str, variant: &str) {
+    let t = RichText::new(s);
+    let t = match variant {
+        "h2" => t.size(28.0).strong().color(INK),
+        "h3" => t.size(19.0).strong().color(INK),
+        "caption" => t.size(13.0).color(MUTED),
+        _ => t.size(15.0).color(INK),
+    };
+    ui.label(t);
+}
+
+pub fn placeholder(ui: &mut Ui, s: &str) {
+    ui.label(RichText::new(s).italics().color(PLACEHOLDER));
+}
+
+/// A colour peg.
+pub fn swatch(ui: &mut Ui, colour: Color32, large: bool) {
+    let d = if large { 30.0 } else { 22.0 };
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(d), egui::Sense::hover());
+    ui.painter().circle(rect.center(), d / 2.0 - 0.75, colour, Stroke::new(1.5, RIM));
+}
+
+/// What a button shows: a text label or a colour peg.
+pub enum Content<'a> {
+    Label(&'a str),
+    Swatch(Color32),
+}
+
+/// Draws a button of the view and, when it is pressed, records the event its table entry sends.
+pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content: Content, variant: &str,
+              out: &mut Vec<(String, Value)>) {
+    let enabled = b.enabled(vm, item);
+    let resp = match content {
+        Content::Label(s) => {
+            let mut w = egui::Button::new(RichText::new(s).size(15.0)).min_size(Vec2::new(0.0, 32.0));
+            match variant {
+                "primary" => w = w.fill(ACCENT).stroke(Stroke::NONE),
+                "borderless" => w = w.frame(false),
+                _ => {}
+            }
+            let r = if variant == "primary" {
+                ui.scope(|ui| {
+                    ui.visuals_mut().override_text_color = Some(Color32::WHITE);
+                    ui.add_enabled(enabled, w)
+                })
+                .inner
+            } else {
+                ui.add_enabled(enabled, w)
+            };
+            r
+        }
+        Content::Swatch(c) => {
+            let r = ui.add_enabled(enabled, egui::Button::new("").min_size(Vec2::splat(46.0)));
+            let c = if enabled { c } else { c.gamma_multiply(0.35) };
+            let rim = if enabled { RIM } else { RIM.gamma_multiply(0.35) };
+            ui.painter().circle(r.rect.center(), 14.25, c, Stroke::new(1.5, rim));
+            r
+        }
+    };
+    if resp.clicked() {
+        out.push((b.event.to_string(), b.payload(vm, item)));
+    }
+}
+
+/// A row centred in the space available. egui lays out in one pass, so the row's width is
+/// remembered from the previous frame (and a new frame is requested when it changes).
+pub fn centered_row(ui: &mut Ui, salt: &str, add: impl FnOnce(&mut Ui)) {
+    let id = ui.make_persistent_id(salt);
+    let w: f32 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(0.0);
+    let avail = ui.available_width();
+    ui.horizontal(|ui| {
+        ui.add_space(((avail - w) / 2.0).max(0.0));
+        let r = ui.scope(add).response;
+        let nw = r.rect.width();
+        if (nw - w).abs() > 0.5 {
+            ui.ctx().data_mut(|d| d.insert_temp(id, nw));
+            ui.ctx().request_repaint();
+        }
+    });
+}
+
+/// The app: a host, a generated view, and a real-time clock that calls `advance`.
+pub struct App {
+    host: Host,
+    view: ViewFn,
+    start: Option<f64>,
+    clock_ms: i64,
+    error: Option<String>,
+}
+
+impl App {
+    pub fn new(host: Host, view: ViewFn) -> Self {
+        App { host, view, start: None, clock_ms: 0, error: None }
+    }
+
+    fn check(&mut self, r: crate::engine::Res<()>) {
+        if let Err(e) = r {
+            eprintln!("[host] {e}");
+            self.error = Some(e.0);
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        let now = ui.ctx().input(|i| i.time);
+        let start = *self.start.get_or_insert(now);
+        let ms = ((now - start) * 1000.0) as i64;
+        if ms > self.clock_ms {
+            let r = self.host.advance(ms - self.clock_ms);
+            self.check(r);
+            self.clock_ms = ms;
+        }
+        let r = self.host.pump();
+        self.check(r);
+        let mut sent = vec![];
+        let frame = egui::Frame::central_panel(ui.style()).fill(BACKGROUND);
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                ui.add_space(16.0);
+                (self.view)(ui, self.host.vm(), &mut sent);
+                if let Some(e) = &self.error {
+                    ui.colored_label(Color32::DARK_RED, e);
+                }
+                ui.add_space(16.0);
+            });
+        });
+        for (e, p) in sent {
+            let r = self.host.send(&e, &p);
+            self.check(r);
+            let r = self.host.pump();
+            self.check(r);
+            ui.ctx().request_repaint();
+        }
+        // the clock ticks every 50 ms, like the Qt hosts' timer
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
+    }
+}
+
+fn setup(ctx: &egui::Context) {
+    ctx.set_theme(egui::Theme::Light);
+    // the spacing of the QML targets: 8 px within a row, 10 px between rows
+    ctx.style_mut_of(egui::Theme::Light, |s| s.spacing.item_spacing = egui::vec2(8.0, 10.0));
+}
+
+/// Opens a window running the app.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_native(title: &str, host: Host, view: ViewFn) -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([420.0, 680.0]).with_title(title),
+        ..Default::default()
+    };
+    eframe::run_native(title, options, Box::new(move |cc| {
+        setup(&cc.egui_ctx);
+        Ok(Box::new(App::new(host, view)))
+    }))
+}
+
+/// Starts the app in the canvas with id `canvas_id` of the current web page.
+#[cfg(target_arch = "wasm32")]
+pub fn start_web(canvas_id: &'static str, host: Host, view: ViewFn) {
+    use wasm_bindgen::JsCast;
+    wasm_bindgen_futures::spawn_local(async move {
+        let canvas = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id(canvas_id))
+            .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+            .expect("the page has a canvas with the given id");
+        let runner = eframe::WebRunner::new();
+        let r = runner
+            .start(canvas, eframe::WebOptions::default(), Box::new(move |cc| {
+                setup(&cc.egui_ctx);
+                Ok(Box::new(App::new(host, view)))
+            }))
+            .await;
+        if let Err(e) = r {
+            web_sys::console::error_1(&e);
+        }
+    });
+}

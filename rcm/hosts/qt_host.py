@@ -7,6 +7,12 @@ the renderer (the generated QML, bound to `vm`) and one adapter per port.
   python3 main.py                                   play
   python3 main.py --replay SCRIPT --golden TRACE    conformance test, driven through the QML buttons
            [--screenshot OUT.png] [--shots STEP:OUT.png,...]   screenshots at the end / before script steps
+  python3 main.py --live-script SCRIPT [--trace-out APP.jsonl] [--sim-trace-out SIM.jsonl] [--shots ...]
+                                                    live, against the simulator: press the HMI's and the
+                                                    simulation panel's buttons, time from the script
+
+Live apps generated with --sim run a simulator component next to the app, connected by the
+loopback of rcm/loopback.py. Replays never use it: the script supplies the port events.
 """
 from __future__ import annotations
 
@@ -21,6 +27,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow  # noqa: F401  (makes root objects QQuickWindow, for grabWindow)
 
+from ..loopback import Loopback
 from ..runtime import Runtime, load_yaml
 from ..view import view_model
 
@@ -39,14 +46,18 @@ ADAPTERS = {"Random": random_adapter}
 
 
 class Bridge(QObject):
+    """The view's handle on one component tree: its view-model and the events its buttons send.
+    In live mode a Loopback (the wiring) delivers commands to adapters or to the simulator."""
     vmChanged = Signal()
 
-    def __init__(self, rt: Runtime, live_ports=True):
+    def __init__(self, rt: Runtime, live_ports=False):
         super().__init__()
         self.rt = rt
-        self.live_ports = live_ports
-        self._seen = 0
+        self.wiring = None            # Loopback in live mode; None in replay
+        self.auto = True              # live: deliver port events from the event loop
         self._vm = {}
+        if live_ports:                # live with the adapters only (no simulator)
+            self.wiring = Loopback(rt, None, ADAPTERS, on_change=self._refresh)
         self._refresh()
 
     @Property("QVariantMap", notify=vmChanged)
@@ -73,20 +84,13 @@ class Bridge(QObject):
         self._after()
 
     def _after(self):
-        new = self.rt.trace[self._seen:]
-        self._seen = len(self.rt.trace)
         self._refresh()
-        if not self.live_ports:
+        if self.wiring is None:
             return
-        for step in new:
-            for c in step["commands"]:
-                adapter = ADAPTERS.get(c["port"])
-                if adapter is None:
-                    print(f"[host] no adapter for port {c['port']}; command {c['cmd']} dropped", file=sys.stderr)
-                    continue
-                for ev, payload in adapter(c["cmd"], c["payload"]):
-                    # deliver later, so the current step finishes first (run to completion)
-                    QTimer.singleShot(0, lambda p=c["port"], e=ev, pl=payload: self.port_event(p, e, pl))
+        self.wiring.collect()
+        if self.auto:
+            # deliver later, so the current step finishes first (run to completion)
+            QTimer.singleShot(0, self.wiring.pump)
 
     def _refresh(self):
         self._vm = json.loads(json.dumps(view_model(self.rt.root)))
@@ -140,22 +144,85 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
     return problems
 
 
-def main(spec, qml, clickmap, argv):
+def _press(win, bridge, clickmap, ev, ctx, problems, i):
+    """Live script: press the visible, enabled button that sends ev with ctx."""
+    hit = next((c for c in clickmap if c["event"] == ev and c["context"] == ctx), None)
+    btn = _find(win, hit["objectName"]) if hit else None
+    if btn is None:
+        problems.append(f"script step {i}: no button sends {ev} {ctx}")
+    elif not (btn.property("visible") and btn.property("enabled")):
+        problems.append(f"script step {i}: button {hit['objectName']} is hidden or disabled")
+    else:
+        QMetaObject.invokeMethod(btn, "click")
+
+
+def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_clickmap, shots):
+    """Play a live script through the buttons of the HMI and of the simulation panel; time comes
+    from the script (in the loopback's slices), so the traces are reproducible."""
+    win = engine.rootObjects()[0]
+    problems = []
+    for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
+        app.processEvents()
+        if i in shots:
+            win.grabWindow().save(shots[i])
+        if "view" in step:
+            _press(win, bridge, clickmap, step["view"], step.get("with") or {}, problems, i)
+        elif "sim" in step:
+            _press(win, sim_bridge, sim_clickmap, step["sim"], step.get("with") or {}, problems, i)
+        elif "advance" in step:
+            wiring.advance(step["advance"])
+        wiring.collect()
+        wiring.pump()
+    app.processEvents()
+    return problems
+
+
+def main(spec, qml, clickmap, argv, sim=None, sim_clickmap=None):
     args = {argv[i]: argv[i + 1] for i in range(0, len(argv) - 1, 2) if argv[i].startswith("--")}
     replaying = "--replay" in args
+    scripted = "--live-script" in args
     app = QGuiApplication(sys.argv[:1])
     rt = Runtime(spec)
-    bridge = Bridge(rt, live_ports=not replaying)
+    bridge = Bridge(rt)
+    sim_bridge = Bridge(Runtime(sim)) if sim and not replaying else None
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge)
+    engine.rootContext().setContextProperty("simBridge", sim_bridge)
     engine.load(str(qml))
     if not engine.rootObjects():
         print("QML failed to load", file=sys.stderr)
         return 2
-    bridge._after()                       # run the adapters for the commands of the start step
+    shots = {int(k): v for k, v in (x.split(":", 1) for x in args.get("--shots", "").split(",") if x)}
     if not replaying:
+        bridges = [bridge] + ([sim_bridge] if sim_bridge else [])
+
+        def refresh():
+            for b in bridges:
+                b._refresh()
+        wiring = Loopback(rt, sim_bridge.rt if sim_bridge else None, ADAPTERS, on_change=refresh)
+        for b in bridges:
+            b.wiring = wiring
+            b.auto = not scripted
+        if scripted:
+            wiring.pump()
+            problems = live_script(app, engine, bridge, sim_bridge, wiring, args["--live-script"],
+                                   json.loads(Path(clickmap).read_text()),
+                                   json.loads(Path(sim_clickmap).read_text()) if sim_clickmap else [], shots)
+            if "--screenshot" in args:
+                engine.rootObjects()[0].grabWindow().save(args["--screenshot"])
+            for key, r in (("--trace-out", rt), ("--sim-trace-out", sim_bridge.rt if sim_bridge else None)):
+                if key in args and r is not None:
+                    Path(args[key]).write_text("".join(json.dumps(s, sort_keys=True) + "\n" for s in r.trace))
+            if wiring.dropped:
+                problems.append(f"commands without a simulator or adapter: {sorted(set(wiring.dropped))}")
+            print("live script: " + ("played" if not problems else "FAILED"))
+            for p in problems:
+                print("  " + p)
+            return 1 if problems else 0
+        QTimer.singleShot(0, wiring.pump)      # the commands of the start step
         clock = time.monotonic()
         timer = QTimer()
+        reported = [0]
 
         def tick():
             nonlocal clock
@@ -163,11 +230,19 @@ def main(spec, qml, clickmap, argv):
             ms = int((now - clock) * 1000)
             if ms:
                 clock += ms / 1000
-                bridge.advance(ms)
+                wiring.advance(ms)
+            for name, port, cmd in wiring.dropped[reported[0]:]:
+                print(f"[host] no adapter for port {port}; command {cmd} dropped", file=sys.stderr)
+            reported[0] = len(wiring.dropped)
         timer.timeout.connect(tick)
         timer.start(50)
+        if "--live-for" in args:          # smoke test: run live, then screenshot and quit
+            def stop():
+                if "--screenshot" in args:
+                    engine.rootObjects()[0].grabWindow().save(args["--screenshot"])
+                app.quit()
+            QTimer.singleShot(int(args["--live-for"]), stop)
         return app.exec()
-    shots = {int(k): v for k, v in (x.split(":", 1) for x in args.get("--shots", "").split(",") if x)}
     problems = replay(app, engine, bridge, args["--replay"], json.loads(Path(clickmap).read_text()), args["--golden"], shots)
     if "--screenshot" in args:
         win = engine.rootObjects()[0]

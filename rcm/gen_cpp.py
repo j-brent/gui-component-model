@@ -327,7 +327,8 @@ def _tree(d, seen=None):
     return list(seen.values())
 
 
-def generate(spec_path, view_name, out_dir):
+def generate(spec_path, view_name, out_dir, sim=None):
+    """sim: path of a simulator component (live mode: looped to the app's ports, with its panel)."""
     spec_path = Path(spec_path).resolve()
     d = ComponentDef(spec_path)
     view = load_views(d)[view_name]
@@ -337,15 +338,21 @@ def generate(spec_path, view_name, out_dir):
     out = Path(out_dir).resolve()
     (out / "generated").mkdir(parents=True, exist_ok=True)
     q = QmlGen(view, d)
-    (out / "Main.qml").write_text(q.window(d.name))
+    sd, sim_t, sim_qml = None, None, []
+    if sim:
+        from .gen_qml import sim_files
+        sd, sim_t, sim_qml, scmap = sim_files(d, sim)
+        (out / "sim-clickmap.json").write_text(json.dumps(scmap, indent=1))
+    (out / "Main.qml").write_text(q.window(d.name, sim_t))
     qml_files, cmap = q.all_files()
+    qml_files = qml_files + sim_qml
     for name, text in qml_files:
         (out / name).write_text(text)
     (out / "clickmap.json").write_text(json.dumps(cmap, indent=1))
-    comps = _tree(d)
+    comps = _tree(d) + ([sd] if sd else [])
     protos = {(cd.path.parent / cd.spec["types"]["proto"]).resolve() for cd in comps if cd.types}
     if len(protos) != 1:
-        raise SystemExit("the C++ target needs all components of the tree to share one .proto file")
+        raise SystemExit("the C++ target needs all components of the tree (and the simulator) to share one .proto file")
     proto = protos.pop()
     proto_header = proto.stem + ".pb.h"
     report, native, native_dirs, specs = [], [], [], []
@@ -356,6 +363,8 @@ def generate(spec_path, view_name, out_dir):
         (out / "generated" / f"{g.ns}_native.hpp").write_text(g.native_hpp(proto_header))
         specs.append(f"generated/{g.ns}_spec.cpp")
         prefix = f"{cd.name}." if cd is not d else ""
+        if cd is sd and cd.name.lower() in {c.name.lower() for c in comps if c is not sd}:
+            raise SystemExit(f"the simulator's name {cd.name} is also a component of the app")
         report += [(prefix + n, how) for n, how in g.report]
         native += [prefix + n for n, _, _ in g.native]
         if g.native and cd.path.parent / "native" not in native_dirs:
@@ -369,5 +378,15 @@ def generate(spec_path, view_name, out_dir):
         specs="\n    ".join(specs),
         natives="\n    ".join("${CMAKE_CURRENT_SOURCE_DIR}/" + rel(p) for p in natives),
         qml=" ".join(["Main.qml"] + [n for n, _ in qml_files])))
-    (out / "main.cpp").write_text(MAIN.format(comp=comp))
+    main = MAIN.format(comp=comp)
+    if sd:
+        ports = ", ".join(_q(p) for p in sorted(sd.ports))
+        sns = sd.name.lower()
+        main = main.replace(f"namespace {comp} {{ rcm::Spec build_spec(); }}\n",
+                            f"namespace {comp} {{ rcm::Spec build_spec(); }}\nnamespace {sns} {{ rcm::Spec build_spec(); }}\n")
+        main = main.replace(f'    return rcm::runApp(argc, argv, {comp}::build_spec(), adapters, "qrc:/Main.qml");',
+                            f"    // Live mode: the simulator {sd.name} ({sd.path.name}) plays these ports, through the loopback.\n"
+                            f"    rcm::Simulator simulator{{{sns}::build_spec(), {{{ports}}}}};\n"
+                            f'    return rcm::runApp(argc, argv, {comp}::build_spec(), adapters, "qrc:/Main.qml", std::move(simulator));')
+    (out / "main.cpp").write_text(main)
     return out, report, native

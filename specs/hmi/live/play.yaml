@@ -1,0 +1,78 @@
+# A live session against the simulator (specs/hmi/sim.yaml), the way a person plays it:
+# `view` presses a button of the HMI, `sim` a button of the simulation panel, and `advance`
+# lets time pass. The simulator answers every command, so no port event comes from the script.
+# Run: python3 -m rcm live specs/hmi/hmi.yaml specs/hmi/sim.yaml specs/hmi/live/play.yaml
+- advance: 1000                        # the simulated machine connects after 0.8 s
+- expect: {in: [Ready, Standby, Normal, Online], sim_in: [Holding]}
+# 1. happy path: 2 sets of 3 reps, by hand and then with auto reps, uploaded online
+- view: Touch
+- {view: SignIn, with: {token: demo}}
+- advance: 1000                        # the stub backend signs the demo user in after 0.7 s
+- expect: {in: [Choosing], data: {user: {name: Alex}}}
+- {view: Choose, with: {program: {name: Chest press, sets: 2, reps: 3, kg: 40}}}
+- expect: {in: [ReadyToStart], sim_data: {kg: 40}}
+- view: Start
+- advance: 3000                        # countdown, then the Workout engages the motor
+- expect: {in: [Moving, Workout/Set], sim_in: [Moving]}
+- sim: Rep
+- sim: Rep
+- sim: Rep
+- expect: {in: [Ready, Workout/Rest], sim_in: [Holding]}
+- advance: 33000                       # rest 30 s, countdown 3 s
+- expect: {in: [Moving, Workout/Set]}
+- sim: AutoOn
+- advance: 5000                        # a rep every 1.5 s
+- sim: AutoOff
+- expect: {in: [Summary, Ready]}
+- view: Done
+- expect: {in: [Standby], sim_data: {uploads: 1, sets_uploaded: 2}}
+# 2. emergency stop during a set; resume when released
+- view: Touch
+- {view: SignIn, with: {token: demo}}
+- advance: 1000
+- {view: Choose, with: {program: {name: Curl, sets: 1, reps: 1, kg: 12}}}
+- view: Start
+- advance: 3000
+- sim: PressEstop
+- expect: {in: [Stopped, Ready, Workout/Paused], sim_in: [Pressed, Holding]}
+- sim: ReleaseEstop
+- expect: {in: [Normal, Workout/Paused]}
+- {view: Resume, target: Workout}
+- advance: 3000
+- sim: Rep
+- expect: {in: [Summary]}
+# 3. offline: the results are persisted, then uploaded when the network returns
+- sim: GoOffline
+- view: Done
+- expect: {in: [Standby, Offline], sim_data: {batches_on_disk: 1, uploads: 1}}
+- sim: GoOnline
+- expect: {in: [Online], data: {outbox: []}, sim_data: {uploads: 2, sets_uploaded: 3}}
+# 4. device fault during a set; clear it and finish
+- view: Touch
+- {view: SignIn, with: {token: demo}}
+- advance: 1000
+- {view: Choose, with: {program: {name: Row, sets: 1, reps: 2, kg: 30}}}
+- view: Start
+- advance: 3000
+- sim: InjectFault
+- expect: {in: [Fault, Stopped, Workout/Paused]}
+- sim: ClearFault
+- expect: {in: [Ready, Normal, Workout/Paused]}
+- {view: Resume, target: Workout}
+- advance: 3000
+- sim: Rep
+- sim: Rep
+- expect: {in: [Summary]}
+- view: Done
+# 5. the cable is pulled and plugged in again
+- sim: Unplug
+- expect: {in: [Disconnected], sim_in: [Unplugged]}
+- sim: PlugIn
+- advance: 1000
+- expect: {in: [Ready], sim_in: [Holding]}
+# Found by playing: after a disconnect the Machine stays in its safety stop (Stopped) until the
+# device reports estopReleased or cleared. Pressing and releasing the e-stop brings it back.
+- expect: {in: [Stopped]}
+- sim: PressEstop
+- sim: ReleaseEstop
+- expect: {in: [Normal]}

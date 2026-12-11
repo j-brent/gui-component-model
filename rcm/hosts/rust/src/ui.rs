@@ -18,6 +18,8 @@ pub const INK: Color32 = Color32::from_rgb(0x22, 0x16, 0x2a);
 pub const MUTED: Color32 = Color32::from_rgb(0x6b, 0x5a, 0x74);
 pub const PLACEHOLDER: Color32 = Color32::from_rgb(0x8a, 0x7a, 0x92);
 pub const ACCENT: Color32 = Color32::from_rgb(0x6d, 0x3f, 0x8f);
+/// Background of a simulator panel: the simulated environment, not part of the app.
+pub const SIM_BACKGROUND: Color32 = Color32::from_rgb(0xe6, 0xee, 0xeb);
 const RIM: Color32 = Color32::from_rgb(0x3a, 0x2a, 0x42);
 
 /// Text with a catalog variant: h2, h3, caption, or body (anything else).
@@ -102,10 +104,12 @@ pub fn centered_row(ui: &mut Ui, salt: &str, add: impl FnOnce(&mut Ui)) {
     });
 }
 
-/// The app: a host, a generated view, and a real-time clock that calls `advance`.
+/// The app: a host, a generated view, and a real-time clock that calls `advance`. With a
+/// simulator, its panel (generated from the simulator's own view) is shown at the right.
 pub struct App {
     host: Host,
     view: ViewFn,
+    sim_view: Option<ViewFn>,
     start: Option<f64>,
     clock_ms: i64,
     error: Option<String>,
@@ -113,7 +117,11 @@ pub struct App {
 
 impl App {
     pub fn new(host: Host, view: ViewFn) -> Self {
-        App { host, view, start: None, clock_ms: 0, error: None }
+        App { host, view, sim_view: None, start: None, clock_ms: 0, error: None }
+    }
+
+    pub fn with_sim(host: Host, view: ViewFn, sim_view: ViewFn) -> Self {
+        App { host, view, sim_view: Some(sim_view), start: None, clock_ms: 0, error: None }
     }
 
     fn check(&mut self, r: crate::engine::Res<()>) {
@@ -137,6 +145,17 @@ impl eframe::App for App {
         let r = self.host.pump();
         self.check(r);
         let mut sent = vec![];
+        let mut sim_sent = vec![];
+        if let Some(sim_view) = self.sim_view {
+            let frame = egui::Frame::central_panel(ui.style()).fill(SIM_BACKGROUND);
+            egui::Panel::right("simulator").exact_size(380.0).resizable(false).frame(frame).show(ui, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.add_space(16.0);
+                    sim_view(ui, self.host.sim_vm(), &mut sim_sent);
+                    ui.add_space(16.0);
+                });
+            });
+        }
         let frame = egui::Frame::central_panel(ui.style()).fill(BACKGROUND);
         egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -150,6 +169,13 @@ impl eframe::App for App {
         });
         for p in sent {
             let r = self.host.send_to(p.target, &p.event, &p.payload);
+            self.check(r);
+            let r = self.host.pump();
+            self.check(r);
+            ui.ctx().request_repaint();
+        }
+        for p in sim_sent {
+            let r = self.host.sim_send(&p.event, &p.payload);
             self.check(r);
             let r = self.host.pump();
             self.check(r);
@@ -169,19 +195,41 @@ fn setup(ctx: &egui::Context) {
 /// Opens a window running the app.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_native(title: &str, host: Host, view: ViewFn) -> eframe::Result {
+    run_native_app(title, [420.0, 680.0], App::new(host, view))
+}
+
+/// Opens a window running the app, with the simulator's panel at the right (live mode).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_native_with_sim(title: &str, host: Host, view: ViewFn, sim_view: ViewFn) -> eframe::Result {
+    run_native_app(title, [800.0, 680.0], App::with_sim(host, view, sim_view))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_native_app(title: &str, size: [f32; 2], app: App) -> eframe::Result {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([420.0, 680.0]).with_title(title),
+        viewport: egui::ViewportBuilder::default().with_inner_size(size).with_title(title),
         ..Default::default()
     };
     eframe::run_native(title, options, Box::new(move |cc| {
         setup(&cc.egui_ctx);
-        Ok(Box::new(App::new(host, view)))
+        Ok(Box::new(app))
     }))
 }
 
 /// Starts the app in the canvas with id `canvas_id` of the current web page.
 #[cfg(target_arch = "wasm32")]
 pub fn start_web(canvas_id: &'static str, host: Host, view: ViewFn) {
+    start_web_app(canvas_id, App::new(host, view));
+}
+
+/// Starts the app with the simulator's panel at the right (live mode) in the canvas `canvas_id`.
+#[cfg(target_arch = "wasm32")]
+pub fn start_web_with_sim(canvas_id: &'static str, host: Host, view: ViewFn, sim_view: ViewFn) {
+    start_web_app(canvas_id, App::with_sim(host, view, sim_view));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn start_web_app(canvas_id: &'static str, app: App) {
     use wasm_bindgen::JsCast;
     wasm_bindgen_futures::spawn_local(async move {
         let canvas = web_sys::window()
@@ -193,7 +241,7 @@ pub fn start_web(canvas_id: &'static str, host: Host, view: ViewFn) {
         let r = runner
             .start(canvas, eframe::WebOptions::default(), Box::new(move |cc| {
                 setup(&cc.egui_ctx);
-                Ok(Box::new(App::new(host, view)))
+                Ok(Box::new(app))
             }))
             .await;
         if let Err(e) = r {

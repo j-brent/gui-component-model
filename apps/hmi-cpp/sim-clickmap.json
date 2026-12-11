@@ -1,0 +1,68 @@
+[
+ {
+  "objectName": "sim.unplug",
+  "event": "Unplug",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.plugIn",
+  "event": "PlugIn",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.rep",
+  "event": "Rep",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.autoOn",
+  "event": "AutoOn",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.autoOff",
+  "event": "AutoOff",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.estopOn",
+  "event": "PressEstop",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.estopOff",
+  "event": "ReleaseEstop",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.faultOn",
+  "event": "InjectFault",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.faultOff",
+  "event": "ClearFault",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.offline",
+  "event": "GoOffline",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.online",
+  "event": "GoOnline",
+  "context": {},
+  "target": null
+ }
+]

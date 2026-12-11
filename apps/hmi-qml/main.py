@@ -8,4 +8,4 @@ sys.path.insert(0, str(HERE.parents[1]))          # the repository root, for the
 from rcm.hosts.qt_host import main  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main(spec=HERE / '../../specs/hmi/hmi.yaml', qml=HERE / "Main.qml", clickmap=HERE / "clickmap.json", argv=sys.argv[1:]))
+    sys.exit(main(spec=HERE / '../../specs/hmi/hmi.yaml', qml=HERE / "Main.qml", clickmap=HERE / "clickmap.json", argv=sys.argv[1:], sim=HERE / '../../specs/hmi/sim.yaml', sim_clickmap=HERE / "sim-clickmap.json"))

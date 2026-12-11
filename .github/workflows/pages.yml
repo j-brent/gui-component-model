@@ -1,7 +1,10 @@
-# Builds the generated C++/QML Mastermind app for WebAssembly and publishes it on GitHub Pages
-# together with the explainer (index.html and the files it fetches).
-# It also builds the generated Rust + egui app for the web.
-# Site layout: the repository files at the root, the apps under /mastermind-cpp/ and /mastermind-egui/.
+# Builds the generated C++/QML apps (Mastermind, touch HMI) for WebAssembly and publishes them on
+# GitHub Pages together with the explainer (index.html and the files it fetches).
+# It also builds the generated Rust + egui apps for the web.
+# The HMI apps are generated with --sim: they run the simulated environment (specs/hmi/sim.yaml)
+# next to the HMI, so they can be played without hardware.
+# Site layout: the repository files at the root, the apps under /mastermind-cpp/, /mastermind-egui/,
+# /hmi-cpp/ and /hmi-egui/.
 name: Pages
 
 on:
@@ -74,6 +77,19 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
           cmake --build "$RUNNER_TEMP/wasm"
 
+      - name: Regenerate apps/hmi-cpp (with the simulator)
+        run: |
+          python3 -m rcm gen-cpp specs/hmi/hmi.yaml neutral apps/hmi-cpp --sim specs/hmi/sim.yaml
+          git diff --stat -- apps/hmi-cpp
+
+      - name: Build the HMI for WebAssembly
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          bash "$RUNNER_TEMP/qt/$QT_VERSION/wasm_singlethread/bin/qt-cmake" \
+            -S apps/hmi-cpp -B "$RUNNER_TEMP/wasm-hmi" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
+          cmake --build "$RUNNER_TEMP/wasm-hmi"
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -90,6 +106,14 @@ jobs:
           cargo build --profile web --target wasm32-unknown-unknown
           wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/mastermind-egui.wasm
 
+      - name: Regenerate and build apps/hmi-egui (with the simulator) for the web
+        run: |
+          python3 -m rcm gen-egui specs/hmi/hmi.yaml neutral apps/hmi-egui --sim specs/hmi/sim.yaml
+          git diff --stat -- apps/hmi-egui
+          cd apps/hmi-egui
+          cargo build --profile web --target wasm32-unknown-unknown
+          wasm-bindgen --target web --no-typescript --out-dir web/pkg target/wasm32-unknown-unknown/web/hmi-egui.wasm
+
       - name: Assemble the site
         run: |
           mkdir -p _site/mastermind-cpp
@@ -100,7 +124,14 @@ jobs:
           mkdir -p _site/mastermind-egui
           cp -r apps/mastermind-egui/web/. _site/mastermind-egui/
           rm -rf _site/apps/mastermind-egui/target
-          ls -la _site _site/mastermind-cpp _site/mastermind-egui
+          mkdir -p _site/hmi-cpp
+          for f in hmi_app.html hmi_app.js hmi_app.wasm qtloader.js qtlogo.svg; do
+            cp "$RUNNER_TEMP/wasm-hmi/$f" _site/hmi-cpp/
+          done
+          mkdir -p _site/hmi-egui
+          cp -r apps/hmi-egui/web/. _site/hmi-egui/
+          rm -rf _site/apps/hmi-egui/target
+          ls -la _site _site/mastermind-cpp _site/mastermind-egui _site/hmi-cpp _site/hmi-egui
 
       - uses: actions/upload-pages-artifact@v3
         with:

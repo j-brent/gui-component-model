@@ -28,3 +28,15 @@ message Upload    { repeated SetLog results = 1; }
 message Persist   { repeated Batch outbox = 1; }
 message Telemetry { int32 force = 1; }
 message Finished  { repeated SetLog log = 1; }
+
+// Simulated environment (specs/hmi/sim.yaml): not part of the HMI. Live apps run it next to the
+// Machine, connected through a loopback, so the HMI can be played without hardware or servers.
+// It sends and receives the port messages above.
+message SimData {
+  int32 kg = 1;                // load set by the HMI
+  int32 reps = 2;              // reps done since the app started
+  int32 uploads = 3;           // uploads the stub backend accepted
+  int32 sets_uploaded = 4;     // sets in those uploads
+  int32 batches_on_disk = 5;   // batches in the last persisted outbox
+  int32 phase = 6;             // 0..3, varies the simulated force from rep to rep
+}

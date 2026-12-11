@@ -1,7 +1,8 @@
-//! The host around an engine (written once): port adapters, the view-model, and headless replay.
+//! The host around an engine (written once): port adapters, the loopback to a simulator
+//! component, the view-model, and headless replay.
 //! The Rust counterpart of rcm/hosts/cpp/host.cpp without Qt.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
@@ -48,14 +49,57 @@ pub struct Host {
     adapters: BTreeMap<String, Adapter>,
     live: bool,
     seen: usize,
-    pending: VecDeque<(String, String, Value)>,
+    /// Port events waiting for delivery: (to the simulator?, port, event, payload).
+    pending: VecDeque<(bool, String, String, Value)>,
     vm: Value,
+    sim: Option<Box<dyn Machine>>,
+    loop_ports: BTreeSet<String>,
+    sim_seen: usize,
+    sim_vm: Value,
+    /// "port.cmd" of commands that had neither a simulator nor an adapter.
+    pub dropped: Vec<String>,
 }
 
 impl Host {
     /// `live`: commands go to the adapters. In replay the script supplies port events instead.
     pub fn new(engine: Box<dyn Machine>, adapters: BTreeMap<String, Adapter>, live: bool) -> Self {
-        let mut h = Host { engine, adapters, live, seen: 0, pending: VecDeque::new(), vm: Value::Null };
+        let mut h = Host {
+            engine,
+            adapters,
+            live,
+            seen: 0,
+            pending: VecDeque::new(),
+            vm: Value::Null,
+            sim: None,
+            loop_ports: BTreeSet::new(),
+            sim_seen: 0,
+            sim_vm: Value::Null,
+            dropped: vec![],
+        };
+        h.after();
+        h
+    }
+
+    /// Live mode with a simulator component, wired as in rcm/loopback.py: commands on the
+    /// simulator's ports (`loop_ports`) go to the other component as port events of the same
+    /// name; the app's other commands go to its adapters. One first-in-first-out queue; the
+    /// app's commands are collected first, then the simulator's; time passes in slices of at
+    /// most 50 ms, the app's timers first.
+    pub fn with_sim(engine: Box<dyn Machine>, sim: Box<dyn Machine>, loop_ports: &[&str],
+                    adapters: BTreeMap<String, Adapter>) -> Self {
+        let mut h = Host {
+            engine,
+            adapters,
+            live: true,
+            seen: 0,
+            pending: VecDeque::new(),
+            vm: Value::Null,
+            sim: Some(sim),
+            loop_ports: loop_ports.iter().map(|p| p.to_string()).collect(),
+            sim_seen: 0,
+            sim_vm: Value::Null,
+            dropped: vec![],
+        };
         h.after();
         h
     }
@@ -64,8 +108,21 @@ impl Host {
         &self.vm
     }
 
+    /// The simulator's view-model (Null without a simulator).
+    pub fn sim_vm(&self) -> &Value {
+        &self.sim_vm
+    }
+
+    pub fn has_sim(&self) -> bool {
+        self.sim.is_some()
+    }
+
     pub fn trace(&self) -> &[Value] {
         self.engine.trace()
+    }
+
+    pub fn sim_trace(&self) -> &[Value] {
+        self.sim.as_ref().map(|s| s.trace()).unwrap_or(&[])
     }
 
     pub fn has_timers(&self) -> bool {
@@ -84,6 +141,16 @@ impl Host {
         r
     }
 
+    /// A button of the simulation panel.
+    pub fn sim_send(&mut self, name: &str, payload: &Value) -> Res<()> {
+        let r = match self.sim.as_mut() {
+            Some(s) => s.send(name, payload, "view"),
+            None => Err(Error("no simulator".into())),
+        };
+        self.after();
+        r
+    }
+
     pub fn port_event(&mut self, port: &str, ev: &str, payload: &Value) -> Res<()> {
         let r = self.engine.send(&format!("{port}.{ev}"), payload, &format!("port:{port}"));
         self.after();
@@ -91,37 +158,85 @@ impl Host {
     }
 
     pub fn advance(&mut self, ms: i64) -> Res<()> {
-        let r = self.engine.advance(ms);
-        self.after();
-        r
+        if self.sim.is_none() {
+            let r = self.engine.advance(ms);
+            self.after();
+            return r;
+        }
+        let mut left = ms;
+        while left > 0 {
+            let k = left.min(50);
+            self.engine.advance(k)?;
+            if let Some(s) = self.sim.as_mut() {
+                s.advance(k)?;
+            }
+            left -= k;
+            self.after();
+            self.pump()?;
+        }
+        Ok(())
     }
 
-    /// Port events produced by adapters are delivered later, one by one, like a queued signal.
+    /// Port events produced by adapters (or by the simulator) are delivered later, one by
+    /// one, like a queued signal.
     pub fn pump(&mut self) -> Res<()> {
-        for _ in 0..1000 {
-            let Some((port, ev, payload)) = self.pending.pop_front() else { return Ok(()) };
-            self.port_event(&port, &ev, &payload)?;
+        for _ in 0..10000 {
+            let Some((to_sim, port, ev, payload)) = self.pending.pop_front() else { return Ok(()) };
+            let (name, src) = (format!("{port}.{ev}"), format!("port:{port}"));
+            let r = match (to_sim, self.sim.as_mut()) {
+                (true, Some(s)) => s.send(&name, &payload, &src),
+                _ => self.engine.send(&name, &payload, &src),
+            };
+            self.after();
+            r?;
         }
         Err(Error("port events do not settle".into()))
     }
 
     fn after(&mut self) {
-        let fresh: Vec<Value> = self.engine.trace()[self.seen..].to_vec();
-        self.seen = self.engine.trace().len();
         self.vm = self.engine.view_model();
+        if let Some(s) = &self.sim {
+            self.sim_vm = s.view_model();
+        }
         if !self.live {
+            self.seen = self.engine.trace().len();
             return;
         }
+        let fresh: Vec<Value> = self.engine.trace()[self.seen..].to_vec();
+        self.seen = self.engine.trace().len();
         for step in fresh {
             for c in step["commands"].as_array().into_iter().flatten() {
                 let port = c["port"].as_str().unwrap_or_default().to_string();
+                let cmd = c["cmd"].as_str().unwrap_or_default().to_string();
+                if self.sim.is_some() && self.loop_ports.contains(&port) {
+                    self.pending.push_back((true, port, cmd, c["payload"].clone()));
+                    continue;
+                }
                 match self.adapters.get_mut(&port) {
                     Some(a) => {
-                        for (ev, payload) in a(c["cmd"].as_str().unwrap_or_default(), &c["payload"]) {
-                            self.pending.push_back((port.clone(), ev, payload));
+                        for (ev, payload) in a(&cmd, &c["payload"]) {
+                            self.pending.push_back((false, port.clone(), ev, payload));
                         }
                     }
-                    None => eprintln!("[host] no adapter for port {port}"),
+                    None => {
+                        eprintln!("[host] no adapter for port {port}; command {cmd} dropped");
+                        self.dropped.push(format!("{port}.{cmd}"));
+                    }
+                }
+            }
+        }
+        let Some(sim) = &self.sim else { return };
+        let fresh: Vec<Value> = sim.trace()[self.sim_seen..].to_vec();
+        self.sim_seen = sim.trace().len();
+        for step in fresh {
+            for c in step["commands"].as_array().into_iter().flatten() {
+                let port = c["port"].as_str().unwrap_or_default().to_string();
+                let cmd = c["cmd"].as_str().unwrap_or_default().to_string();
+                if self.loop_ports.contains(&port) {
+                    self.pending.push_back((false, port, cmd, c["payload"].clone()));
+                } else {
+                    eprintln!("[host] the simulator sent {port}.{cmd}, which is not a looped port");
+                    self.dropped.push(format!("{port}.{cmd}"));
                 }
             }
         }
@@ -205,6 +320,108 @@ pub fn replay(host: &mut Host, buttons: &[Button], script: &Value) -> Res<Vec<St
         }
     }
     Ok(problems)
+}
+
+/// Plays a live script against the simulator (the JSON form of specs/*/live/*.yaml): `view`
+/// presses a button of the app's view, `sim` a button of the simulation panel (both must be
+/// enabled), `advance` lets time pass; after each step the port events are delivered.
+pub fn live_script(host: &mut Host, buttons: &[Button], sim_buttons: &[Button], script: &Value) -> Res<Vec<String>> {
+    let mut problems = vec![];
+    let empty = json!({});
+    host.pump()?;
+    for (i, st) in script.as_array().into_iter().flatten().enumerate() {
+        let ctx = st.get("with").filter(|v| !v.is_null()).unwrap_or(&empty);
+        for (key, table, is_sim) in [("view", buttons, false), ("sim", sim_buttons, true)] {
+            let Some(ev) = st.get(key).and_then(Value::as_str) else { continue };
+            let btn = table.iter().rfind(|b| b.top_level && b.event == ev && &b.literal_context() == ctx);
+            let vm = if is_sim { host.sim_vm().clone() } else { host.vm().clone() };
+            match btn {
+                Some(b) if b.enabled(b.scope(&vm), None) => {
+                    let payload = b.payload(b.scope(&vm), None);
+                    if is_sim {
+                        host.sim_send(b.event, &payload)?;
+                    } else {
+                        host.send_to(b.target, b.event, &payload)?;
+                    }
+                }
+                Some(b) => problems.push(format!("script step {i}: button {} is disabled", b.id)),
+                None => problems.push(format!("script step {i}: no button sends {ev} {ctx}")),
+            }
+        }
+        if let Some(ms) = st.get("advance").and_then(Value::as_i64) {
+            host.advance(ms)?;
+        }
+        host.pump()?;
+    }
+    Ok(problems)
+}
+
+/// Command line of a generated app with a simulator: `--live-script SCRIPT.json --trace-out
+/// APP.jsonl --sim-trace-out SIM.jsonl` plays a live script headless and returns the exit code;
+/// any other options go to [`run_cli`].
+pub fn run_cli_with_sim(
+    args: &[String],
+    make_host: impl FnOnce() -> Res<Host>,
+    make_engine: impl FnOnce() -> Res<Box<dyn Machine>>,
+    adapters: impl FnOnce() -> BTreeMap<String, Adapter>,
+    buttons: &[Button],
+    sim_buttons: &[Button],
+) -> Option<i32> {
+    let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+    let Some(path) = opt("--live-script") else { return run_cli(args, make_engine, adapters, buttons) };
+    let run = || -> Result<Vec<String>, String> {
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+        let script: Value = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let mut host = make_host().map_err(|e| e.0)?;
+        let res = live_script(&mut host, buttons, sim_buttons, &script);
+        for (key, trace) in [("--trace-out", host.trace()), ("--sim-trace-out", host.sim_trace())] {
+            if let Some(out) = opt(key) {
+                let lines: String = trace.iter().map(|s| format!("{s}\n")).collect();
+                std::fs::write(&out, lines).map_err(|e| format!("{out}: {e}"))?;
+            }
+        }
+        let mut p = res.map_err(|e| e.0)?;
+        p.extend(host.dropped.iter().map(|d| format!("no simulator or adapter for {d}")));
+        Ok(p)
+    };
+    Some(match run() {
+        Ok(p) if p.is_empty() => {
+            println!("live script: played");
+            0
+        }
+        Ok(p) => {
+            for x in p {
+                eprintln!("{x}");
+            }
+            1
+        }
+        Err(e) => {
+            eprintln!("live script failed: {e}");
+            2
+        }
+    })
+}
+
+/// `--live-after SCRIPT.json`: play a live script against the simulator, then return the host so
+/// the app opens its window in that state, still live (used for screenshots). None when the
+/// option is absent.
+pub fn live_after(
+    args: &[String],
+    make_host: impl FnOnce() -> Res<Host>,
+    buttons: &[Button],
+    sim_buttons: &[Button],
+) -> Option<Res<Host>> {
+    let path = args.iter().position(|a| a == "--live-after").and_then(|i| args.get(i + 1))?;
+    Some((|| {
+        let text = std::fs::read_to_string(path).map_err(|e| Error(format!("{path}: {e}")))?;
+        let script: Value = serde_json::from_str(&text).map_err(|e| Error(format!("{path}: {e}")))?;
+        let mut host = make_host()?;
+        let problems = live_script(&mut host, buttons, sim_buttons, &script)?;
+        if !problems.is_empty() {
+            return Err(Error(problems.join("; ")));
+        }
+        Ok(host)
+    })())
 }
 
 /// `--show-after SCRIPT.json`: play a script without adapters, then return the host so the app

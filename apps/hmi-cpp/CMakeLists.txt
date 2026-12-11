@@ -35,6 +35,7 @@ qt_add_executable(hmi_app
     main.cpp
     generated/machine_spec.cpp
     generated/workout_spec.cpp
+    generated/sim_spec.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../specs/hmi/native/hmi.cpp
     ${RCM_HOST}/engine.cpp
     ${RCM_HOST}/host.cpp
@@ -42,6 +43,6 @@ qt_add_executable(hmi_app
     ${PROTO_SRCS})
 # The views are compiled in as resources (WebAssembly has no file system): loaded as qrc:/Main.qml;
 # the views of nested components sit next to it, so Main.qml finds them as types.
-qt_add_resources(hmi_app view PREFIX / FILES Main.qml WorkoutView.qml)
+qt_add_resources(hmi_app view PREFIX / FILES Main.qml WorkoutView.qml SimView.qml)
 target_include_directories(hmi_app PRIVATE ${RCM_HOST} ${CMAKE_CURRENT_BINARY_DIR} generated)
 target_link_libraries(hmi_app PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml protobuf::libprotobuf)

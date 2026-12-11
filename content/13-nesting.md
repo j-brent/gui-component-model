@@ -40,4 +40,31 @@ Every replay clicks the generated buttons, including the Workout's own buttons i
 
 **Small differences that do not show in traces:** C++ and Rust pass payload-function results as typed messages, while Python passes plain dictionaries. The only visible effect is that the view-model's `props` lists every field with its default value.
 
-**Not yet:** none of the HMI's ports (Device, Backend, Net, Storage) has an adapter. A live app therefore stays at "Device: connecting…" until something answers. A simulated device adapter is the natural next step before putting the HMI on the Pages site.
+## Playing it live: a simulated environment
+
+![Live, Python + QML: two reps done, the third is due](docs/screens/hmi-qml-live-set.png) ![Live, C++ + QML: a device fault during a set](docs/screens/hmi-cpp-live-fault.png) ![Live, Rust + egui: offline, the results will be saved](docs/screens/hmi-rust-live-offline.png)
+
+*The live apps: the HMI on the left, the simulation panel on the right. Play it in the browser: [C++ + QML](https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html) · [Rust + egui](https://j-brent.github.io/gui-component-model/hmi-egui/).*
+
+The HMI reaches the training machine, the backend, the network and the storage only through its four ports. To play it without any of them, the live apps run a second component next to it: **Sim**, the simulated environment (`specs/hmi/sim.yaml`). It is written in the same notation as the HMI: a statechart with seven parallel regions (cable, auto reps, e-stop button, health, server, network, disk), a small record (load, rep count, uploads), five functions with CEL bodies, and its own neutral view, the simulation panel.
+
+Sim's ports **mirror** the Machine's. A command the Machine (or its Workout) sends on a port arrives at Sim as an event with the same name, and a command Sim sends arrives at the Machine as a port event. For example, when the countdown ends the Workout sends `Device.engage`; Sim moves from Holding to Moving and sends `Device.moving`. Pressing *Do a rep* in the panel sends `Device.telemetry` and `Device.repDone`. The stub backend signs in the demo user 0.7 s after `Backend.login`; *Go offline* sends `Net.offline`.
+
+| Part | Where it lives | Generated or written by hand |
+|---|---|---|
+| Sim's statechart and functions | `specs/hmi/sim.yaml` | Generated for C++ and Rust, interpreted in Python, like any component |
+| The simulation panel | `specs/hmi/views/sim.view.json` | Generated: `SimView.qml` (both QML targets), `sim_view.rs` (egui) |
+| The check that the ports mirror each other, with the same message types | `rcm/loopback.py` | Written once; every generator runs it |
+| **The loopback** | `rcm/loopback.py` (reference), `rcm/hosts/qt_host.py`, `rcm/hosts/cpp/host.cpp` (`Wiring`), `rcm/hosts/rust/src/host.rs` (`Host::with_sim`) | Host code, written once per host. It knows no port or event names. |
+| The panel next to the HMI | `rcm/gen_qml.py`, `rcm/gen_egui.py` | Written once per generator; used when an app is generated with `--sim` |
+
+The loopback is small, but its order is fixed so that every target produces the same traces: one first-in-first-out queue of port events; after each step the Machine's new commands are collected before Sim's; time passes in slices of at most 50 ms, the Machine's timers first.
+
+**Replays do not use Sim.** The conformance scripts still supply every port event, and all five HMI golden traces still match on all three targets.
+
+**Live conformance.** `specs/hmi/live/play.yaml` plays a whole session the way a person would: sign in, two sets (by hand, then with auto reps), rest, summary, upload; then an emergency stop, an offline upload, a device fault and a pulled cable. `tests/test_live_sim.py` plays it through the buttons of the HMI and of the panel on all three targets. The Machine's trace (69 steps) and Sim's trace (54 steps) are the same on every target as in the Python reference.
+
+**What playing found.** Two things about the HMI spec, neither visible in the golden traces:
+
+- After the cable is pulled and plugged in again, the Machine stays in its safety stop, because only `estopReleased` or `cleared` lead back to Normal. Start stays disabled. In the panel, press and release the e-stop to recover; a real device would have to report its state after connecting.
+- When the network returns, the Machine uploads the saved results and empties its outbox, but it does not save the empty outbox. Storage still holds a batch that was already uploaded (the panel shows "outbox saved with 1 batches").

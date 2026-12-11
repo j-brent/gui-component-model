@@ -1,0 +1,124 @@
+# Notation v0.2 — simulated environment for the touch HMI (hmi.yaml). Types: hmi.proto.
+component: Sim
+doc: >
+  Stands in for everything outside the HMI: a training machine behind the Device port, a stub
+  backend, the network and the local storage. Its ports mirror the Machine's: every command the
+  Machine (or its Workout) sends on a port arrives here as an event of the same name, and every
+  command this component emits arrives at the Machine as a port event. A live app connects the
+  two with a generic loopback in its host. Replays and golden traces do not use it.
+
+types: {proto: hmi.proto, package: hmi, record: SimData}
+
+data: {kg: 0, reps: 0, phase: 0, uploads: 0, sets_uploaded: 0, batches_on_disk: 0}
+
+events:                        # buttons of the simulation panel
+  Rep:          Empty
+  AutoOn:       Empty
+  AutoOff:      Empty
+  PressEstop:   Empty
+  ReleaseEstop: Empty
+  InjectFault:  Empty
+  ClearFault:   Empty
+  Unplug:       Empty
+  PlugIn:       Empty
+  GoOffline:    Empty
+  GoOnline:     Empty
+
+internal: [autoRep]
+
+ports:                         # the Machine's ports, seen from the other side
+  Device:
+    events:   {connect: Empty, setLoad: SetLoad, engage: Empty, release: Empty}
+    commands: {connected: Empty, disconnected: Empty, moving: Empty, stopped: Empty, fault: Fault, cleared: Empty,
+               estop: Empty, estopReleased: Empty, telemetry: Telemetry, repDone: Empty}
+  Backend:
+    events:   {login: SignIn, upload: Upload}
+    commands: {loggedIn: LoggedIn, loginFailed: Empty}
+  Net:
+    commands: {online: Empty, offline: Empty}
+  Storage:
+    events:   {persist: Persist}
+
+functions:
+  storeLoad:   {kind: action, in: {ev: SetLoad}, contract: "kg := ev.kg", cel: '{"kg": ev.kg}'}
+  force:       {kind: payload, in: {d: SimData}, out: Telemetry, contract: "-> {force: a peak force that grows with the load and varies from rep to rep}",
+                cel: '{"force": d.kg * 9 + 13 * d.phase}'}
+  countRep:    {kind: action, in: {d: SimData}, contract: "reps += 1; phase := (phase + 1) mod 4",
+                cel: '{"reps": d.reps + 1, "phase": d.phase >= 3 ? 0 : d.phase + 1}'}
+  acceptUpload: {kind: action, in: {d: SimData, ev: Upload}, contract: "uploads += 1; sets_uploaded += the number of sets",
+                 cel: '{"uploads": d.uploads + 1, "sets_uploaded": d.sets_uploaded + size(ev.results)}'}
+  storeOutbox: {kind: action, in: {ev: Persist}, contract: "batches_on_disk := the number of batches", cel: '{"batches_on_disk": size(ev.outbox)}'}
+
+views:
+  neutral: views/sim.view.json
+
+root:
+  parallel: true
+  states:
+    Cable:                     # the link to the training machine
+      initial: Waiting
+      states:
+        Waiting:               # until the HMI asks to connect
+          on: {Device.connect: {to: Connecting}}
+        Connecting:
+          after: {ms: 800, do: {emit: Device.connected}, to: Linked}
+        Linked:
+          initial: Holding
+          on:
+            Device.setLoad: {do: storeLoad}
+            Unplug:         {do: {emit: Device.disconnected}, to: Unplugged}
+          states:
+            Holding:
+              on: {Device.engage: {do: {emit: Device.moving}, to: Moving}}
+            Moving:
+              on:
+                Device.release: {do: {emit: Device.stopped}, to: Holding}
+                Rep:            {do: [{emit: Device.telemetry, with: force}, {emit: Device.repDone}, countRep]}
+                autoRep:        {do: [{emit: Device.telemetry, with: force}, {emit: Device.repDone}, countRep]}
+        Unplugged:
+          on: {PlugIn: {to: Connecting}}
+
+    AutoReps:                  # a rep every 1.5 s while the motor moves
+      initial: Manual
+      states:
+        Manual:
+          on: {AutoOn: {to: Automatic}}
+        Automatic:
+          after: {ms: 1500, do: {raise: autoRep}, to: Automatic}
+          on: {AutoOff: {to: Manual}}
+
+    EstopButton:
+      initial: Released
+      states:
+        Released:
+          on: {PressEstop: {if: {in: Linked}, do: {emit: Device.estop}, to: Pressed}}
+        Pressed:
+          on: {ReleaseEstop: {do: {emit: Device.estopReleased}, to: Released}}
+
+    Health:
+      initial: Healthy
+      states:
+        Healthy:
+          on: {InjectFault: {if: {in: Linked}, do: {emit: Device.fault, with: {code: 17}}, to: Faulted}}
+        Faulted:
+          on: {ClearFault: {if: {in: Linked}, do: {emit: Device.cleared}, to: Healthy}}
+
+    Server:                    # the stub backend
+      initial: Idle
+      on: {Backend.upload: {do: acceptUpload}}
+      states:
+        Idle:
+          on: {Backend.login: {to: Authenticating}}
+        Authenticating:
+          after: {ms: 700, do: {emit: Backend.loggedIn, with: {user: {name: Alex}}}, to: Idle}
+
+    Network:
+      initial: Up
+      states:
+        Up:
+          on: {GoOffline: {do: {emit: Net.offline}, to: Down}}
+        Down:
+          on: {GoOnline: {do: {emit: Net.online}, to: Up}}
+
+    Disk:
+      on: {Storage.persist: {do: storeOutbox}}

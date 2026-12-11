@@ -8,6 +8,10 @@
   python -m rcm gen-qml SPEC.yaml VIEW OUT_DIR       generate a Python + QML app from a view
   python -m rcm gen-cpp SPEC.yaml VIEW OUT_DIR       generate a C++/QML app (CMake project)
   python -m rcm gen-egui SPEC.yaml VIEW OUT_DIR      generate a Rust + egui app (Cargo project)
+      [--sim SIM.yaml]                              ... with a simulator component looped to the app's
+                                                    ports in live mode, and its panel (rcm/loopback.py)
+  python -m rcm live   SPEC.yaml SIM.yaml SCRIPT.yaml
+                                                    play a live script against the simulator, print both traces
   python -m rcm preview SPEC.yaml SCRIPT.yaml OUT.json
                                                     record the view-model after every step
 """
@@ -81,6 +85,11 @@ def main(argv):
     cmd, *args = argv or ["all"]
     update = "--update" in args
     args = [a for a in args if a != "--update"]
+    sim = None
+    if "--sim" in args:
+        i = args.index("--sim")
+        sim = args[i + 1]
+        args = args[:i] + args[i + 2:]
     if cmd == "check":
         d = ComponentDef(args[0])
         print("\n".join(tree(d)))
@@ -98,12 +107,12 @@ def main(argv):
         return 1 if bad else 0
     if cmd == "gen-qml":
         from .gen_qml import generate
-        out = generate(args[0], args[1], args[2])
-        print(f"generated {out}/Main.qml, main.py, clickmap.json")
+        out = generate(args[0], args[1], args[2], sim=sim)
+        print(f"generated {out}/Main.qml, main.py, clickmap.json" + (", the simulator panel" if sim else ""))
         return 0
     if cmd == "gen-cpp":
         from .gen_cpp import generate
-        out, report, native = generate(args[0], args[1], args[2])
+        out, report, native = generate(args[0], args[1], args[2], sim=sim)
         print(f"generated {out}")
         for name, how in report:
             print(f"  {name:<14} {how}")
@@ -112,7 +121,7 @@ def main(argv):
         return 0
     if cmd == "gen-egui":
         from .gen_egui import generate
-        out, report, native, notes = generate(args[0], args[1], args[2])
+        out, report, native, notes = generate(args[0], args[1], args[2], sim=sim)
         print(f"generated {out}")
         for name, how in report:
             print(f"  {name:<14} {how}")
@@ -126,6 +135,16 @@ def main(argv):
         n = preview(args[0], args[1], args[2])
         print(f"{n} frames written to {args[2]}")
         return 0
+    if cmd == "live":
+        from .loopback import run_live
+        app, simt, fails = run_live(args[0], args[1], args[2])
+        for s in app:
+            print("app " + json.dumps(s, sort_keys=True))
+        for s in simt:
+            print("sim " + json.dumps(s, sort_keys=True))
+        print("\n".join(fails), file=sys.stderr)
+        print(f"{'FAIL' if fails else 'ok'}: {len(app)} app steps, {len(simt)} simulator steps", file=sys.stderr)
+        return 1 if fails else 0
     if cmd == "run":
         trace, fails = run(args[0], args[1])
         for s in trace:

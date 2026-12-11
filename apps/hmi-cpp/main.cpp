@@ -3,6 +3,7 @@
 #include "host.hpp"
 
 namespace machine { rcm::Spec build_spec(); }
+namespace sim { rcm::Spec build_spec(); }
 
 int main(int argc, char** argv) {
     std::map<std::string, rcm::Adapter> adapters;
@@ -18,5 +19,7 @@ int main(int argc, char** argv) {
         }
         return out;
     };
-    return rcm::runApp(argc, argv, machine::build_spec(), adapters, "qrc:/Main.qml");
+    // Live mode: the simulator Sim (sim.yaml) plays these ports, through the loopback.
+    rcm::Simulator simulator{sim::build_spec(), {"Backend", "Device", "Net", "Storage"}};
+    return rcm::runApp(argc, argv, machine::build_spec(), adapters, "qrc:/Main.qml", std::move(simulator));
 }

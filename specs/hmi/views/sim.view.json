@@ -1,0 +1,421 @@
+{
+ "$comment": "Neutral view for the Sim component: the simulation panel shown next to the HMI in live apps (A2UI-shaped; see content/08-views.md).",
+ "component": "Sim",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "note",
+    "device",
+    "cableRow",
+    "motorRow",
+    "safetyRow",
+    "netTitle",
+    "netRow",
+    "backend",
+    "disk"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Simulated environment"
+  },
+  {
+   "id": "note",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Plays the machine, the backend and the network."
+  },
+  {
+   "id": "device",
+   "component": "Row",
+   "children": [
+    "sWaiting",
+    "sConnecting",
+    "sHolding",
+    "sMoving",
+    "sUnplugged",
+    "sFault",
+    "sEstop"
+   ]
+  },
+  {
+   "id": "sWaiting",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Machine: waiting for the HMI",
+   "visible": {
+    "@path": "/state/Waiting"
+   }
+  },
+  {
+   "id": "sConnecting",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Machine: connecting\u2026",
+   "visible": {
+    "@path": "/state/Connecting"
+   }
+  },
+  {
+   "id": "sHolding",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Machine: holding ${/data/kg} kg",
+   "visible": {
+    "@path": "/state/Holding"
+   }
+  },
+  {
+   "id": "sMoving",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Machine: moving ${/data/kg} kg",
+   "visible": {
+    "@path": "/state/Moving"
+   }
+  },
+  {
+   "id": "sUnplugged",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Machine: unplugged",
+   "visible": {
+    "@path": "/state/Unplugged"
+   }
+  },
+  {
+   "id": "sFault",
+   "component": "Text",
+   "variant": "caption",
+   "text": "\u00b7 fault",
+   "visible": {
+    "@path": "/state/Faulted"
+   }
+  },
+  {
+   "id": "sEstop",
+   "component": "Text",
+   "variant": "caption",
+   "text": "\u00b7 e-stop pressed",
+   "visible": {
+    "@path": "/state/Pressed"
+   }
+  },
+  {
+   "id": "motorRow",
+   "component": "Row",
+   "children": [
+    "rep",
+    "autoOn",
+    "autoOff"
+   ]
+  },
+  {
+   "id": "rep",
+   "component": "Button",
+   "child": "repL",
+   "action": {
+    "event": {
+     "name": "Rep"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Rep"
+    }
+   ],
+   "variant": "primary"
+  },
+  {
+   "id": "repL",
+   "component": "Text",
+   "text": "Do a rep"
+  },
+  {
+   "id": "autoOn",
+   "component": "Button",
+   "child": "autoOnL",
+   "action": {
+    "event": {
+     "name": "AutoOn"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/AutoOn"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Manual"
+   }
+  },
+  {
+   "id": "autoOnL",
+   "component": "Text",
+   "text": "Auto reps: off"
+  },
+  {
+   "id": "autoOff",
+   "component": "Button",
+   "child": "autoOffL",
+   "action": {
+    "event": {
+     "name": "AutoOff"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/AutoOff"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Automatic"
+   }
+  },
+  {
+   "id": "autoOffL",
+   "component": "Text",
+   "text": "Auto reps: on"
+  },
+  {
+   "id": "safetyRow",
+   "component": "Row",
+   "children": [
+    "estopOn",
+    "estopOff",
+    "faultOn",
+    "faultOff"
+   ]
+  },
+  {
+   "id": "estopOn",
+   "component": "Button",
+   "child": "estopOnL",
+   "action": {
+    "event": {
+     "name": "PressEstop"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/PressEstop"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Released"
+   }
+  },
+  {
+   "id": "estopOnL",
+   "component": "Text",
+   "text": "Press e-stop"
+  },
+  {
+   "id": "estopOff",
+   "component": "Button",
+   "child": "estopOffL",
+   "action": {
+    "event": {
+     "name": "ReleaseEstop"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/ReleaseEstop"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Pressed"
+   }
+  },
+  {
+   "id": "estopOffL",
+   "component": "Text",
+   "text": "Release e-stop"
+  },
+  {
+   "id": "faultOn",
+   "component": "Button",
+   "child": "faultOnL",
+   "action": {
+    "event": {
+     "name": "InjectFault"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/InjectFault"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Healthy"
+   }
+  },
+  {
+   "id": "faultOnL",
+   "component": "Text",
+   "text": "Fault"
+  },
+  {
+   "id": "faultOff",
+   "component": "Button",
+   "child": "faultOffL",
+   "action": {
+    "event": {
+     "name": "ClearFault"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/ClearFault"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Faulted"
+   }
+  },
+  {
+   "id": "faultOffL",
+   "component": "Text",
+   "text": "Clear fault"
+  },
+  {
+   "id": "cableRow",
+   "component": "Row",
+   "children": [
+    "unplug",
+    "plugIn"
+   ]
+  },
+  {
+   "id": "unplug",
+   "component": "Button",
+   "child": "unplugL",
+   "action": {
+    "event": {
+     "name": "Unplug"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Unplug"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Linked"
+   }
+  },
+  {
+   "id": "unplugL",
+   "component": "Text",
+   "text": "Disconnect"
+  },
+  {
+   "id": "plugIn",
+   "component": "Button",
+   "child": "plugInL",
+   "action": {
+    "event": {
+     "name": "PlugIn"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/PlugIn"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Unplugged"
+   }
+  },
+  {
+   "id": "plugInL",
+   "component": "Text",
+   "text": "Reconnect"
+  },
+  {
+   "id": "netTitle",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Network"
+  },
+  {
+   "id": "netRow",
+   "component": "Row",
+   "children": [
+    "offline",
+    "online"
+   ]
+  },
+  {
+   "id": "offline",
+   "component": "Button",
+   "child": "offlineL",
+   "action": {
+    "event": {
+     "name": "GoOffline"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/GoOffline"
+    }
+   ],
+   "visible": {
+    "@path": "/state/Up"
+   }
+  },
+  {
+   "id": "offlineL",
+   "component": "Text",
+   "text": "Go offline"
+  },
+  {
+   "id": "online",
+   "component": "Button",
+   "child": "onlineL",
+   "action": {
+    "event": {
+     "name": "GoOnline"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/GoOnline"
+    }
+   ],
+   "variant": "primary",
+   "visible": {
+    "@path": "/state/Down"
+   }
+  },
+  {
+   "id": "onlineL",
+   "component": "Text",
+   "text": "Go online"
+  },
+  {
+   "id": "backend",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Backend: ${/data/uploads} uploads, ${/data/sets_uploaded} sets"
+  },
+  {
+   "id": "disk",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Storage: outbox saved with ${/data/batches_on_disk} batches"
+  }
+ ]
+}

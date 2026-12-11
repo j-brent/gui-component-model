@@ -11,12 +11,13 @@
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QUrl>
+#include <algorithm>
 #include <iostream>
+#include <memory>
 
 namespace rcm {
 
-Bridge::Bridge(Engine& engine, std::map<std::string, Adapter> adapters, bool livePorts)
-    : engine_(engine), adapters_(std::move(adapters)), live_(livePorts) {
+Bridge::Bridge(Engine& engine) : engine_(engine) {
     vm_ = engine_.viewModel().toVariantMap();
 }
 
@@ -37,22 +38,76 @@ void Bridge::portEvent(const std::string& port, const std::string& ev, const QJs
 
 void Bridge::advance(int ms) { engine_.advance(ms); after(); }
 
-void Bridge::after() {
-    const auto& tr = engine_.trace();
-    std::vector<QJsonObject> fresh(tr.begin() + seen_, tr.end());
-    seen_ = tr.size();
+void Bridge::refresh() {
     vm_ = engine_.viewModel().toVariantMap();
     emit vmChanged();
-    if (!live_) return;
-    for (auto& step : fresh)
-        for (auto c : step.value("commands").toArray()) {
-            auto cmd = c.toObject();
-            std::string port = cmd.value("port").toString().toStdString();
-            auto it = adapters_.find(port);
-            if (it == adapters_.end()) { std::cerr << "[host] no adapter for port " << port << "\n"; continue; }
-            for (auto& [ev, payload] : it->second(cmd.value("cmd").toString().toStdString(), cmd.value("payload").toObject()))
-                QTimer::singleShot(0, this, [this, port, ev = ev, payload = payload] { portEvent(port, ev, payload); });
-        }
+}
+
+void Bridge::after() {
+    refresh();
+    if (!wiring) return;
+    wiring->collect();
+    // deliver later, so the current step finishes first (run to completion)
+    if (autoPump) QTimer::singleShot(0, this, [w = wiring] { w->pump(); });
+}
+
+Wiring::Wiring(Bridge& app, Bridge* sim, std::set<std::string> loopPorts, std::map<std::string, Adapter> adapters)
+    : ports_(std::move(loopPorts)), adapters_(std::move(adapters)) {
+    bridges_.push_back(&app);
+    if (sim) bridges_.push_back(sim);
+    for (auto* b : bridges_) { seen_[b] = 0; b->wiring = this; }
+    collect();
+}
+
+void Wiring::collect() {
+    for (auto* b : bridges_) {
+        const auto& tr = b->engine().trace();
+        std::vector<QJsonObject> fresh(tr.begin() + seen_[b], tr.end());
+        seen_[b] = tr.size();
+        Bridge* peer = bridges_.size() > 1 ? (b == bridges_[0] ? bridges_[1] : bridges_[0]) : nullptr;
+        for (auto& step : fresh)
+            for (auto c : step.value("commands").toArray()) {
+                auto cmd = c.toObject();
+                std::string port = cmd.value("port").toString().toStdString();
+                std::string name = cmd.value("cmd").toString().toStdString();
+                if (peer && ports_.count(port)) {
+                    pending_.push_back({peer, port, name, cmd.value("payload").toObject()});
+                    continue;
+                }
+                auto it = adapters_.find(port);
+                if (b == bridges_[0] && it != adapters_.end()) {
+                    for (auto& [ev, payload] : it->second(name, cmd.value("payload").toObject()))
+                        pending_.push_back({b, port, ev, payload});
+                    continue;
+                }
+                dropped.push_back(port + "." + name);
+                std::cerr << "[host] no adapter for port " << port << "; command " << name << " dropped\n";
+            }
+    }
+}
+
+void Wiring::pump() {
+    if (pumping_) return;              // a click inside a delivery: the outer loop delivers
+    pumping_ = true;
+    for (int i = 0; i < 10000 && !pending_.empty(); ++i) {
+        Pending p = std::move(pending_.front());
+        pending_.pop_front();
+        p.to->engine().send(p.port + "." + p.ev, p.payload, "port:" + p.port);
+        collect();
+    }
+    pumping_ = false;
+    for (auto* b : bridges_) b->refresh();
+}
+
+void Wiring::advance(int ms) {
+    while (ms > 0) {
+        int k = std::min(ms, 50);
+        for (auto* b : bridges_) b->engine().advance(k);
+        ms -= k;
+        collect();
+        pump();
+    }
+    for (auto* b : bridges_) b->refresh();
 }
 
 static QJsonDocument readJson(const QString& path) {
@@ -70,27 +125,94 @@ static QJsonDocument readJson(const QString& path) {
 #define KEEP(T, name, ...) T name{__VA_ARGS__}
 #endif
 
-int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlUrl) {
+// Live script: press the visible, enabled button that sends ev with ctx.
+static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& ev, const QJsonObject& ctx, int i) {
+    for (auto c : clickmap) {
+        auto o = c.toObject();
+        if (o["event"].toString() != ev || o["context"].toObject() != ctx) continue;
+        QObject* btn = win->findChild<QObject*>(o["objectName"].toString());
+        if (!btn || !btn->property("visible").toBool() || !btn->property("enabled").toBool()) {
+            std::cerr << "script step " << i << ": button " << o["objectName"].toString().toStdString() << " is hidden or disabled\n";
+            return false;
+        }
+        if (btn->metaObject()->indexOfMethod("click()") >= 0) QMetaObject::invokeMethod(btn, "click");
+        else QMetaObject::invokeMethod(btn, "clicked");
+        return true;
+    }
+    std::cerr << "script step " << i << ": no button sends " << ev.toStdString() << "\n";
+    return false;
+}
+
+static void writeTrace(const QString& path, const Engine& e) {
+    QFile out(path);
+    out.open(QIODevice::WriteOnly);
+    for (auto& s : e.trace()) out.write(QJsonDocument(s).toJson(QJsonDocument::Compact) + "\n");
+}
+
+int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlUrl,
+           std::optional<Simulator> sim) {
     static int appArgc = argc;                  // QGuiApplication keeps a reference to argc
     KEEP(QGuiApplication, app, appArgc, argv);
     QMap<QString, QString> args;
     for (int i = 1; i + 1 < argc; i += 2) args[argv[i]] = argv[i + 1];
     bool replaying = args.contains("--replay");
+    bool scripted = args.contains("--live-script");
     KEEP(Engine, engine, std::move(spec));
-    KEEP(Bridge, bridge, engine, adapters, !replaying);
+    KEEP(Bridge, bridge, engine);
+    // The simulator (live mode only) outlives main() too: static storage is kept on WebAssembly.
+    static std::unique_ptr<Engine> simEngine;
+    static std::unique_ptr<Bridge> simBridge;
+    static std::unique_ptr<Wiring> wiring;
+    std::set<std::string> loopPorts;
+    if (sim && !replaying) {
+        simEngine = std::make_unique<Engine>(std::move(sim->spec));
+        simBridge = std::make_unique<Bridge>(*simEngine);
+        loopPorts = sim->ports;
+    }
     KEEP(QQmlApplicationEngine, qml);
     qml.rootContext()->setContextProperty("bridge", &bridge);
+    qml.rootContext()->setContextProperty("simBridge", simBridge.get());
     qml.load(QUrl(qmlUrl));
     if (qml.rootObjects().isEmpty()) { std::cerr << "QML failed to load\n"; return 2; }
     auto* win = qobject_cast<QQuickWindow*>(qml.rootObjects().first());
-    bridge.after();
     if (!replaying) {
+        wiring = std::make_unique<Wiring>(bridge, simBridge.get(), loopPorts, adapters);
+        Wiring* w = wiring.get();
+        if (scripted) {
+            bridge.autoPump = false;
+            if (simBridge) simBridge->autoPump = false;
+            w->pump();
+            QJsonArray clickmap = readJson(args.value("--clickmap")).array();
+            QJsonArray simClickmap = readJson(args.value("--sim-clickmap")).array();
+            QMap<int, QString> shots;
+            for (auto& s : args.value("--shots").split(',', Qt::SkipEmptyParts)) shots[s.section(':', 0, 0).toInt()] = s.section(':', 1);
+            QJsonArray script = readJson(args["--live-script"]).array();
+            int problems = 0;
+            for (int i = 0; i < script.size(); ++i) {
+                app.processEvents();
+                if (shots.contains(i)) win->grabWindow().save(shots[i]);
+                QJsonObject st = script[i].toObject();
+                if (st.contains("view")) problems += !press(win, clickmap, st["view"].toString(), st["with"].toObject(), i);
+                else if (st.contains("sim")) problems += !press(win, simClickmap, st["sim"].toString(), st["with"].toObject(), i);
+                else if (st.contains("advance")) w->advance(st["advance"].toInt());
+                w->collect();
+                w->pump();
+            }
+            app.processEvents();
+            if (args.contains("--screenshot")) win->grabWindow().save(args["--screenshot"]);
+            if (args.contains("--trace-out")) writeTrace(args["--trace-out"], engine);
+            if (args.contains("--sim-trace-out") && simEngine) writeTrace(args["--sim-trace-out"], *simEngine);
+            problems += int(w->dropped.size());
+            std::cout << "live script: " << (problems ? "FAILED" : "played") << "\n";
+            return problems ? 1 : 0;
+        }
+        QTimer::singleShot(0, [w] { w->pump(); });     // the commands of the start step
         KEEP(QElapsedTimer, clock);
         clock.start();
         KEEP(QTimer, timer);
-        QObject::connect(&timer, &QTimer::timeout, [&bridge, &clock, last = 0LL]() mutable {
+        QObject::connect(&timer, &QTimer::timeout, [w, &clock, last = 0LL]() mutable {
             long long now = clock.elapsed();
-            if (now > last) { bridge.advance(int(now - last)); last = now; }
+            if (now > last) { w->advance(int(now - last)); last = now; }
         });
         timer.start(50);
         if (args.contains("--live-for")) {          // smoke test: run live, then report and quit

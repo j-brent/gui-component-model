@@ -1,0 +1,41 @@
+{
+ "name": "WatchButton",
+ "description": "One of the watch's four push buttons: it emits press when pushed and release when let go, by pointer or by its keyboard key.",
+ "inputs": {
+  "label": {
+   "type": "string"
+  },
+  "key": {
+   "type": "string",
+   "description": "a letter; holding the key holds the button"
+  }
+ },
+ "events": [
+  "press",
+  "release"
+ ],
+ "root": "button",
+ "components": [
+  {
+   "id": "button",
+   "component": "Button",
+   "child": "label",
+   "key": {
+    "@input": "key"
+   },
+   "action": {
+    "emit": "press"
+   },
+   "release": {
+    "emit": "release"
+   }
+  },
+  {
+   "id": "label",
+   "component": "Text",
+   "text": {
+    "@input": "label"
+   }
+  }
+ ]
+}

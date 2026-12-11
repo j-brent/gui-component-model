@@ -105,7 +105,7 @@ fn done_payload(cx: &In<CData, Payload>) -> Result<Payload, String> {
 }
 
 fn br<D, M>(cond: Cond<D, M>, actions: Vec<Action<D, M>>, target: Option<usize>, ms: i64) -> Branch<D, M> {
-    Branch { cond, actions, target, ms }
+    Branch { cond, actions, target, ms, history: false }
 }
 
 fn child() -> Res<Box<dyn Node<Payload>>> {

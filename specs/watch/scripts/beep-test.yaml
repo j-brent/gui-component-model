@@ -1,0 +1,15 @@
+# Fig. 29: b and d held together beep (T-74..T-81); Fig. 32: a silences it while held (T-82/T-83);
+# in time, a leaves regular instead (T-10 has priority over T-82).
+- {port: Battery.inserted}
+- {view: dDown}
+- {view: bDown}
+- {view: aDown}
+- {view: aUp}
+- {view: bUp}
+- {view: dUp}
+- {view: bDown}
+- {view: dDown}
+- {view: aDown}
+- {view: aUp}
+- {view: bUp}
+- {view: dUp}

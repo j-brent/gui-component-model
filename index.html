@@ -341,9 +341,9 @@ async function views(){
         return items.length?items.map(it=>node(ch.componentId,it)).join(''):(c.placeholder?`<span class="ph">${esc(c.placeholder)}</span>`:'');};
       switch(c.component){
         case 'Column':return `<div class="v-col">${kids()}</div>`;
-        case 'Row':return `<div class="v-row">${kids()}</div>`;
+        case 'Row':return `<div class="v-row"${c.gap!=null?` style="gap:${+c.gap}px"`:''}>${kids()}</div>`;
         case 'List':return `<div class="v-list">${kids()}</div>`;
-        case 'Text':{const t=c.formatString?c.formatString.replace(/\$\{([^}]+)\}/g,(_,p)=>String(res(p,sc)??'')):String(val(c.text,sc)??'');
+        case 'Text':{const t=c.formatString?c.formatString.replace(/\$\{([^}:]+)(?::0(\d))?\}/g,(_,p,w)=>String(res(p,sc)??'').padStart(+w||0,'0')):String(val(c.text,sc)??'');
           const st=c.color?` style="color:${esc(paint(val(c.color,sc)))}"`:'';
           return c.variant==='h2'?`<h4${st}>${esc(t)}</h4>`:c.variant==='h3'?`<h5${st}>${esc(t)}</h5>`:`<span class="${c.variant==='caption'?'cap2':''}"${st}>${esc(t)}</span>`}
         case 'Box':{const px=v=>v==null?'':`${+val(v,sc)}px`,fixed=c.width!=null&&c.height!=null;

@@ -1,0 +1,36 @@
+# A live session against the simulated hardware (specs/watch/sim.yaml), the way a person plays it:
+# `view` presses a button of the watch, `sim` a button of the simulation panel, and `advance`
+# lets time pass; `idle: true` marks a press meant to do nothing (letting go of a). The battery comes from the panel, and the stopwatch's short beeps reach the piezo.
+# Run: python3 -m rcm live specs/watch/watch.yaml specs/watch/sim.yaml specs/watch/live/play.yaml
+- expect: {in: [Dead], sim_in: [Out, Quiet]}
+- sim: Insert
+- expect: {in: [Time, Bt00, LightOff, PowerOk, Ticking], sim_in: [Fresh]}
+- advance: 3000
+- expect: {data: {seconds: 43203}}
+# the stopwatch: start and stop beep on the piezo
+- view: aDown
+- {view: aUp, idle: true}
+- view: aDown
+- {view: aUp, idle: true}
+- view: aDown
+- {view: aUp, idle: true}
+- view: aDown
+- {view: aUp, idle: true}
+- expect: {in: [SwZero]}
+- view: bDown
+- view: bUp
+- expect: {in: [SwReg, SwOn, SwRunning], sim_in: [Beeping], sim_data: {beeps: 1}}
+- advance: 250
+- view: bDown
+- view: bUp
+- expect: {in: [SwOff, SwStopped], sim_data: {beeps: 2}, data: {sw: 25}}
+- advance: 600
+- expect: {sim_in: [Quiet]}
+# the battery weakens and dies: the watch is dead; a new one starts it from the defaults
+- sim: Weaken
+- expect: {in: [PowerBlink], sim_in: [Weak]}
+- sim: Die
+- expect: {in: [Dead], sim_in: [Flat]}
+- sim: Remove
+- sim: Insert
+- expect: {in: [Time, PowerOk], data: {seconds: 43200, sw: 0}}

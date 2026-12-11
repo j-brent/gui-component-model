@@ -86,6 +86,15 @@ class Loopback:
         self.dropped = []
         self.collect()
 
+    def forget_old_steps(self, limit, keep):
+        """An interactive session can run for hours: once a trace holds more than `limit` steps,
+        keep the last `keep` (only steps already collected are dropped)."""
+        for rt in self.rts:
+            n = len(rt.trace)
+            if n > limit and self.seen[id(rt)] == n:
+                del rt.trace[:n - keep]
+                self.seen[id(rt)] = keep
+
     def peer(self, rt):
         return self.sim if rt is self.app else self.app
 
@@ -134,7 +143,9 @@ def run_live(app_spec, sim_spec, script):
     for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
         if "view" in step:
             app.send(step["view"], step.get("with") or {}, "view", target=step.get("target"))
-            if app.trace[-1].get("ignored") or not app.trace[-1]["fired"]:
+            # a press that does nothing is usually a mistake in the script; `idle: true` marks one
+            # that is meant to (letting go of a watch button, say)
+            if app.trace[-1].get("ignored") or not (app.trace[-1]["fired"] or step.get("idle")):
                 fails.append(f"script step {i}: {step['view']} fired nothing")
         elif "sim" in step:
             sim.send(step["sim"], step.get("with") or {}, "view")

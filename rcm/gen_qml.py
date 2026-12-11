@@ -36,6 +36,26 @@ class QmlGen:
         self.clickmap = []
         self.embeds = []              # (type name, child QmlGen) for the child view files
         self.uses_paint = False       # Box and a Text colour need paint() below
+        self.keys = []                # (key, phase, call) of the buttons with a `key`
+
+    def send_call(self, ev, item):
+        ctx = ev.get("context") or {}
+        payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
+        if self.target is None:
+            return f"{self.bridge}.send({_js(ev['name'])}, {payload})"
+        return f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})"
+
+    def keys_item(self, ind):
+        """A focused item that turns key presses into the events of the buttons with a `key`
+        (auto-repeat ignored, so a held key sends one press and one release)."""
+        if not self.keys:
+            return ""
+        pad = "    " * ind
+        def handler(phases):
+            body = " ".join(f"if (e.key === Qt.Key_{k}) {{ {call}; e.accepted = true }}" for k, ph, call in self.keys if ph in phases)
+            return f"(e) => {{ if (e.isAutoRepeat) return; {body} }}"
+        return (f"\n{pad}Item {{\n{pad}    focus: true\n{pad}    Keys.onPressed: {handler(('press', 'click'))}\n"
+                f"{pad}    Keys.onReleased: {handler(('release',))}\n{pad}}}")
 
     # path -> JS expression; `item` is the name of the current list item, or None
     def path(self, p, item):
@@ -59,7 +79,9 @@ class QmlGen:
         while "${" in rest:
             pre, _, tail = rest.partition("${")
             name, _, rest = tail.partition("}")
-            out += [_js(pre), f"String({self.path(name, item)} ?? \"\")"]
+            name, _, pad = name.partition(":")          # ${path:02}: zero-padded to 2 digits
+            v = f"String({self.path(name, item)} ?? \"\")"
+            out += [_js(pre), f"{v}.padStart({int(pad)}, \"0\")" if pad else v]
         out.append(_js(rest))
         return " + ".join(x for x in out if x != '""') or '""'
 
@@ -91,10 +113,12 @@ class QmlGen:
                 props.append(f"on{e[0].upper()}{e[1:]}: {call}")
         elif k in ("Column", "List", "Row"):
             qtype = "RowLayout" if k == "Row" else "ColumnLayout"
-            props.append(f"spacing: {8 if k == 'Row' else 10}")
+            props.append(f"spacing: {c.get('gap', 8 if k == 'Row' else 10)}")
             body = self.children(c, item, ind + 1)
         elif k == "Text":
-            text = self.fmt(c["formatString"], item) if "formatString" in c else self.value(c.get("text", ""), item)
+            t = c.get("text", "")
+            text = (self.fmt(c["formatString"], item) if "formatString" in c else
+                    f"String({self.value(t, item)} ?? \"\")" if isinstance(t, dict) else self.value(t, item))
             size = {"h2": 28, "h3": 19, "caption": 13}.get(c.get("variant"), 15)
             props += [f"text: {text}", f"font.pixelSize: {size}",
                       f"font.bold: {str(c.get('variant') in ('h2', 'h3')).lower()}",
@@ -131,19 +155,24 @@ class QmlGen:
             qtype = "Button"
             oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
             props.append(f"objectName: {_js(oname)}")
+            props.append("focusPolicy: Qt.NoFocus")       # keys stay with the window (see keys_item)
             checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
             if checks:
                 props.append("enabled: " + " && ".join(checks))
             ev = (c.get("action") or {}).get("event")
+            rel = (c.get("release") or {}).get("event")
             if ev:
-                ctx = ev.get("context") or {}
-                payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
-                if self.target is None:
-                    props.append(f"onClicked: {self.bridge}.send({_js(ev['name'])}, {payload})")
-                else:
-                    props.append(f"onClicked: {self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})")
-                if item is None:
-                    self.clickmap.append({"objectName": oname, "event": ev["name"], "context": ctx, "target": self.target})
+                # with `release`: the button is held down (pressed / released, as on a watch)
+                phases = [("press", ev, ["onPressed"]), ("release", rel, ["onReleased", "onCanceled"])] if rel \
+                    else [("click", ev, ["onClicked"])]
+                for phase, e, handlers in phases:
+                    call = self.send_call(e, item)
+                    props += [f"{h}: {call}" for h in handlers]
+                    if item is None:
+                        self.clickmap.append({"objectName": oname, "event": e["name"], "context": e.get("context") or {},
+                                              "target": self.target, **({"phase": phase} if rel else {})})
+                    if c.get("key") and item is None and self.target is None:
+                        self.keys.append((c["key"].upper(), phase, call))
             if c.get("variant") == "primary":
                 props.append("highlighted: true")
             if c.get("variant") == "borderless":
@@ -237,7 +266,7 @@ ApplicationWindow {{
     visible: true
     title: {_js(title)}
     color: "#f6f1f7"
-    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}
+    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}{self.keys_item(1)}
 
     ScrollView {{
         anchors.fill: parent
@@ -265,7 +294,7 @@ ApplicationWindow {{
     visible: true
     title: {_js(title)}
     color: "#f6f1f7"
-    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}
+    property var vm: bridge ? bridge.vm : ({{}}){self.paint_fn()}{self.keys_item(1)}
 
     RowLayout {{
         anchors.fill: parent

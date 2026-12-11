@@ -1,0 +1,167 @@
+{
+ "name": "TimeDigits",
+ "description": "HH:MM (and seconds) as the LCD shows them: the hour without a leading zero in 12-hour mode, PM/AM or 24H; any digit can be marked (the field being set).",
+ "inputs": {
+  "hour": {
+   "type": "number"
+  },
+  "tens": {
+   "type": "number"
+  },
+  "ones": {
+   "type": "number"
+  },
+  "second": {
+   "type": "number",
+   "default": 0
+  },
+  "showSeconds": {
+   "type": "bool",
+   "default": true
+  },
+  "h24": {
+   "type": "bool"
+  },
+  "pm": {
+   "type": "bool"
+  },
+  "hourColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "tensColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "onesColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "secondColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "modeColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  }
+ },
+ "events": [],
+ "root": "digits",
+ "components": [
+  {
+   "id": "digits",
+   "component": "Row",
+   "children": [
+    "hour12",
+    "hour24",
+    "colon",
+    "tens",
+    "ones",
+    "second",
+    "mode24",
+    "ampm"
+   ],
+   "gap": 2
+  },
+  {
+   "id": "hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@hour}",
+   "color": {
+    "@input": "hourColor"
+   },
+   "visible": {
+    "@input": "h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@hour:02}",
+   "color": {
+    "@input": "hourColor"
+   },
+   "visible": {
+    "@input": "h24"
+   }
+  },
+  {
+   "id": "colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@tens}",
+   "color": {
+    "@input": "tensColor"
+   }
+  },
+  {
+   "id": "ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@ones}",
+   "color": {
+    "@input": "onesColor"
+   }
+  },
+  {
+   "id": "second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${@second:02}",
+   "color": {
+    "@input": "secondColor"
+   },
+   "visible": {
+    "@input": "showSeconds"
+   }
+  },
+  {
+   "id": "mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": {
+    "@input": "modeColor"
+   },
+   "visible": {
+    "@input": "h24"
+   }
+  },
+  {
+   "id": "ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@input": "pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": {
+    "@input": "modeColor"
+   },
+   "visible": {
+    "@input": "h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  }
+ ]
+}

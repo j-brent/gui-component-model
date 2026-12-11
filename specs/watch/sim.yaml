@@ -1,0 +1,52 @@
+# Notation v0.2 — simulated environment for the watch (watch.yaml). Types: watch.proto.
+component: WatchSim
+doc: >
+  Stands in for the watch's hardware outside the chip: the battery compartment and the piezo.
+  Its ports mirror the Watch's: every command the Watch emits arrives here as an event of the
+  same name, and every command this component emits arrives at the Watch as a port event. A live
+  app connects the two with the generic loopback of its host; replays and golden traces do not use it.
+
+types: {proto: watch.proto, package: watch, record: SimData}
+
+data: {beeps: 0}
+
+events:                        # buttons of the simulation panel
+  Insert: Empty
+  Weaken: Empty
+  Die:    Empty
+  Remove: Empty
+
+ports:                         # the Watch's ports, seen from the other side
+  Battery:
+    commands: {inserted: Empty, weakens: Empty, dies: Empty, removed: Empty}
+  Beeper:
+    events: {short: Empty}
+
+functions:
+  countBeep: {kind: action, in: {d: SimData}, contract: "beeps += 1", cel: '{"beeps": d.beeps + 1}'}
+
+views:
+  neutral: views/sim.view.json
+
+root:
+  parallel: true
+  states:
+    Battery:
+      initial: Out
+      states:
+        Out:                   # the compartment is empty
+          on: {Insert: {do: {emit: Battery.inserted}, to: In}}
+        In:
+          initial: Fresh
+          on: {Remove: {do: {emit: Battery.removed}, to: Out}}
+          states:
+            Fresh: {on: {Weaken: {do: {emit: Battery.weakens}, to: Weak}}}
+            Weak:  {on: {Die: {do: {emit: Battery.dies}, to: Flat}}}
+            Flat: {}           # still in the compartment, but empty: remove it, insert a new one
+    Piezo:                     # (the transitions are on the states: one on Piezo itself would
+      initial: Quiet           #  leave the whole component, the Battery region too)
+      states:
+        Quiet:   {on: {Beeper.short: {do: countBeep, to: Beeping}}}
+        Beeping:
+          after: {ms: 500, to: Quiet}
+          on: {Beeper.short: {do: countBeep, to: Beeping}}

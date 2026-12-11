@@ -61,6 +61,7 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
     std::vector<std::pair<int, std::shared_ptr<Comp>>> children;   // in the order they were entered
     std::deque<std::unique_ptr<Event>> queue;
     bool alive = true;
+    std::map<int, std::vector<int>> hist;   // state with history -> what was active in it when it was left
 
     Comp(Engine& rt_, const Spec& spec_, Comp* parent_, int at_, const QJsonObject& propsJson)
         : rt(rt_), spec(spec_), parent(parent_), at(at_) {
@@ -188,6 +189,10 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
             }
             break;
         }
+        case Action::Clear:                 // forget the history of that state and of every state inside it
+            for (auto it = hist.begin(); it != hist.end();)
+                it = (it->first == a.state || isDesc(it->first, a.state)) ? hist.erase(it) : std::next(it);
+            break;
         case Action::Tell:
             if (auto ch = child(a.state))
                 ch->queue.push_back(ch->event(a.event, payload(a, ev), "parent:" + who()));
@@ -224,6 +229,48 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         for (auto& a : spec.states[s].exit) act(a, ev, w);
         active.erase(s);
         gen[s] += 1;                                       // invalidates its timers
+    }
+
+    // Before leaving: each state with history remembers its active child (shallow) or its active
+    // atomic states (deep), in document order.
+    void recordHistory(const std::set<int>& exits) {
+        for (int s : exits) {
+            const State& st = spec.states[s];
+            if (st.history == State::NoHistory) continue;
+            std::vector<int> keep;
+            for (int a : active)
+                if (st.history == State::Shallow ? spec.states[a].parent == s
+                                                 : spec.states[a].kind == State::Atomic && isDesc(a, s))
+                    keep.push_back(a);
+            std::sort(keep.begin(), keep.end(), [&](int x, int y) { return spec.states[x].order < spec.states[y].order; });
+            hist[s] = keep;
+        }
+    }
+
+    // Enter s so that the remembered states `keep` become active again; defaults elsewhere.
+    void historySet(int s, const std::vector<int>& keep, std::vector<int>& out) const {
+        out.push_back(s);
+        const State& st = spec.states[s];
+        auto inside = [&](int c) { std::vector<int> r; for (int k : keep) if (isDesc(k, c)) r.push_back(k); return r; };
+        if (st.kind == State::Xor) {
+            int next = -1;
+            for (int c : st.children)
+                for (int k : keep) if (k == c || isDesc(k, c)) { next = c; break; }
+            if (next < 0) historySet(st.initial, {}, out);
+            else historySet(next, inside(next), out);
+        } else if (st.kind == State::And) {
+            for (int c : st.children) historySet(c, inside(c), out);
+        }
+    }
+
+    QJsonObject historyJson() const {
+        QJsonObject o;
+        for (auto& [s, keep] : hist) {
+            QJsonArray a;
+            for (int k : keep) a.append(QString::fromStdString(spec.states[k].name));
+            o.insert(QString::fromStdString(spec.states[s].name), a);
+        }
+        return o;
     }
 
     void defaultSet(int s, std::vector<int>& out) const {
@@ -316,6 +363,7 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
     void execute(const Chosen& chosen, const Event* ev) {
         std::set<int> exits;
         for (auto& [s, b] : chosen) { auto e = exitSet(s, *b); exits.insert(e.begin(), e.end()); }
+        recordHistory(exits);
         std::vector<int> ex(exits.begin(), exits.end());
         std::sort(ex.begin(), ex.end(), [&](int a, int b) {
             auto &A = spec.states[a], &B = spec.states[b];
@@ -339,14 +387,20 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
             int dom = domain(s, b->target);
             std::vector<int> p{b->target};
             for (int a = spec.states[b->target].parent; a >= 0 && a != dom; a = spec.states[a].parent) p.insert(p.begin(), a);
-            if (dom < 0) p.erase(std::remove(p.begin(), p.end(), 0), p.end());
+            if (dom < 0) {
+                p.erase(std::remove(p.begin(), p.end(), 0), p.end());
+                if (spec.states[0].kind == State::And)     // every region was left: the others start again
+                    for (int c : spec.states[0].children)
+                        if (std::find(p.begin(), p.end(), c) == p.end()) defaultSet(c, enterList);
+            }
             for (size_t i = 0; i + 1 < p.size(); ++i) {
                 enterList.push_back(p[i]);
                 if (spec.states[p[i]].kind == State::And)
                     for (int c : spec.states[p[i]].children)
                         if (std::find(p.begin(), p.end(), c) == p.end()) defaultSet(c, enterList);
             }
-            defaultSet(b->target, enterList);
+            if (b->history && hist.count(b->target)) historySet(b->target, hist.at(b->target), enterList);
+            else defaultSet(b->target, enterList);
         }
         std::stable_sort(enterList.begin(), enterList.end(), [&](int a, int b) {
             auto &A = spec.states[a], &B = spec.states[b];
@@ -524,6 +578,9 @@ void Engine::end() {
     QJsonObject cfg;
     for (auto& c : all()) cfg.insert(QString::fromStdString(c->path), c->config());
     step_.insert("config", cfg);
+    QJsonObject hist;
+    for (auto& c : all()) if (c->spec.usesHistory) hist.insert(QString::fromStdString(c->path), c->historyJson());
+    if (!hist.isEmpty()) step_.insert("history", hist);
     QJsonArray bad;
     for (auto& [name, c] : spec_->invariants) if (!root_->cond(c, nullptr)) bad.append(QString::fromStdString(name));
     if (!bad.isEmpty()) step_.insert("violations", bad);

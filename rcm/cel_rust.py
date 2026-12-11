@@ -210,7 +210,7 @@ class Translator:
         cmp = {"_==_": "==", "_!=_": "!=", "_<_": "<", "_<=_": "<=", "_>_": ">", "_>=_": ">="}
         if fn in cmp and kinds[0] == kinds[1] and kinds[0] in ("int", "bool", "string"):
             return f"({args[0][0]} {cmp[fn]} {args[1][0]})", ("bool",)
-        ops = {"_+_": "add", "_-_": "sub", "_*_": "mul"}
+        ops = {"_+_": "add", "_-_": "sub", "_*_": "mul", "_/_": "div", "_%_": "rem"}
         if fn in ops and all(k == "int" for k in kinds):
             return f"{C}::{ops[fn]}({args[0][0]}, {args[1][0]})?", ("int",)
         if fn == "_+_" and all(k in ("rep_int", "vec_int", "empty") for k in kinds):
@@ -280,14 +280,25 @@ class Translator:
             out.append((f, self.conv(f, *self.expr(ent.value))))
         return out
 
-    def action(self, e, record):
+    def _record(self, e, record, ind):
+        """A block expression for the new record: a map literal, or `c ? A : B` of them (nested)."""
+        if e.WhichOneof("expr_kind") == "call_expr" and e.call_expr.function == "_?_:_":
+            c, a, b = e.call_expr.args
+            cc, ct = self.expr(c)
+            if ct[0] != "bool":
+                raise Unsupported("condition is not bool")
+            return (f"if {cc} {{\n{ind}    {self._record(a, record, ind + '    ')}\n{ind}}} else {{\n"
+                    f"{ind}    {self._record(b, record, ind + '    ')}\n{ind}}}")
         if e.WhichOneof("expr_kind") != "struct_expr" or e.struct_expr.message_name:
             raise Unsupported("an action body must be a map literal {\"field\": value, ...}")
         # every new value is computed from the old record, then the fields are set
         ents = self._entries(e, record)
-        temps = [f"    let v{i} = {code};" for i, (_, code) in enumerate(ents)]
-        sets = [f"    out.{rust_ident(f.name)} = v{i};" for i, (f, _) in enumerate(ents)]
-        return "\n".join(temps + ["    let mut out = d.clone();"] + sets + ["    Ok(out)"])
+        lines = [f"let v{i} = {code};" for i, (_, code) in enumerate(ents)] + ["let mut out = d.clone();"]
+        lines += [f"out.{rust_ident(f.name)} = v{i};" for i, (f, _) in enumerate(ents)] + ["out"]
+        return "{\n" + "".join(f"{ind}    {l}\n" for l in lines) + f"{ind}}}"
+
+    def action(self, e, record):
+        return f"    let out = {self._record(e, record, '    ')};\n    Ok(out)"
 
     def payload(self, e, out_desc):
         """A map literal (or T{...} of the out type) -> the out message, other fields default."""

@@ -57,7 +57,7 @@ ApplicationWindow {
                                 spacing: 2
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: ((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it5?.["rank"])
+                                    text: String(((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it5?.["rank"]) ?? "")
                                     font.pixelSize: 19
                                     font.bold: true
                                     color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it5?.["suit"]))
@@ -65,7 +65,7 @@ ApplicationWindow {
                                 Text {
                                     visible: Boolean(((v) => { const r = ({"hidden": false})[String(v)]; return r !== undefined ? r : true })(it5?.["rank"]))
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: ((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it5?.["suit"])
+                                    text: String(((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it5?.["suit"]) ?? "")
                                     font.pixelSize: 19
                                     font.bold: true
                                     color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it5?.["suit"]))
@@ -123,7 +123,7 @@ ApplicationWindow {
                                                 spacing: 2
                                                 Text {
                                                     Layout.alignment: Qt.AlignHCenter
-                                                    text: ((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it9?.["rank"])
+                                                    text: String(((v) => { const r = ({"ace": "A", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "jack": "J", "queen": "Q", "king": "K"})[String(v)]; return r !== undefined ? r : "" })(it9?.["rank"]) ?? "")
                                                     font.pixelSize: 19
                                                     font.bold: true
                                                     color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it9?.["suit"]))
@@ -131,7 +131,7 @@ ApplicationWindow {
                                                 Text {
                                                     visible: Boolean(((v) => { const r = ({"hidden": false})[String(v)]; return r !== undefined ? r : true })(it9?.["rank"]))
                                                     Layout.alignment: Qt.AlignHCenter
-                                                    text: ((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it9?.["suit"])
+                                                    text: String(((v) => { const r = ({"clubs": "\u2663", "diamonds": "\u2666", "hearts": "\u2665", "spades": "\u2660"})[String(v)]; return r !== undefined ? r : v })(it9?.["suit"]) ?? "")
                                                     font.pixelSize: 19
                                                     font.bold: true
                                                     color: root.paint(((v) => { const r = ({"hearts": "#c62828", "diamonds": "#c62828"})[String(v)]; return r !== undefined ? r : "#1a1a1a" })(it9?.["suit"]))
@@ -169,7 +169,7 @@ ApplicationWindow {
                                     Text {
                                         visible: Boolean(((v) => { const r = ({"true": false})[String(v)]; return r !== undefined ? r : true })(it5?.["bust"]))
                                         Layout.alignment: Qt.AlignHCenter
-                                        text: ((v) => { const r = ({"blackjack": "Blackjack!", "win": "Win", "lose": "Lose", "push": "Push"})[String(v)]; return r !== undefined ? r : "" })(it5?.["result"])
+                                        text: String(((v) => { const r = ({"blackjack": "Blackjack!", "win": "Win", "lose": "Lose", "push": "Push"})[String(v)]; return r !== undefined ? r : "" })(it5?.["result"]) ?? "")
                                         font.pixelSize: 19
                                         font.bold: true
                                         color: "#22162a"
@@ -226,6 +226,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "hit"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Hit"])
                         onClicked: bridge.send("Hit", {})
                         highlighted: true
@@ -234,6 +235,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "stand"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Stand"])
                         onClicked: bridge.send("Stand", {})
                         text: "Stand"
@@ -241,6 +243,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "split"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Split"])
                         onClicked: bridge.send("Split", {})
                         text: "Split"
@@ -249,6 +252,7 @@ ApplicationWindow {
                 Button {
                     Layout.alignment: Qt.AlignHCenter
                     objectName: "deal"
+                    focusPolicy: Qt.NoFocus
                     enabled: Boolean(root.vm?.["enabled"]?.["Deal"])
                     onClicked: bridge.send("Deal", {})
                     highlighted: true

@@ -1,0 +1,26 @@
+[
+ {
+  "objectName": "sim.insert",
+  "event": "Insert",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.remove",
+  "event": "Remove",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.weaken",
+  "event": "Weaken",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.die",
+  "event": "Die",
+  "context": {},
+  "target": null
+ }
+]

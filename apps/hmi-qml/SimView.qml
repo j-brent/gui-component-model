@@ -93,6 +93,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Linked"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.unplug"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["Unplug"])
                 onClicked: root.bridge.send("Unplug", {})
                 text: "Disconnect"
@@ -101,6 +102,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Unplugged"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.plugIn"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["PlugIn"])
                 onClicked: root.bridge.send("PlugIn", {})
                 highlighted: true
@@ -113,6 +115,7 @@ Item {
             Button {
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.rep"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["Rep"])
                 onClicked: root.bridge.send("Rep", {})
                 highlighted: true
@@ -122,6 +125,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Manual"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.autoOn"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["AutoOn"])
                 onClicked: root.bridge.send("AutoOn", {})
                 text: "Auto reps: off"
@@ -130,6 +134,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Automatic"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.autoOff"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["AutoOff"])
                 onClicked: root.bridge.send("AutoOff", {})
                 highlighted: true
@@ -143,6 +148,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Released"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.estopOn"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["PressEstop"])
                 onClicked: root.bridge.send("PressEstop", {})
                 text: "Press e-stop"
@@ -151,6 +157,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Pressed"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.estopOff"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["ReleaseEstop"])
                 onClicked: root.bridge.send("ReleaseEstop", {})
                 highlighted: true
@@ -160,6 +167,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Healthy"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.faultOn"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["InjectFault"])
                 onClicked: root.bridge.send("InjectFault", {})
                 text: "Fault"
@@ -168,6 +176,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Faulted"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.faultOff"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["ClearFault"])
                 onClicked: root.bridge.send("ClearFault", {})
                 highlighted: true
@@ -188,6 +197,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Up"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.offline"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["GoOffline"])
                 onClicked: root.bridge.send("GoOffline", {})
                 text: "Go offline"
@@ -196,6 +206,7 @@ Item {
                 visible: Boolean(root.vm?.["state"]?.["Down"])
                 Layout.alignment: Qt.AlignHCenter
                 objectName: "sim.online"
+                focusPolicy: Qt.NoFocus
                 enabled: Boolean(root.vm?.["enabled"]?.["GoOnline"])
                 onClicked: root.bridge.send("GoOnline", {})
                 highlighted: true

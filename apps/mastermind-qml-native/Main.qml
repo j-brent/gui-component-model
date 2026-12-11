@@ -84,6 +84,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pRed"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "red"})
                         padding: 6
@@ -103,6 +104,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pGreen"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "green"})
                         padding: 6
@@ -122,6 +124,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pBlue"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "blue"})
                         padding: 6
@@ -141,6 +144,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pYellow"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "yellow"})
                         padding: 6
@@ -160,6 +164,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pWhite"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "white"})
                         padding: 6
@@ -179,6 +184,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "pBlack"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Place"])
                         onClicked: bridge.send("Place", {"colour": "black"})
                         padding: 6
@@ -203,6 +209,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "undo"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Undo"])
                         onClicked: bridge.send("Undo", {})
                         flat: true
@@ -211,6 +218,7 @@ ApplicationWindow {
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         objectName: "submit"
+                        focusPolicy: Qt.NoFocus
                         enabled: Boolean(root.vm?.["enabled"]?.["Submit"])
                         onClicked: bridge.send("Submit", {})
                         highlighted: true
@@ -251,6 +259,7 @@ ApplicationWindow {
                     visible: Boolean(root.vm?.["enabled"]?.["NewGame"])
                     Layout.alignment: Qt.AlignHCenter
                     objectName: "newGame"
+                    focusPolicy: Qt.NoFocus
                     onClicked: bridge.send("NewGame", {})
                     highlighted: true
                     text: "New game"

@@ -61,6 +61,7 @@ class Node:
     always: list = field(default_factory=list)
     component: str | None = None
     props: str | None = None
+    history: str | None = None      # shallow | deep: remembered when left, used by `history: true` entries
 
     def ancestors(self):
         n = self.parent
@@ -161,6 +162,7 @@ class ComponentDef:
         n.always = _branches(d.get("always"))
         n.component = d.get("component")
         n.props = d.get("props")
+        n.history = d.get("history")
         for cname, cd in kids.items():
             n.children.append(self._build(cname, cd, n, depth + 1))
         if n.kind == "xor" and not n.initial:
@@ -173,6 +175,8 @@ class ComponentDef:
         for n in self.nodes.values():
             if n.kind == "xor" and n.initial not in [c.name for c in n.children]:
                 errs.append(f"{n.name}: initial '{n.initial}' is not a child")
+            if n.history is not None and (n.history not in ("shallow", "deep") or n.kind != "xor"):
+                errs.append(f"{n.name}: history must be shallow or deep, on a state with exclusive children")
             if n.component:
                 cd = self.children_defs.get(n.component)
                 if not cd:
@@ -203,6 +207,8 @@ class ComponentDef:
         errs = []
         if "to" in b and b["to"] not in self.nodes:
             errs.append(f"{n.name}: target '{b['to']}' does not exist")
+        if b.get("history") and not ("to" in b and b["to"] in self.nodes and self.nodes[b["to"]].history):
+            errs.append(f"{n.name}: `history: true` needs a target that declares history")
         if "if" in b:
             errs += self._check_cond(n.name, b["if"])
         for a in _actions(b.get("do")):
@@ -270,6 +276,8 @@ class ComponentDef:
             errs.append(f"{n.name}: emit '{a['emit']}' is not a declared port command")
         if "output" in a and a["output"] not in self.outputs:
             errs.append(f"{n.name}: output '{a['output']}' is not declared")
+        if "clear" in a and a["clear"] not in self.nodes:
+            errs.append(f"{n.name}: clear '{a['clear']}' names no state")
         if "tell" in a and (a["tell"] not in self.nodes or not self.nodes[a["tell"]].component):
             errs.append(f"{n.name}: tell '{a['tell']}' is not a state holding a component")
         w = a.get("with")
@@ -309,6 +317,7 @@ class Comp:
         self.children: dict[str, Comp] = {}
         self.queue: list[Event] = []
         self.alive = True
+        self.hist: dict[str, list[str]] = {}    # state with history -> what was active in it when left
 
     # -- conditions and actions
     def cond(self, c, ev):
@@ -355,6 +364,10 @@ class Comp:
                 self.parent.queue.append(Event(f"{self.at}.{a['output']}", p, f"child:{self.at}"))
             else:
                 rt.step["outputs"].append({"name": a["output"], "payload": p})
+        elif "clear" in a:              # clear history: of that state and of every state inside it
+            top = self.d.nodes[a["clear"]]
+            for name in [k for k in self.hist if self.d.nodes[k] is top or self.d.nodes[k].is_desc_of(top)]:
+                del self.hist[name]
         elif "tell" in a:
             ch = self.children.get(a["tell"])
             if ch:
@@ -385,6 +398,27 @@ class Comp:
             self.act(a, ev, writes)
         self.active.discard(n.name)
         self.gen[n.name] = self.gen.get(n.name, 0) + 1     # invalidates its timers
+
+    def record_history(self, exits):
+        """Before leaving: each state with history remembers its active child (shallow) or its
+        active atomic states (deep), in document order."""
+        for name in exits:
+            n = self.d.nodes[name]
+            if n.history == "shallow":
+                self.hist[name] = [c.name for c in n.children if c.name in self.active]
+            elif n.history == "deep":
+                self.hist[name] = [x.name for x in sorted((self.d.nodes[a] for a in self.active), key=lambda x: x.order)
+                                   if x.kind == "atomic" and x.is_desc_of(n)]
+
+    def history_set(self, n: Node, keep: list, out: list):
+        """Enter n so that the remembered states `keep` become active again; defaults elsewhere."""
+        out.append(n)
+        if n.kind == "xor":
+            nxt = next((c for c in n.children if any(k is c or k.is_desc_of(c) for k in keep)), None)
+            self.history_set(nxt or self.d.nodes[n.initial], [k for k in keep if nxt and k.is_desc_of(nxt)], out)
+        elif n.kind == "and":
+            for c in n.children:
+                self.history_set(c, [k for k in keep if k.is_desc_of(c)], out)
 
     def default_set(self, n: Node, out: list):
         out.append(n)
@@ -453,6 +487,7 @@ class Comp:
         exits = set()
         for s, b in chosen:
             exits |= self.exit_set(s, b)
+        self.record_history(exits)
         for n in sorted((self.d.nodes[x] for x in exits), key=lambda n: (-n.depth, -n.order)):
             self.exit(n, ev)
         all_writes = set()
@@ -479,13 +514,20 @@ class Comp:
                 path.insert(0, a)
             if dom is None:
                 path = [n for n in path if n is not self.d.root]
+                if self.d.root.kind == "and":         # every region was left: the others start again
+                    for c in self.d.root.children:
+                        if c not in path:
+                            self.default_set(c, enter)
             for n in path[:-1]:
                 enter.append(n)
                 if n.kind == "and":
                     for c in n.children:
                         if c not in path:
                             self.default_set(c, enter)
-            self.default_set(tgt, enter)
+            if b.get("history") and b["to"] in self.hist:
+                self.history_set(tgt, [self.d.nodes[x] for x in self.hist[b["to"]]], enter)
+            else:
+                self.default_set(tgt, enter)
         done = set()
         for n in sorted(enter, key=lambda n: (n.depth, n.order)):
             if n.name not in self.active and n.name not in done:
@@ -617,6 +659,10 @@ class Runtime:
         s = self.step
         s["changed"] = self.changed
         s["config"] = self.snapshot()
+        hist = {c.path or "": dict(sorted(c.hist.items())) for c in self._all()
+                if any(n.history for n in c.d.nodes.values())}
+        if hist:                                   # only for specs that use history
+            s["history"] = hist
         bad = [n for n, c in self.d.invariants.items() if not self.root.cond(c, None)]
         if bad:
             s["violations"] = bad

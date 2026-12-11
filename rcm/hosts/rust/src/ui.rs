@@ -76,14 +76,11 @@ pub fn boxed(ui: &mut Ui, salt: Option<&str>, fill: Option<Color32>, border: Opt
             let top = ((sz.y - last) / 2.0).max(0.0);
             let inner = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, top), Vec2::new(sz.x, sz.y - top));
             let b = egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Center));
-            let h = ui
-                .scope_builder(b, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    add(ui)
-                })
-                .response
-                .rect
-                .height();
+            // a child ui that does not move the parent's cursor: the box has taken its space already
+            let mut child = ui.new_child(b);
+            child.spacing_mut().item_spacing.y = 2.0;
+            add(&mut child);
+            let h = child.min_rect().height();
             if (h - last).abs() > 0.5 {
                 ui.ctx().data_mut(|d| d.insert_temp(id, h));
                 ui.ctx().request_repaint();
@@ -158,6 +155,48 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
     }
 }
 
+/// A button held down, as on a watch: `press` is sent when the pointer goes down on it (or its
+/// key is pressed), `release` when it is let go. Key auto-repeat is ignored.
+pub fn hold_button(ui: &mut Ui, press: &Button, release: &Button, key: Option<egui::Key>, vm: &Value,
+                   item: Option<&Value>, label: &str, variant: &str, out: &mut Vec<Press>) {
+    let enabled = press.enabled(vm, item);
+    let id = ui.make_persistent_id(("hold", press.id));
+    let was: bool = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(false);
+    let mut w = egui::Button::new(RichText::new(label).size(15.0)).min_size(Vec2::new(44.0, 44.0));
+    if was {
+        w = w.fill(ACCENT.gamma_multiply(0.35));
+    } else if variant == "primary" {
+        w = w.fill(ACCENT);
+    }
+    let resp = ui.add_enabled(enabled, w);
+    let mut down = was;
+    if enabled && resp.is_pointer_button_down_on() {
+        down = true;
+    } else if !ui.input(|i| i.pointer.any_down()) && !key_held(ui, key) {
+        down = false;
+    }
+    if let Some(k) = key {
+        ui.input(|i| {
+            for e in &i.events {
+                if let egui::Event::Key { key: kk, pressed, repeat: false, .. } = e {
+                    if *kk == k && enabled {
+                        down = *pressed;
+                    }
+                }
+            }
+        });
+    }
+    if down != was {
+        let b = if down { press } else { release };
+        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
+        ui.ctx().data_mut(|d| d.insert_temp(id, down));
+    }
+}
+
+fn key_held(ui: &Ui, key: Option<egui::Key>) -> bool {
+    key.map(|k| ui.input(|i| i.key_down(k))).unwrap_or(false)
+}
+
 /// A row centred in the space available. egui lays out in one pass, so the row's width is
 /// remembered from the previous frame (and a new frame is requested when it changes).
 pub fn centered_row(ui: &mut Ui, salt: &str, add: impl FnOnce(&mut Ui)) {
@@ -215,6 +254,7 @@ impl eframe::App for App {
         }
         let r = self.host.pump();
         self.check(r);
+        self.host.forget_old_steps(5000, 200);
         let mut sent = vec![];
         let mut sim_sent = vec![];
         if let Some(sim_view) = self.sim_view {

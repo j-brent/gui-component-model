@@ -146,6 +146,8 @@ class CppGen:
         if "tell" in a:
             return (f"{pre} x.kind = rcm::Action::Tell; x.state = {self.idx[a['tell']]}; x.event = {_q(a['event'])};"
                     f"{self._with(a)} return x; }}()")
+        if "clear" in a:
+            return f"{pre} x.kind = rcm::Action::Clear; x.state = {self.idx[a['clear']]}; return x; }}()"
         raise SystemExit(f"action {a} is not supported by the C++ target")
 
     def branch(self, b, ms=0):
@@ -153,7 +155,8 @@ class CppGen:
         acts = acts if isinstance(acts, list) else ([acts] if acts else [])
         cond = self.cond(b["if"]) if "if" in b else "rcm::Cond{}"
         tgt = self.idx[b["to"]] if "to" in b else -1
-        return f"rcm::Branch{{{cond}, {{{', '.join(self.action(x) for x in acts)}}}, {tgt}, {ms}}}"
+        hist = ", true" if b.get("history") else ""
+        return f"rcm::Branch{{{cond}, {{{', '.join(self.action(x) for x in acts)}}}, {tgt}, {ms}{hist}}}"
 
     def tables(self):
         out = []
@@ -164,6 +167,8 @@ class CppGen:
             kids = ", ".join(str(self.idx[c.name]) for c in n.children)
             lines = [f"    {{ rcm::State s; s.name = {_q(n.name)}; s.parent = {par}; s.depth = {n.depth}; s.order = {n.order};",
                      f"      s.kind = rcm::State::{kind}; s.initial = {ini}; s.children = {{{kids}}};"]
+            if n.history:
+                lines.append(f"      s.history = rcm::State::{n.history.capitalize()};")
             if n.entry:
                 lines.append(f"      s.entry = {{{', '.join(self.action(a) for a in n.entry)}}};")
             if n.exit:
@@ -200,6 +205,8 @@ class CppGen:
         accepted = sorted(d.events | d.port_events)
         inv = "\n".join(f"    spec.invariants.push_back({{{_q(k)}, {self.cond(v)}}});" for k, v in d.invariants.items())
         inv += "".join(f"\n    spec.derived.push_back({{{_q(k)}, fn::{v}}});" for k, v in d.derived.items())
+        if any(n.history for n in d.nodes.values()):
+            inv += "\n    spec.usesHistory = true;"
         kids = sorted({cd.name.lower() for cd in d.children_defs.values()})
         fwd = "".join(f"namespace {k} {{ rcm::Spec build_spec(); }}\n" for k in kids)
         props = f"\n    spec.props = &{self.cpp_t(self.props_type)}::default_instance();" if self.props_type else ""

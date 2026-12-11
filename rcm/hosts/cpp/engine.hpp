@@ -8,6 +8,7 @@
 // (an event "<State>.<output>" in the parent's queue), and the parent talks to it through `tell`.
 #pragma once
 
+#include <algorithm>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -50,11 +51,12 @@ struct Cond {
 };
 
 struct Action {
-    enum Kind { Fn, Emit, Raise, Output, Tell } kind = Fn;
+    enum Kind { Fn, Emit, Raise, Output, Tell, Clear } kind = Fn;
     ActionFn fn;
     std::string port, cmd;             // Emit: port.cmd
     std::string event;                 // Raise / Tell: event name; Output: output name
-    int state = -1;                    // Tell: the state holding the child
+    int state = -1;                    // Tell: the state holding the child; Clear: the state whose history
+                                       // (and that of every state inside it) is forgotten
     QJsonObject literal;               // payload when there is no payload function
     PayloadFn payload;
 };
@@ -64,12 +66,14 @@ struct Branch {
     std::vector<Action> actions;
     int target = -1;                   // -1: internal (targetless)
     int ms = 0;                        // for `after` branches
+    bool history = false;              // enter the target through its history (`history: true`)
 };
 
 struct State {
     std::string name;
     int parent = -1, depth = 0, order = 0, initial = -1;
     enum Kind { Atomic, Xor, And } kind = Atomic;
+    enum History { NoHistory, Shallow, Deep } history = NoHistory;
     std::vector<int> children;
     std::vector<Action> entry, exit;
     std::vector<Branch> after, always;
@@ -90,6 +94,7 @@ struct Spec {
     std::vector<std::pair<std::string, Cond>> invariants;
     // view-model /derived/<name>: payload functions of (data, state), computed for the view only
     std::vector<std::pair<std::string, PayloadFn>> derived;
+    bool usesHistory = false;                         // some state declares history: traces carry "history"
 };
 
 class Engine {
@@ -104,6 +109,8 @@ public:
     void advance(int ms);
 
     const std::vector<QJsonObject>& trace() const { return trace_; }
+    // Drops the first n steps of the trace (a long live session keeps only its recent steps).
+    void forgetTrace(size_t n) { trace_.erase(trace_.begin(), trace_.begin() + std::min(n, trace_.size())); }
     QJsonObject viewModel();
     bool isIn(const std::string& ref) const;           // "Set" or "Workout/Set"
     QJsonObject data(const std::string& path = "") const;

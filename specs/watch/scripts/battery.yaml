@@ -1,0 +1,32 @@
+# T-04 the battery weakens (the LCD blinks); T-02 it dies, clh(main*): every history is forgotten;
+# T-01 a new one starts from the defaults; T-03 removing it also kills the watch.
+- {port: Battery.inserted}
+- {view: aDown}
+- {view: aUp}
+- {view: dDown}
+- {view: dUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: bDown}
+- {view: bUp}
+- {advance: 50}
+- {port: Battery.weakens}
+- {port: Battery.dies}
+- {view: aDown}
+- {view: aUp}
+- {port: Battery.inserted}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {port: Battery.removed}
+- {port: Battery.weakens}
+- {port: Battery.inserted}

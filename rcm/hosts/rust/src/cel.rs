@@ -63,3 +63,19 @@ pub fn sub(a: i64, b: i64) -> CelResult<i64> {
 pub fn mul(a: i64, b: i64) -> CelResult<i64> {
     a.checked_mul(b).ok_or_else(|| "integer overflow".to_string())
 }
+
+/// CEL integer division: truncates toward zero; dividing by zero is an error.
+pub fn div(a: i64, b: i64) -> CelResult<i64> {
+    if b == 0 {
+        return Err("division by zero".to_string());
+    }
+    a.checked_div(b).ok_or_else(|| "integer overflow".to_string())
+}
+
+/// CEL integer remainder: has the sign of the dividend; by zero is an error.
+pub fn rem(a: i64, b: i64) -> CelResult<i64> {
+    if b == 0 {
+        return Err("modulus by zero".to_string());
+    }
+    Ok(a.wrapping_rem(b))
+}

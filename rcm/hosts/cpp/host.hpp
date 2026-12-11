@@ -53,6 +53,9 @@ public:
     void collect();
     void pump();
     void advance(int ms);
+    // An interactive session can run for hours: once a trace holds more than `limit` steps, keep
+    // the last `keep` (only steps already collected are dropped).
+    void forgetOldSteps(size_t limit, size_t keep);
     std::vector<std::string> dropped;  // "Component: port.cmd" without a simulator or adapter
 private:
     struct Pending { Bridge* to; std::string port, ev; QJsonObject payload; };

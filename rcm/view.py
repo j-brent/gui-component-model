@@ -36,6 +36,9 @@ from .runtime import ComponentDef, Event, Runtime
 # the built-in view components every renderer draws; user-defined ones expand into these
 CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed"}
 INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
+# a Button sends `action` when clicked; with `release` as well, `action` when pressed and `release`
+# when let go (a button held down, as on a watch); `key` names a keyboard key that presses it too
+ACTION_KEYS = ("action", "release")
 
 
 def view_model(comp):
@@ -149,23 +152,33 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
         kind = c.get("component")
         if kind not in CATALOG:
             errs.append(f"{cid}: '{kind}' is not in the catalog {sorted(CATALOG)}")
-        for p in bindings({k: v for k, v in c.items() if k != "action"}):
+        if "gap" in c and not (kind in ("Row", "Column", "List") and isinstance(c["gap"], (int, float))):
+            errs.append(f"{cid}: `gap` is a number of pixels on a Row, Column or List")
+        if "release" in c and (kind != "Button" or "action" not in c):
+            errs.append(f"{cid}: `release` belongs on a Button that also has an `action`")
+        if "key" in c and not (kind == "Button" and isinstance(c["key"], str) and re.fullmatch(r"[A-Za-z0-9]", c["key"])):
+            errs.append(f"{cid}: `key` is one letter or digit on a Button")
+        for p in bindings({k: v for k, v in c.items() if k not in ACTION_KEYS}):
             if _resolve(p, root, scope) is None:
                 errs.append(f"{cid}: path '{p}' does not exist in the view-model")
         for name in re.findall(r"\$\{([^}]+)\}", c.get("formatString", "")):
+            name, _, pad = name.partition(":")         # ${path:02}: zero-padded to 2 digits
+            if pad and not re.fullmatch(r"0[1-9]", pad):
+                errs.append(f"{cid}: '${{{name}:{pad}}}' pads only as :0N (N = 1..9)")
             if _resolve(name, root, scope) is None:
                 errs.append(f"{cid}: '${{{name}}}' does not exist in the view-model")
-        ev = ((c.get("action") or {}).get("event") or {})
-        if ev:
+        for ev in [((c.get(k) or {}).get("event") or {}) for k in ACTION_KEYS]:
+            if not ev:
+                continue
             if ev.get("name") not in d.events:
                 errs.append(f"{cid}: action sends '{ev.get('name')}', which the component does not accept")
-            else:
-                try:
-                    ctx = {k: v for k, v in (ev.get("context") or {}).items()
-                           if not (isinstance(v, dict) and "@path" in v)}
-                    d.canon_msg(ev["name"], ctx)
-                except Exception as e:
-                    errs.append(f"{cid}: action context does not fit the '{ev['name']}' payload: {e}")
+                continue
+            try:
+                ctx = {k: v for k, v in (ev.get("context") or {}).items()
+                       if not (isinstance(v, dict) and "@path" in v)}
+                d.canon_msg(ev["name"], ctx)
+            except Exception as e:
+                errs.append(f"{cid}: action context does not fit the '{ev['name']}' payload: {e}")
         if kind == "Embed":
             node = d.nodes.get(c.get("state"))
             if node is None or not node.component:
@@ -250,6 +263,27 @@ def _subst(x, inputs, errs, where):
     return {k: _subst(v, inputs, errs, where) for k, v in x.items()}
 
 
+def _subst_format(fmt, values, errs, where):
+    """${@input} or ${@input:0N} in a definition's formatString: a bound input becomes its path,
+    a literal its text (padded with zeros to N)."""
+    def one(m):
+        name, pad = m.group(1), m.group(2) or ""
+        if name not in values:
+            errs.append(f"{where}: formatString names input '{name}', which is not declared")
+            return ""
+        v = values[name]
+        if isinstance(v, dict) and "map" in v:
+            errs.append(f"{where}: input '{name}' carries a map and cannot go into a formatString")
+            return ""
+        if isinstance(v, dict) and "@path" in v:
+            return "${" + v["@path"] + pad + "}"
+        if isinstance(v, dict) and "@input" in v:
+            return "${@" + v["@input"] + pad + "}"
+        text = "" if v is None else ("true" if v is True else "false" if v is False else str(v))
+        return text.rjust(int(pad[2:]), "0") if pad else text
+    return re.sub(r"\$\{@(\w+)(:0\d)?\}", one, fmt)
+
+
 def _fits(t, v):
     if isinstance(v, dict) and ("@path" in v or "@input" in v):
         return True                                  # bound: the expanded view's check covers paths
@@ -277,19 +311,23 @@ def load_definitions(imports, base: Path, errs, seen=None, keep=frozenset()):
         if name in CATALOG:
             errs.append(f"{name}: a user-defined view component may not take the name of a built-in one")
         for k, spec in (d.get("inputs") or {}).items():
+            if k in ("id", "component", "on", "visible"):
+                errs.append(f"{name}.{k}: an input may not be called id, component, on or visible")
             if spec.get("type", "any") not in INPUT_TYPES:
                 errs.append(f"{name}.{k}: type '{spec.get('type')}' is not one of {sorted(INPUT_TYPES)}")
         inner = load_definitions(d.get("imports"), f.parent, errs, seen + (f,), keep)
         body = {"root": d.get("root", "root"), "components": d.get("components", [])}
         # a definition reads only its inputs: no view-model paths inside
         for c in body["components"]:
+            refs = re.findall(r"\$\{([^}]*)\}", c.get("formatString", ""))
             if "@path" in json.dumps({k: v for k, v in c.items() if k != "children"}) or \
-               isinstance(c.get("children"), dict) or "formatString" in c:
+               isinstance(c.get("children"), dict) or any(not r.startswith("@") for r in refs):
                 errs.append(f"{name}.{c.get('id')}: a definition reads only its inputs "
-                            "(no @path, list templates or formatString)")
-            em = ((c.get("action") or {}).get("emit"))
-            if em is not None and em not in (d.get("events") or []):
-                errs.append(f"{name}.{c.get('id')}: emits '{em}', which {name} does not declare")
+                            "(no @path, no list templates; a formatString names inputs as ${@input})")
+            for key in ACTION_KEYS:
+                em = ((c.get(key) or {}).get("emit"))
+                if em is not None and em not in (d.get("events") or []):
+                    errs.append(f"{name}.{c.get('id')}: emits '{em}', which {name} does not declare")
         flat_errs = []
         body = _expand_components(body, inner, flat_errs, inside=name, keep=keep)
         errs.extend(flat_errs)
@@ -325,17 +363,20 @@ def _instantiate(use, d, errs):
     for c in d["components"]:
         c2 = _subst(c, values, errs, f"{uid}")
         c2["id"] = rename[c["id"]]
+        if "formatString" in c2:
+            c2["formatString"] = _subst_format(c2["formatString"], values, errs, uid)
         if "child" in c2:
             c2["child"] = rename.get(c2["child"], c2["child"])
         if isinstance(c2.get("children"), list):
             c2["children"] = [rename.get(x, x) for x in c2["children"]]
-        act = c2.get("action")
-        if isinstance(act, dict) and "emit" in act:
-            if act["emit"] in on:
-                c2["action"] = on[act["emit"]]
-            else:
-                del c2["action"]
-                errs.append(f"{uid}: {name} emits '{act['emit']}' but this use does not wire it (on: {{...}})")
+        for key in ACTION_KEYS:
+            act = c2.get(key)
+            if isinstance(act, dict) and "emit" in act:
+                if act["emit"] in on:
+                    c2[key] = on[act["emit"]]
+                else:
+                    del c2[key]
+                    errs.append(f"{uid}: {name} emits '{act['emit']}' but this use does not wire it (on: {{...}})")
         if c["id"] == d["root"] and "visible" in use:
             if "visible" in c2:
                 c2["visible"] = use["visible"] if c2["visible"] is True else c2["visible"]

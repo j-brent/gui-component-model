@@ -1,0 +1,58 @@
+[
+ {
+  "objectName": "aBtn",
+  "event": "aDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "aBtn",
+  "event": "aUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "bBtn",
+  "event": "bDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "bBtn",
+  "event": "bUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "cBtn",
+  "event": "cDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "cBtn",
+  "event": "cUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "dBtn",
+  "event": "dDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "dBtn",
+  "event": "dUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ }
+]

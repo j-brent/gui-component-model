@@ -1,0 +1,52 @@
+// Types for the Watch component (notation v0.2): the Citizen Quartz Multi-Alarm III of
+// D. Harel, "Statecharts: A Visual Formalism for Complex Systems" (1987), as executed by
+// github.com/j-brent/watch-me.
+syntax = "proto3";
+package watch;
+
+// The component's data record: every value the watch keeps. In watch-me these live in the
+// C++ host (WatchModel); here they are the model's own data (decision 1: data lives in the model).
+message Data {
+  int32 seconds = 1;   // time of day in seconds, 0 .. 86399
+  int32 year    = 2;   // 1980 .. 2099
+  int32 month   = 3;   // 1 .. 12
+  int32 day     = 4;   // 1 .. days in the month
+  int32 weekday = 5;   // 1 = Monday .. 7 = Sunday; set on its own, as on the watch (update.day)
+  bool  h24     = 6;   // 24-hour mode (else 12-hour with PM)
+  int32 t1      = 7;   // alarm 1, minutes after midnight
+  int32 t2      = 8;   // alarm 2, minutes after midnight
+  int32 sw      = 9;   // stopwatch, centiseconds counted so far
+  int32 lap     = 10;  // stopwatch, the value frozen by the last lap
+}
+
+// Event payloads.
+message Empty {}
+
+// The view's projection (derived, never stored): the numbers the LCD shows, computed from the
+// data and the 12/24-hour mode. No words, no colours, no padding: those are the view's.
+message Lcd {
+  int32 hour       = 1;   // hour as shown: 0..23, or 1..12 in 12-hour mode
+  int32 minute     = 2;
+  int32 second     = 3;
+  bool  pm         = 4;   // 12-hour mode and after noon
+  int32 t1_hour    = 5;
+  int32 t1_minute  = 6;
+  bool  t1_pm      = 7;
+  int32 t2_hour    = 8;
+  int32 t2_minute  = 9;
+  bool  t2_pm      = 10;
+  int32 sw_minutes = 11;  // the stopwatch shown: the lap value while lap is shown, else the count;
+  int32 sw_seconds = 12;  // it wraps to 00'00"00 after 59'59"99 while counting goes on
+  int32 sw_centis  = 13;
+  int32 minute_tens    = 14;  // the minute digits, for a view that marks the digit being set
+  int32 minute_ones    = 15;
+  int32 t1_minute_tens = 16;
+  int32 t1_minute_ones = 17;
+  int32 t2_minute_tens = 18;
+  int32 t2_minute_ones = 19;
+}
+
+// The simulated environment (sim.yaml): how many short beeps the piezo has played.
+message SimData {
+  int32 beeps = 1;
+}

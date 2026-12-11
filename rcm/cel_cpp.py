@@ -192,6 +192,8 @@ class Translator:
             return f"({args[0][0]} {cmp[fn]} {args[1][0]})", ("bool",)
         if fn in ("_+_", "_-_", "_*_") and all(k == "int" for k in kinds):
             return f"({args[0][0]} {fn[1]} {args[1][0]})", ("int",)
+        if fn in ("_/_", "_%_") and all(k == "int" for k in kinds):
+            return f"rcm::{'div' if fn == '_/_' else 'mod'}({args[0][0]}, {args[1][0]})", ("int",)
         if fn == "_+_" and all(k in ("rep_int", "vec_int", "empty") for k in kinds):
             return f"rcm::concat(rcm::vec({args[0][0]}), rcm::vec({args[1][0]}))", ("vec_int",)
         if fn == "_+_" and all(k in ("rep_msg", "vec_msg", "empty") for k in kinds):
@@ -271,10 +273,22 @@ class Translator:
             raise Unsupported("guard does not return bool")
         return f"    return {code};"
 
+    def _branches(self, e, desc, what, ind="    "):
+        """A map literal, or `c ? A : B` of map literals (nested): C++ that fills `out`."""
+        if e.WhichOneof("expr_kind") == "call_expr" and e.call_expr.function == "_?_:_":
+            c, a, b = e.call_expr.args
+            cc, ct = self.expr(c)
+            if ct[0] != "bool":
+                raise Unsupported("condition is not bool")
+            inner = lambda x: "\n".join(ind + l[4:] if l.startswith("    ") else l  # noqa: E731
+                                         for l in self._branches(x, desc, what, ind + "    ").split("\n"))
+            return (f"{ind}if ({cc}) {{\n{inner(a)}\n{ind}}} else {{\n{inner(b)}\n{ind}}}")
+        return "\n".join(ind + l[4:] for l in self.fill("out", desc, self.map_entries(e, what)))
+
     def action(self, e, record):
         """Sets the named fields of `out` (a copy of the record)."""
-        return "\n".join(self.fill("out", record, self.map_entries(e, "an action")))
+        return self._branches(e, record, "an action")
 
     def payload(self, e, out_desc):
         """Fills `out`, a fresh message of the declared `out` type; the keys must be its fields."""
-        return "\n".join(self.fill("out", out_desc, self.map_entries(e, "a payload")))
+        return self._branches(e, out_desc, "a payload")

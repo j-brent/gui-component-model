@@ -1,0 +1,403 @@
+# Notation v0.2 — the Citizen Quartz Multi-Alarm III digital watch of D. Harel, "Statecharts: A
+# Visual Formalism for Complex Systems", Sci. Comput. Programming 8 (1987), Fig. 31 (and Fig. 32),
+# as executed by github.com/j-brent/watch-me. Each transition names its row of watch-me's
+# docs/STATECHART-SPEC.md (T-xx) in a comment; content/15-watch.md lists every difference.
+component: Watch
+doc: >
+  A digital watch with four buttons (a upper left; b, c, d on the right): time, date, two alarms,
+  an hourly chime, a stopwatch, a backlight and a beep test, powered by a battery that can weaken,
+  die or be removed. Six orthogonal components as in the paper, plus three for what the paper
+  leaves to the hardware: the 2-minute return timer, the quartz second, and the stopwatch counter.
+
+types: {proto: watch.proto, package: watch, record: Data}
+
+data: {seconds: 43200, year: 1987, month: 6, day: 1, weekday: 1, h24: false, t1: 720, t2: 720, sw: 0, lap: 0}
+
+events:                        # the four buttons, pressed and released (Harel's a and â)
+  aDown: Empty
+  aUp:   Empty
+  bDown: Empty
+  bUp:   Empty
+  cDown: Empty
+  cUp:   Empty
+  dDown: Empty
+  dUp:   Empty
+
+internal: [second, idle, swStart, swStop]
+
+ports:
+  Battery:                     # the battery compartment: the environment inserts, weakens, kills or removes it
+    events: {inserted: Empty, weakens: Empty, dies: Empty, removed: Empty}
+  Beeper:                      # the piezo: a half-second beep (T-56); continuous beeping is a state
+    commands: {short: Empty}
+
+functions:
+  resetClock:
+    kind: action
+    in: {}
+    contract: "power-on values: 1987-06-01 (a Monday) 12:00:00, both alarms 12:00, stopwatch zero"
+    cel: '{"seconds": 43200, "year": 1987, "month": 6, "day": 1, "weekday": 1, "t1": 720, "t2": 720, "sw": 0, "lap": 0}'
+  resetMode:
+    kind: action
+    in: {}
+    contract: "12-hour mode"
+    cel: '{"h24": false}'
+  tick:
+    kind: action
+    in: {d: Data}
+    contract: "one second later; at midnight the date moves on (day, month, year) and the weekday too"
+    cel: 'd.seconds < 86399 ? {"seconds": d.seconds + 1} : {"seconds": 0, "weekday": d.weekday % 7 + 1, "day": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day + 1 : 1, "month": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.month : d.month % 12 + 1, "year": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] || d.month < 12 ? d.year : d.year + 1}'
+  incSec:
+    kind: action
+    in: {d: Data}
+    contract: "update.sec: seconds := 0"
+    cel: '{"seconds": d.seconds - d.seconds % 60}'
+  inc1Min:
+    kind: action
+    in: {d: Data}
+    contract: "update.1min: the ones digit of the minute + 1, mod 10, no carry"
+    cel: '{"seconds": d.seconds - (d.seconds / 60 % 60 % 10) * 60 + ((d.seconds / 60 % 60 % 10 + 1) % 10) * 60}'
+  inc10Min:
+    kind: action
+    in: {d: Data}
+    contract: "update.10min: the tens digit of the minute + 1, mod 6, no carry"
+    cel: '{"seconds": d.seconds - (d.seconds / 600 % 6) * 600 + ((d.seconds / 600 % 6 + 1) % 6) * 600}'
+  incHr:
+    kind: action
+    in: {d: Data}
+    contract: "update.hr: hour + 1, mod 24"
+    cel: '{"seconds": (d.seconds + 3600) % 86400}'
+  incMon:
+    kind: action
+    in: {d: Data}
+    contract: "update.mon: month + 1 (12 -> 1); the day clamped to the new month's length"
+    cel: '{"month": (d.month % 12 + 1), "day": d.day <= [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][((d.month % 12 + 1)) - 1] ? d.day : [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][((d.month % 12 + 1)) - 1]}'
+  incDate:
+    kind: action
+    in: {d: Data}
+    contract: "update.date: day + 1, back to 1 after the month's last day"
+    cel: '{"day": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day + 1 : 1}'
+  incDay:
+    kind: action
+    in: {d: Data}
+    contract: "update.day: weekday + 1 (Sunday -> Monday); the date does not change"
+    cel: '{"weekday": d.weekday % 7 + 1}'
+  incYear:
+    kind: action
+    in: {d: Data}
+    contract: "update.year: year + 1, 2099 -> 1980; the day clamped (29 February)"
+    cel: '{"year": (d.year < 2099 ? d.year + 1 : 1980), "day": d.day <= [31, (((d.year < 2099 ? d.year + 1 : 1980)) % 4 == 0 && ((d.year < 2099 ? d.year + 1 : 1980)) % 100 != 0) || ((d.year < 2099 ? d.year + 1 : 1980)) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day : [31, (((d.year < 2099 ? d.year + 1 : 1980)) % 4 == 0 && ((d.year < 2099 ? d.year + 1 : 1980)) % 100 != 0) || ((d.year < 2099 ? d.year + 1 : 1980)) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1]}'
+  toggle24:
+    kind: action
+    in: {d: Data}
+    contract: "update.mode: 12 <-> 24-hour mode"
+    cel: '{"h24": !d.h24}'
+  incT1Hr:
+    kind: action
+    in: {d: Data}
+    contract: "update1.hr: alarm 1 hour + 1, mod 24"
+    cel: '{"t1": (d.t1 + 60) % 1440}'
+  incT1TenMin:
+    kind: action
+    in: {d: Data}
+    contract: "update1.10min: the tens digit of alarm 1's minute + 1, mod 6"
+    cel: '{"t1": d.t1 - (d.t1 % 60 / 10) * 10 + ((d.t1 % 60 / 10 + 1) % 6) * 10}'
+  incT1Min:
+    kind: action
+    in: {d: Data}
+    contract: "update1.1min: the ones digit of alarm 1's minute + 1, mod 10"
+    cel: '{"t1": d.t1 - d.t1 % 10 + (d.t1 % 10 + 1) % 10}'
+  incT2Hr:
+    kind: action
+    in: {d: Data}
+    contract: "update2.hr: alarm 2 hour + 1, mod 24"
+    cel: '{"t2": (d.t2 + 60) % 1440}'
+  incT2TenMin:
+    kind: action
+    in: {d: Data}
+    contract: "update2.10min: the tens digit of alarm 2's minute + 1, mod 6"
+    cel: '{"t2": d.t2 - (d.t2 % 60 / 10) * 10 + ((d.t2 % 60 / 10 + 1) % 6) * 10}'
+  incT2Min:
+    kind: action
+    in: {d: Data}
+    contract: "update2.1min: the ones digit of alarm 2's minute + 1, mod 10"
+    cel: '{"t2": d.t2 - d.t2 % 10 + (d.t2 % 10 + 1) % 10}'
+  swTick:
+    kind: action
+    in: {d: Data}
+    contract: "stopwatch: one more centisecond"
+    cel: '{"sw": d.sw + 1}'
+  swLap:
+    kind: action
+    in: {d: Data}
+    contract: "lap := the stopwatch now"
+    cel: '{"lap": d.sw}'
+  swReset:
+    kind: action
+    in: {d: Data}
+    contract: "stopwatch and lap := 0"
+    cel: '{"sw": 0, "lap": 0}'
+  hitsT1:
+    kind: guard
+    in: {d: Data}
+    contract: "the time has just reached alarm 1 (T hits T1)"
+    cel: 'd.seconds % 60 == 0 && d.seconds / 60 == d.t1'
+  hitsT2:
+    kind: guard
+    in: {d: Data}
+    contract: "the time has just reached alarm 2 (T hits T2)"
+    cel: 'd.seconds % 60 == 0 && d.seconds / 60 == d.t2'
+  sameAlarms:
+    kind: guard
+    in: {d: Data}
+    contract: "T1 == T2"
+    cel: 'd.t1 == d.t2'
+  wholeHour:
+    kind: guard
+    in: {d: Data}
+    contract: "the time has just reached a whole hour (T is whole hour)"
+    cel: 'd.seconds % 3600 == 0'
+  valid:
+    kind: guard
+    in: {d: Data}
+    contract: "every value in range: the time of day, a real date, the weekday, both alarms, lap <= stopwatch"
+    cel: 'd.seconds >= 0 && d.seconds < 86400 && d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] && d.weekday >= 1 && d.weekday <= 7 && d.t1 >= 0 && d.t1 < 1440 && d.t2 >= 0 && d.t2 < 1440 && d.lap <= d.sw && d.lap >= 0'
+  lcd:
+    kind: payload
+    in: {d: Data, state: active}
+    out: Lcd
+    contract: "the numbers on the LCD: the time, both alarm times (hours as shown in 12 or 24-hour mode, pm), the stopwatch shown (the lap value while lap is shown), wrapping after 59'59\"99, and the minute digits"
+    cel: '{"hour": (d.h24 ? d.seconds / 3600 : (d.seconds / 3600 % 12 == 0 ? 12 : d.seconds / 3600 % 12)), "minute": d.seconds / 60 % 60, "second": d.seconds % 60, "pm": !d.h24 && d.seconds >= 43200, "t1_hour": (d.h24 ? d.t1 / 60 : (d.t1 / 60 % 12 == 0 ? 12 : d.t1 / 60 % 12)), "t1_minute": d.t1 % 60, "t1_pm": !d.h24 && d.t1 >= 720, "t2_hour": (d.h24 ? d.t2 / 60 : (d.t2 / 60 % 12 == 0 ? 12 : d.t2 / 60 % 12)), "t2_minute": d.t2 % 60, "t2_pm": !d.h24 && d.t2 >= 720, "sw_minutes": (state.SwLap ? d.lap : d.sw) / 6000 % 60, "sw_seconds": (state.SwLap ? d.lap : d.sw) / 100 % 60, "sw_centis": (state.SwLap ? d.lap : d.sw) % 100, "minute_tens": d.seconds / 600 % 6, "minute_ones": d.seconds / 60 % 10, "t1_minute_tens": d.t1 % 60 / 10, "t1_minute_ones": d.t1 % 10, "t2_minute_tens": d.t2 % 60 / 10, "t2_minute_ones": d.t2 % 10}'
+
+implementation: {}
+
+derived:                       # view-model /derived/<name>: computed after every step, never stored
+  lcd: lcd
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:                    # checked after every step of every trace
+  valuesInRange:     valid
+  alarm1Lockstep:    {all: [{implies: [{in: Alarm1On}, {in: Alarm1Enabled}]}, {implies: [{in: Alarm1Off}, {in: Alarm1Disabled}]}]}
+  alarm2Lockstep:    {all: [{implies: [{in: Alarm2On}, {in: Alarm2Enabled}]}, {implies: [{in: Alarm2Off}, {in: Alarm2Disabled}]}]}
+  chimeLockstep:     {all: [{implies: [{in: ChimeOn}, {in: ChimeEnabled}]}, {implies: [{in: ChimeOff}, {in: ChimeDisabled}]}]}
+  stopwatchLockstep: {all: [{implies: [{in: SwOn}, {in: SwRunning}]}, {implies: [{in: SwOff}, {in: SwStopped}]}, {implies: [{in: SwZero}, {in: SwStopped}]}]}
+  returnTimerArmed:  {implies: [{any: [{in: Date}, {in: Update}, {in: Out}]}, {in: Counting}]}
+
+root:
+  initial: Dead
+  states:
+    Dead:
+      on:
+        Battery.inserted: {to: Alive}                                  # T-01
+    Alive:
+      parallel: true
+      entry: [resetClock, resetMode]                                  # a fresh battery: power-on values
+      on:
+        Battery.removed: {do: {clear: Main}, to: Dead}                 # T-03, clh(main*)
+      states:
+        Main:
+          initial: Displays
+          states:
+            Displays:
+              history: deep                                           # H*
+              on:
+                second:                                               # T hits T1 / T2 (Fig. 8)
+                  - {if: {all: [hitsT1, {in: Alarm1Enabled}, {in: Alarm2Enabled}, sameAlarms]}, to: BothBeep}                  # T-62
+                  - {if: {all: [hitsT1, {in: Alarm1Enabled}, {any: [{in: Alarm2Disabled}, {not: sameAlarms}]}]}, to: Alarm1Beeps}  # T-60
+                  - {if: {all: [hitsT2, {in: Alarm2Enabled}, {any: [{in: Alarm1Disabled}, {not: sameAlarms}]}]}, to: Alarm2Beeps}  # T-61
+              states:
+                Regular:
+                  parallel: true
+                  states:
+                    TimeDate:
+                      initial: Time
+                      states:
+                        Time:
+                          on:
+                            aDown: {to: Alarm1, history: true}                                 # T-10
+                            dDown: {if: {any: [{in: Bt00}, {in: Bt01}]}, to: Date}            # T-20 d (b up)
+                            cDown: {to: Wait}                                                  # T-23
+                        Date:
+                          on:
+                            dDown: {to: Time}                                                  # T-21
+                            idle:  {to: Time}                                                  # T-22
+                        Update:
+                          initial: UpdateSec
+                          on:
+                            bDown: {to: Time}                                                  # T-28
+                            idle:  {to: Time}                                                  # T-29
+                          states:                                     # c: next field (T-26); d: increment it (T-27)
+                            UpdateSec:    {on: {cDown: {to: Update1Min},   dDown: {do: incSec}}}
+                            Update1Min:   {on: {cDown: {to: Update10Min},  dDown: {do: inc1Min}}}
+                            Update10Min:  {on: {cDown: {to: UpdateHr},     dDown: {do: inc10Min}}}
+                            UpdateHr:     {on: {cDown: {to: UpdateMon},    dDown: {do: incHr}}}
+                            UpdateMon:    {on: {cDown: {to: UpdateDate},   dDown: {do: incMon}}}
+                            UpdateDate:   {on: {cDown: {to: UpdateDay},    dDown: {do: incDate}}}
+                            UpdateDay:    {on: {cDown: {to: UpdateYear},   dDown: {do: incDay}}}
+                            UpdateYear:   {on: {cDown: {to: UpdateMode},   dDown: {do: incYear}}}
+                            UpdateMode:   {on: {cDown: {to: Time},         dDown: {do: toggle24}}}
+                    BeepTest:                                         # Fig. 29: b and d held together
+                      initial: Bt00
+                      states:
+                        Bt00: {on: {bDown: {to: Bt10}, dDown: {to: Bt01}}}                    # T-74, T-75
+                        Bt10: {on: {dDown: {to: BtBeep}, bUp: {to: Bt00}}}                    # T-76, T-78
+                        Bt01: {on: {bDown: {to: BtBeep}, dUp: {to: Bt00}}}                    # T-77, T-79
+                        BtBeep:
+                          initial: BtBeepOn
+                          on: {dUp: {to: Bt10}, bUp: {to: Bt01}}                               # T-80, T-81
+                          states:                                     # Fig. 32: a silences the beep while held
+                            BtBeepOn:  {on: {aDown: {to: BtBeepOff}}}                            # T-82
+                            BtBeepOff: {on: {aUp: {to: BtBeepOn}}}                               # T-83
+                Wait:
+                  after: {ms: 2000, to: UpdateSec}                                             # T-25
+                  on:
+                    cUp: {to: Time}                                                          # T-24
+                Out:
+                  initial: Alarm1
+                  on:
+                    idle: {to: Regular}                                                      # T-40
+                  states:
+                    Alarm1:
+                      history: shallow
+                      initial: Alarm1Off
+                      on:
+                        aDown: {to: Alarm2, history: true}                                     # T-11
+                        cDown: {to: Update1Hr}                                                 # T-30
+                      states:
+                        Alarm1Off: {on: {dDown: {to: Alarm1On}}}                               # T-44
+                        Alarm1On:  {on: {dDown: {to: Alarm1Off}}}                              # T-44
+                    Update1:
+                      initial: Update1Hr
+                      on:
+                        bDown: {to: Alarm1, history: true}                                     # T-34
+                      states:                                         # c: next field (T-31, T-32); d: increment (T-33)
+                        Update1Hr:     {on: {cDown: {to: Update1TenMin}, dDown: {do: incT1Hr}}}
+                        Update1TenMin: {on: {cDown: {to: Update1OneMin}, dDown: {do: incT1TenMin}}}
+                        Update1OneMin: {on: {cDown: {to: Alarm1, history: true}, dDown: {do: incT1Min}}}
+                    Alarm2:
+                      history: shallow
+                      initial: Alarm2Off
+                      on:
+                        aDown: {to: Chime, history: true}                                      # T-12
+                        cDown: {to: Update2Hr}                                                 # T-35
+                      states:
+                        Alarm2Off: {on: {dDown: {to: Alarm2On}}}                               # T-45
+                        Alarm2On:  {on: {dDown: {to: Alarm2Off}}}                              # T-45
+                    Update2:
+                      initial: Update2Hr
+                      on:
+                        bDown: {to: Alarm2, history: true}                                     # T-39
+                      states:                                         # T-36, T-37, T-38
+                        Update2Hr:     {on: {cDown: {to: Update2TenMin}, dDown: {do: incT2Hr}}}
+                        Update2TenMin: {on: {cDown: {to: Update2OneMin}, dDown: {do: incT2TenMin}}}
+                        Update2OneMin: {on: {cDown: {to: Alarm2, history: true}, dDown: {do: incT2Min}}}
+                    Chime:
+                      history: shallow
+                      initial: ChimeOff
+                      on:
+                        aDown: {to: Stopwatch, history: true}                                  # T-13
+                      states:
+                        ChimeOff: {on: {dDown: {to: ChimeOn}}}                                 # T-46
+                        ChimeOn:  {on: {dDown: {to: ChimeOff}}}                                # T-46
+                Stopwatch:
+                  history: deep                                       # H*
+                  initial: SwZero
+                  on:
+                    aDown: {to: Regular}                                                     # T-14
+                  states:
+                    SwZero:
+                      on:
+                        bDown: {do: [{raise: swStart}, {emit: Beeper.short}], to: SwNonzero}   # T-50, T-56
+                    SwNonzero:
+                      parallel: true
+                      states:
+                        SwDisplay:
+                          initial: SwReg
+                          states:
+                            SwReg:
+                              on:
+                                dDown:
+                                  - {if: {in: SwOn}, do: swLap, to: SwLap}                        # T-53
+                                  - {if: {in: SwOff}, do: swReset, to: SwZero}                    # T-55
+                            SwLap:
+                              on:
+                                dDown: {to: SwReg}                                           # T-54
+                        SwRun:
+                          initial: SwOn
+                          states:
+                            SwOn:  {on: {bDown: {do: [{raise: swStop}, {emit: Beeper.short}], to: SwOff}}}   # T-51, T-56
+                            SwOff: {on: {bDown: {do: [{raise: swStart}, {emit: Beeper.short}], to: SwOn}}}   # T-52, T-56
+            AlarmsBeep:                                               # Fig. 8: the alarms beep for 30 s
+              initial: Alarm1Beeps
+              after: {ms: 30000, to: Displays, history: true}                                # T-64
+              on:                                                     # T-63: any button
+                aDown: {to: Displays, history: true}
+                bDown: {to: Displays, history: true}
+                cDown: {to: Displays, history: true}
+                dDown: {to: Displays, history: true}
+              states:
+                Alarm1Beeps: {}
+                Alarm2Beeps: {}
+                BothBeep: {}
+        Alarm1Status:
+          initial: Alarm1Disabled
+          states:
+            Alarm1Disabled: {on: {dDown: {if: {in: Alarm1Off}, to: Alarm1Enabled}}}           # T-41
+            Alarm1Enabled:  {on: {dDown: {if: {in: Alarm1On}, to: Alarm1Disabled}}}           # T-41
+        Alarm2Status:
+          initial: Alarm2Disabled
+          states:
+            Alarm2Disabled: {on: {dDown: {if: {in: Alarm2Off}, to: Alarm2Enabled}}}           # T-42
+            Alarm2Enabled:  {on: {dDown: {if: {in: Alarm2On}, to: Alarm2Disabled}}}           # T-42
+        ChimeStatus:
+          initial: ChimeDisabled
+          states:
+            ChimeDisabled: {on: {dDown: {if: {in: ChimeOff}, to: ChimeEnabled}}}              # T-43
+            ChimeEnabled:
+              initial: ChimeQuiet
+              on:
+                dDown: {if: {in: ChimeOn}, to: ChimeDisabled}                                # T-43
+              states:
+                ChimeQuiet: {on: {second: {if: wholeHour, to: ChimeBeep}}}                   # T-70
+                ChimeBeep:  {after: {ms: 2000, to: ChimeQuiet}}                              # T-71
+        Light:
+          initial: LightOff
+          states:
+            LightOff: {on: {bDown: {to: LightOn}}}                                       # T-72
+            LightOn:  {on: {bUp: {to: LightOff}}}                                        # T-73
+        Power:
+          initial: PowerOk
+          states:
+            PowerOk:    {on: {Battery.weakens: {to: PowerBlink}}}                         # T-04
+            PowerBlink: {on: {Battery.dies: {do: {clear: Main}, to: Dead}}}               # T-02, clh(main*)
+        # -- below: what the paper leaves to the hardware
+        Inactivity:                   # "2 min in date / update / out", restarted by any button (T-22, T-29, T-40, T-47)
+          initial: Idle
+          states:
+            Idle:
+              always:
+                - {if: {any: [{in: Date}, {in: Update}, {in: Out}]}, to: Counting}
+            Counting:                 # a timer belongs to a state: re-entering it restarts the timer
+              after: {ms: 120000, do: {raise: idle}, to: Idle}
+              always:
+                - {if: {not: {any: [{in: Date}, {in: Update}, {in: Out}]}}, to: Idle}
+              on:
+                aDown: {to: Counting}
+                bDown: {to: Counting}
+                cDown: {to: Counting}
+                dDown: {to: Counting}
+        Quartz:                       # the time T: one second at a time
+          initial: Ticking
+          states:
+            Ticking:
+              after: {ms: 1000, do: [tick, {raise: second}], to: Ticking}
+        SwCounter:                    # the stopwatch counts on while other displays are shown
+          initial: SwStopped
+          states:
+            SwStopped: {on: {swStart: {to: SwRunning}}}
+            SwRunning:
+              after: {ms: 10, do: swTick, to: SwRunning}
+              on:
+                swStop: {to: SwStopped}

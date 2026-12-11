@@ -1,0 +1,31 @@
+{
+ "name": "Indicator",
+ "description": "An LCD segment label: dark when on, faint when off.",
+ "inputs": {
+  "label": {
+   "type": "string"
+  },
+  "lit": {
+   "type": "bool"
+  }
+ },
+ "events": [],
+ "root": "text",
+ "components": [
+  {
+   "id": "text",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@input": "label"
+   },
+   "color": {
+    "@input": "lit",
+    "map": {
+     "true": "#1f2a1c"
+    },
+    "else": "#a3ae96"
+   }
+  }
+ ]
+}

@@ -70,6 +70,7 @@ Item {
             visible: Boolean(root.vm?.["state"]?.["Active"])
             Layout.alignment: Qt.AlignHCenter
             objectName: "Workout.pause"
+            focusPolicy: Qt.NoFocus
             enabled: Boolean(root.vm?.["enabled"]?.["Pause"])
             onClicked: bridge.sendTo("Workout", "Pause", {})
             text: "Pause"
@@ -78,6 +79,7 @@ Item {
             visible: Boolean(root.vm?.["state"]?.["Paused"])
             Layout.alignment: Qt.AlignHCenter
             objectName: "Workout.resume"
+            focusPolicy: Qt.NoFocus
             enabled: Boolean(root.vm?.["enabled"]?.["Resume"])
             onClicked: bridge.sendTo("Workout", "Resume", {})
             highlighted: true

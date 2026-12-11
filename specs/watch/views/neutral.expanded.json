@@ -1,0 +1,2501 @@
+{
+ "$comment": "Neutral view of the watch (A2UI-shaped; see content/08b-view-components.md and 15-watch.md). It reads only the view contract: the numbers of /derived/lcd, /data, and /state, which decides what the LCD shows. Words, colours and the marked digit while a field is set are the view's.",
+ "component": "Watch",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "subtitle",
+    "case",
+    "dead",
+    "help"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Watch"
+  },
+  {
+   "id": "subtitle",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Harel's Citizen Quartz Multi-Alarm III (1987)"
+  },
+  {
+   "id": "case",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "left",
+    "lcd",
+    "right"
+   ]
+  },
+  {
+   "id": "left",
+   "component": "Column",
+   "children": [
+    "aBtn"
+   ]
+  },
+  {
+   "id": "aBtn",
+   "component": "Button",
+   "child": "aBtn_label",
+   "key": "A",
+   "action": {
+    "event": {
+     "name": "aDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "aUp"
+    }
+   }
+  },
+  {
+   "id": "aBtn_label",
+   "component": "Text",
+   "text": "a"
+  },
+  {
+   "id": "lcd",
+   "component": "Box",
+   "width": 236,
+   "height": 150,
+   "radius": 14,
+   "border": "#3d4436",
+   "fill": {
+    "@path": "/state/LightOn",
+    "map": {
+     "true": "#8fe3cc"
+    },
+    "else": "#c7d3b8"
+   },
+   "children": [
+    "face",
+    "blank"
+   ]
+  },
+  {
+   "id": "right",
+   "component": "Column",
+   "children": [
+    "bBtn",
+    "cBtn",
+    "dBtn"
+   ]
+  },
+  {
+   "id": "bBtn",
+   "component": "Button",
+   "child": "bBtn_label",
+   "key": "B",
+   "action": {
+    "event": {
+     "name": "bDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "bUp"
+    }
+   }
+  },
+  {
+   "id": "bBtn_label",
+   "component": "Text",
+   "text": "b"
+  },
+  {
+   "id": "cBtn",
+   "component": "Button",
+   "child": "cBtn_label",
+   "key": "C",
+   "action": {
+    "event": {
+     "name": "cDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "cUp"
+    }
+   }
+  },
+  {
+   "id": "cBtn_label",
+   "component": "Text",
+   "text": "c"
+  },
+  {
+   "id": "dBtn",
+   "component": "Button",
+   "child": "dBtn_label",
+   "key": "D",
+   "action": {
+    "event": {
+     "name": "dDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "dUp"
+    }
+   }
+  },
+  {
+   "id": "dBtn_label",
+   "component": "Text",
+   "text": "d"
+  },
+  {
+   "id": "face",
+   "component": "Column",
+   "children": [
+    "lcdTop",
+    "lcdDigits",
+    "lcdInfo"
+   ],
+   "visible": {
+    "@path": "/state/Alive"
+   }
+  },
+  {
+   "id": "blank",
+   "component": "Text",
+   "variant": "caption",
+   "text": "",
+   "visible": {
+    "@path": "/state/Dead"
+   }
+  },
+  {
+   "id": "lcdTop",
+   "component": "Row",
+   "gap": 6,
+   "children": [
+    "labelWeekdayT",
+    "labelWait",
+    "labelDate",
+    "labelSet",
+    "labelAl1",
+    "labelAl1Set",
+    "labelAl2",
+    "labelAl2Set",
+    "labelCh",
+    "labelSt",
+    "labelBeep",
+    "onOff1",
+    "onOff2",
+    "onOffCh",
+    "lap"
+   ]
+  },
+  {
+   "id": "lcdDigits",
+   "component": "Column",
+   "children": [
+    "timeTime",
+    "timeWait",
+    "timeAlarmsBeep",
+    "timeUpdateSec",
+    "timeUpdate1Min",
+    "timeUpdate10Min",
+    "timeUpdateHr",
+    "timeUpdateMode",
+    "timeAlarm1",
+    "timeUpdate1Hr",
+    "timeUpdate1TenMin",
+    "timeUpdate1OneMin",
+    "timeAlarm2",
+    "timeUpdate2Hr",
+    "timeUpdate2TenMin",
+    "timeUpdate2OneMin",
+    "dateDate",
+    "dateUpdateMon",
+    "dateUpdateDate",
+    "dateUpdateDay",
+    "dateUpdateYear",
+    "chimeDigits",
+    "swDigits"
+   ]
+  },
+  {
+   "id": "lcdInfo",
+   "component": "Row",
+   "gap": 6,
+   "children": [
+    "indAL1",
+    "indAL2",
+    "indCH",
+    "indST",
+    "beep1",
+    "beep2",
+    "beepBoth",
+    "beepChime",
+    "beepTest",
+    "batt"
+   ]
+  },
+  {
+   "id": "dead",
+   "component": "Text",
+   "variant": "caption",
+   "text": "No battery: insert one in the panel.",
+   "visible": {
+    "@path": "/state/Dead"
+   }
+  },
+  {
+   "id": "help",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Hold a button, or its key A B C D. b + d together: beep test."
+  },
+  {
+   "id": "timeTime",
+   "component": "Row",
+   "children": [
+    "timeTime_hour12",
+    "timeTime_hour24",
+    "timeTime_colon",
+    "timeTime_tens",
+    "timeTime_ones",
+    "timeTime_second",
+    "timeTime_mode24",
+    "timeTime_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Time"
+   }
+  },
+  {
+   "id": "timeTime_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeTime_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeTime_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeTime_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeTime_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeTime_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeTime_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeTime_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeWait",
+   "component": "Row",
+   "children": [
+    "timeWait_hour12",
+    "timeWait_hour24",
+    "timeWait_colon",
+    "timeWait_tens",
+    "timeWait_ones",
+    "timeWait_second",
+    "timeWait_mode24",
+    "timeWait_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Wait"
+   }
+  },
+  {
+   "id": "timeWait_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeWait_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeWait_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeWait_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeWait_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeWait_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeWait_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeWait_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarmsBeep",
+   "component": "Row",
+   "children": [
+    "timeAlarmsBeep_hour12",
+    "timeAlarmsBeep_hour24",
+    "timeAlarmsBeep_colon",
+    "timeAlarmsBeep_tens",
+    "timeAlarmsBeep_ones",
+    "timeAlarmsBeep_second",
+    "timeAlarmsBeep_mode24",
+    "timeAlarmsBeep_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/AlarmsBeep"
+   }
+  },
+  {
+   "id": "timeAlarmsBeep_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarmsBeep_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarmsBeep_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarmsBeep_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarmsBeep_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarmsBeep_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeAlarmsBeep_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarmsBeep_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateSec",
+   "component": "Row",
+   "children": [
+    "timeUpdateSec_hour12",
+    "timeUpdateSec_hour24",
+    "timeUpdateSec_colon",
+    "timeUpdateSec_tens",
+    "timeUpdateSec_ones",
+    "timeUpdateSec_second",
+    "timeUpdateSec_mode24",
+    "timeUpdateSec_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateSec"
+   }
+  },
+  {
+   "id": "timeUpdateSec_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateSec_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateSec_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateSec_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateSec_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateSec_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#c2410c",
+   "visible": true
+  },
+  {
+   "id": "timeUpdateSec_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateSec_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1Min",
+   "component": "Row",
+   "children": [
+    "timeUpdate1Min_hour12",
+    "timeUpdate1Min_hour24",
+    "timeUpdate1Min_colon",
+    "timeUpdate1Min_tens",
+    "timeUpdate1Min_ones",
+    "timeUpdate1Min_second",
+    "timeUpdate1Min_mode24",
+    "timeUpdate1Min_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update1Min"
+   }
+  },
+  {
+   "id": "timeUpdate1Min_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1Min_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1Min_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1Min_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1Min_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate1Min_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeUpdate1Min_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1Min_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate10Min",
+   "component": "Row",
+   "children": [
+    "timeUpdate10Min_hour12",
+    "timeUpdate10Min_hour24",
+    "timeUpdate10Min_colon",
+    "timeUpdate10Min_tens",
+    "timeUpdate10Min_ones",
+    "timeUpdate10Min_second",
+    "timeUpdate10Min_mode24",
+    "timeUpdate10Min_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update10Min"
+   }
+  },
+  {
+   "id": "timeUpdate10Min_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate10Min_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate10Min_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate10Min_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate10Min_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate10Min_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeUpdate10Min_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate10Min_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateHr",
+   "component": "Row",
+   "children": [
+    "timeUpdateHr_hour12",
+    "timeUpdateHr_hour24",
+    "timeUpdateHr_colon",
+    "timeUpdateHr_tens",
+    "timeUpdateHr_ones",
+    "timeUpdateHr_second",
+    "timeUpdateHr_mode24",
+    "timeUpdateHr_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateHr"
+   }
+  },
+  {
+   "id": "timeUpdateHr_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateHr_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateHr_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateHr_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateHr_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateHr_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeUpdateHr_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateHr_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateMode",
+   "component": "Row",
+   "children": [
+    "timeUpdateMode_hour12",
+    "timeUpdateMode_hour24",
+    "timeUpdateMode_colon",
+    "timeUpdateMode_tens",
+    "timeUpdateMode_ones",
+    "timeUpdateMode_second",
+    "timeUpdateMode_mode24",
+    "timeUpdateMode_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateMode"
+   }
+  },
+  {
+   "id": "timeUpdateMode_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdateMode_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateMode_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateMode_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateMode_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdateMode_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/lcd/second:02}",
+   "color": "#1f2a1c",
+   "visible": true
+  },
+  {
+   "id": "timeUpdateMode_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdateMode_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarm1",
+   "component": "Row",
+   "children": [
+    "timeAlarm1_hour12",
+    "timeAlarm1_hour24",
+    "timeAlarm1_colon",
+    "timeAlarm1_tens",
+    "timeAlarm1_ones",
+    "timeAlarm1_second",
+    "timeAlarm1_mode24",
+    "timeAlarm1_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Alarm1"
+   }
+  },
+  {
+   "id": "timeAlarm1_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarm1_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarm1_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm1_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm1_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm1_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeAlarm1_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarm1_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t1_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1Hr",
+   "component": "Row",
+   "children": [
+    "timeUpdate1Hr_hour12",
+    "timeUpdate1Hr_hour24",
+    "timeUpdate1Hr_colon",
+    "timeUpdate1Hr_tens",
+    "timeUpdate1Hr_ones",
+    "timeUpdate1Hr_second",
+    "timeUpdate1Hr_mode24",
+    "timeUpdate1Hr_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update1Hr"
+   }
+  },
+  {
+   "id": "timeUpdate1Hr_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1Hr_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour:02}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1Hr_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1Hr_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1Hr_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1Hr_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate1Hr_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1Hr_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t1_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1TenMin",
+   "component": "Row",
+   "children": [
+    "timeUpdate1TenMin_hour12",
+    "timeUpdate1TenMin_hour24",
+    "timeUpdate1TenMin_colon",
+    "timeUpdate1TenMin_tens",
+    "timeUpdate1TenMin_ones",
+    "timeUpdate1TenMin_second",
+    "timeUpdate1TenMin_mode24",
+    "timeUpdate1TenMin_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update1TenMin"
+   }
+  },
+  {
+   "id": "timeUpdate1TenMin_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1TenMin_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1TenMin_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1TenMin_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_tens}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate1TenMin_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1TenMin_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate1TenMin_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1TenMin_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t1_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1OneMin",
+   "component": "Row",
+   "children": [
+    "timeUpdate1OneMin_hour12",
+    "timeUpdate1OneMin_hour24",
+    "timeUpdate1OneMin_colon",
+    "timeUpdate1OneMin_tens",
+    "timeUpdate1OneMin_ones",
+    "timeUpdate1OneMin_second",
+    "timeUpdate1OneMin_mode24",
+    "timeUpdate1OneMin_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update1OneMin"
+   }
+  },
+  {
+   "id": "timeUpdate1OneMin_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate1OneMin_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1OneMin_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1OneMin_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate1OneMin_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t1_minute_ones}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate1OneMin_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate1OneMin_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate1OneMin_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t1_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarm2",
+   "component": "Row",
+   "children": [
+    "timeAlarm2_hour12",
+    "timeAlarm2_hour24",
+    "timeAlarm2_colon",
+    "timeAlarm2_tens",
+    "timeAlarm2_ones",
+    "timeAlarm2_second",
+    "timeAlarm2_mode24",
+    "timeAlarm2_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Alarm2"
+   }
+  },
+  {
+   "id": "timeAlarm2_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeAlarm2_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarm2_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm2_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm2_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeAlarm2_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeAlarm2_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeAlarm2_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t2_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2Hr",
+   "component": "Row",
+   "children": [
+    "timeUpdate2Hr_hour12",
+    "timeUpdate2Hr_hour24",
+    "timeUpdate2Hr_colon",
+    "timeUpdate2Hr_tens",
+    "timeUpdate2Hr_ones",
+    "timeUpdate2Hr_second",
+    "timeUpdate2Hr_mode24",
+    "timeUpdate2Hr_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update2Hr"
+   }
+  },
+  {
+   "id": "timeUpdate2Hr_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2Hr_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour:02}",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2Hr_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2Hr_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2Hr_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2Hr_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate2Hr_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2Hr_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t2_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2TenMin",
+   "component": "Row",
+   "children": [
+    "timeUpdate2TenMin_hour12",
+    "timeUpdate2TenMin_hour24",
+    "timeUpdate2TenMin_colon",
+    "timeUpdate2TenMin_tens",
+    "timeUpdate2TenMin_ones",
+    "timeUpdate2TenMin_second",
+    "timeUpdate2TenMin_mode24",
+    "timeUpdate2TenMin_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update2TenMin"
+   }
+  },
+  {
+   "id": "timeUpdate2TenMin_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2TenMin_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2TenMin_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2TenMin_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_tens}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate2TenMin_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_ones}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2TenMin_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate2TenMin_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2TenMin_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t2_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2OneMin",
+   "component": "Row",
+   "children": [
+    "timeUpdate2OneMin_hour12",
+    "timeUpdate2OneMin_hour24",
+    "timeUpdate2OneMin_colon",
+    "timeUpdate2OneMin_tens",
+    "timeUpdate2OneMin_ones",
+    "timeUpdate2OneMin_second",
+    "timeUpdate2OneMin_mode24",
+    "timeUpdate2OneMin_ampm"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Update2OneMin"
+   }
+  },
+  {
+   "id": "timeUpdate2OneMin_hour12",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "timeUpdate2OneMin_hour24",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_hour:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2OneMin_colon",
+   "component": "Text",
+   "variant": "h2",
+   "text": ":",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2OneMin_tens",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_tens}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "timeUpdate2OneMin_ones",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/t2_minute_ones}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "timeUpdate2OneMin_second",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "00",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "timeUpdate2OneMin_mode24",
+   "component": "Text",
+   "variant": "caption",
+   "text": "24H",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24"
+   }
+  },
+  {
+   "id": "timeUpdate2OneMin_ampm",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/derived/lcd/t2_pm",
+    "map": {
+     "true": "PM"
+    },
+    "else": "AM"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/data/h24",
+    "map": {
+     "true": false
+    },
+    "else": true
+   }
+  },
+  {
+   "id": "dateDate",
+   "component": "Row",
+   "children": [
+    "dateDate_weekday",
+    "dateDate_month",
+    "dateDate_dash",
+    "dateDate_day",
+    "dateDate_year"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/Date"
+   }
+  },
+  {
+   "id": "dateDate_weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": "#1f2a1c",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "dateDate_month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/month}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateDate_dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateDate_day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/day}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateDate_year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/year}",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "dateUpdateMon",
+   "component": "Row",
+   "children": [
+    "dateUpdateMon_weekday",
+    "dateUpdateMon_month",
+    "dateUpdateMon_dash",
+    "dateUpdateMon_day",
+    "dateUpdateMon_year"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateMon"
+   }
+  },
+  {
+   "id": "dateUpdateMon_weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": "#1f2a1c",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "dateUpdateMon_month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/month}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "dateUpdateMon_dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateMon_day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/day}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateMon_year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/year}",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "dateUpdateDate",
+   "component": "Row",
+   "children": [
+    "dateUpdateDate_weekday",
+    "dateUpdateDate_month",
+    "dateUpdateDate_dash",
+    "dateUpdateDate_day",
+    "dateUpdateDate_year"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateDate"
+   }
+  },
+  {
+   "id": "dateUpdateDate_weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": "#1f2a1c",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "dateUpdateDate_month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/month}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateDate_dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateDate_day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/day}",
+   "color": "#c2410c"
+  },
+  {
+   "id": "dateUpdateDate_year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/year}",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "dateUpdateDay",
+   "component": "Row",
+   "children": [
+    "dateUpdateDay_weekday",
+    "dateUpdateDay_month",
+    "dateUpdateDay_dash",
+    "dateUpdateDay_day",
+    "dateUpdateDay_year"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateDay"
+   }
+  },
+  {
+   "id": "dateUpdateDay_weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": "#c2410c",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "dateUpdateDay_month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/month}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateDay_dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateDay_day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/day}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateDay_year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/year}",
+   "color": "#1f2a1c",
+   "visible": false
+  },
+  {
+   "id": "dateUpdateYear",
+   "component": "Row",
+   "children": [
+    "dateUpdateYear_weekday",
+    "dateUpdateYear_month",
+    "dateUpdateYear_dash",
+    "dateUpdateYear_day",
+    "dateUpdateYear_year"
+   ],
+   "gap": 2,
+   "visible": {
+    "@path": "/state/UpdateYear"
+   }
+  },
+  {
+   "id": "dateUpdateYear_weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": "#1f2a1c",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "dateUpdateYear_month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/month}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateYear_dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateYear_day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/data/day}",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "dateUpdateYear_year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/year}",
+   "color": "#c2410c",
+   "visible": true
+  },
+  {
+   "id": "chimeDigits",
+   "component": "Text",
+   "variant": "h2",
+   "text": "--:00",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Chime"
+   }
+  },
+  {
+   "id": "swDigits",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${/derived/lcd/sw_minutes:02}'${/derived/lcd/sw_seconds:02}\"${/derived/lcd/sw_centis:02}",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Stopwatch"
+   }
+  },
+  {
+   "id": "labelWeekdayT",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Time"
+   }
+  },
+  {
+   "id": "labelWait",
+   "component": "Text",
+   "variant": "caption",
+   "text": "TIME",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Wait"
+   }
+  },
+  {
+   "id": "labelDate",
+   "component": "Text",
+   "variant": "caption",
+   "text": "DATE",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Date"
+   }
+  },
+  {
+   "id": "labelSet",
+   "component": "Text",
+   "variant": "caption",
+   "text": "SET",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/Update"
+   }
+  },
+  {
+   "id": "labelAl1",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL1",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Alarm1"
+   }
+  },
+  {
+   "id": "labelAl1Set",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL1 SET",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/Update1"
+   }
+  },
+  {
+   "id": "labelAl2",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL2",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Alarm2"
+   }
+  },
+  {
+   "id": "labelAl2Set",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL2 SET",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/Update2"
+   }
+  },
+  {
+   "id": "labelCh",
+   "component": "Text",
+   "variant": "caption",
+   "text": "CHIME",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Chime"
+   }
+  },
+  {
+   "id": "labelSt",
+   "component": "Text",
+   "variant": "caption",
+   "text": "STOPWATCH",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Stopwatch"
+   }
+  },
+  {
+   "id": "labelBeep",
+   "component": "Text",
+   "variant": "caption",
+   "text": "ALARM",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/AlarmsBeep"
+   }
+  },
+  {
+   "id": "onOff1",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/state/Alarm1On",
+    "map": {
+     "true": "ON"
+    },
+    "else": "OFF"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Alarm1"
+   }
+  },
+  {
+   "id": "onOff2",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/state/Alarm2On",
+    "map": {
+     "true": "ON"
+    },
+    "else": "OFF"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Alarm2"
+   }
+  },
+  {
+   "id": "onOffCh",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/state/ChimeOn",
+    "map": {
+     "true": "ON"
+    },
+    "else": "OFF"
+   },
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/Chime"
+   }
+  },
+  {
+   "id": "lap",
+   "component": "Text",
+   "variant": "caption",
+   "text": "LAP",
+   "color": "#1f2a1c",
+   "visible": {
+    "@path": "/state/SwLap"
+   }
+  },
+  {
+   "id": "indAL1",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL1",
+   "color": {
+    "@path": "/state/Alarm1Enabled",
+    "map": {
+     "true": "#1f2a1c"
+    },
+    "else": "#a3ae96"
+   }
+  },
+  {
+   "id": "indAL2",
+   "component": "Text",
+   "variant": "caption",
+   "text": "AL2",
+   "color": {
+    "@path": "/state/Alarm2Enabled",
+    "map": {
+     "true": "#1f2a1c"
+    },
+    "else": "#a3ae96"
+   }
+  },
+  {
+   "id": "indCH",
+   "component": "Text",
+   "variant": "caption",
+   "text": "CH",
+   "color": {
+    "@path": "/state/ChimeEnabled",
+    "map": {
+     "true": "#1f2a1c"
+    },
+    "else": "#a3ae96"
+   }
+  },
+  {
+   "id": "indST",
+   "component": "Text",
+   "variant": "caption",
+   "text": "ST",
+   "color": {
+    "@path": "/state/SwRunning",
+    "map": {
+     "true": "#1f2a1c"
+    },
+    "else": "#a3ae96"
+   }
+  },
+  {
+   "id": "beep1",
+   "component": "Text",
+   "variant": "caption",
+   "text": "♪ AL1",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/Alarm1Beeps"
+   }
+  },
+  {
+   "id": "beep2",
+   "component": "Text",
+   "variant": "caption",
+   "text": "♪ AL2",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/Alarm2Beeps"
+   }
+  },
+  {
+   "id": "beepBoth",
+   "component": "Text",
+   "variant": "caption",
+   "text": "♪ AL1+2",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/BothBeep"
+   }
+  },
+  {
+   "id": "beepChime",
+   "component": "Text",
+   "variant": "caption",
+   "text": "♪ CH",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/ChimeBeep"
+   }
+  },
+  {
+   "id": "beepTest",
+   "component": "Text",
+   "variant": "caption",
+   "text": "♪ TEST",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/BtBeepOn"
+   }
+  },
+  {
+   "id": "batt",
+   "component": "Text",
+   "variant": "caption",
+   "text": "BATT",
+   "color": "#c2410c",
+   "visible": {
+    "@path": "/state/PowerBlink"
+   }
+  }
+ ]
+}

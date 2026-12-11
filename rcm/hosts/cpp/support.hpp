@@ -1,6 +1,7 @@
 // Small helpers used by C++ code translated from CEL (written once).
 #pragma once
 
+#include <climits>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -23,6 +24,18 @@ const T& as(const google::protobuf::Message* m) {
 // ---- lists of integers (and enums)
 template <class R>
 std::vector<int64_t> vec(const R& r) { return std::vector<int64_t>(r.begin(), r.end()); }
+// CEL integer division and remainder: truncate toward zero (as C++ does); dividing by zero is an
+// error, as is the one overflow (INT64_MIN / -1).
+inline int64_t div(int64_t a, int64_t b) {
+    if (b == 0) throw std::runtime_error("division by zero");
+    if (a == INT64_MIN && b == -1) throw std::overflow_error("integer overflow");
+    return a / b;
+}
+inline int64_t mod(int64_t a, int64_t b) {
+    if (b == 0) throw std::runtime_error("modulus by zero");
+    if (a == INT64_MIN && b == -1) return 0;
+    return a % b;
+}
 inline std::vector<int64_t> vec(const std::vector<int64_t>& v) { return v; }
 
 inline std::vector<int64_t> concat(std::vector<int64_t> a, const std::vector<int64_t>& b) {

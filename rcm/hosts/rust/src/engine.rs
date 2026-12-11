@@ -95,6 +95,8 @@ pub enum Action<D, M> {
     Output { name: &'static str, with: With<D, M> },
     /// An event for the child component in state `state`.
     Tell { state: usize, event: &'static str, with: With<D, M> },
+    /// Forget the history of `state` and of every state inside it (Harel's clh).
+    Clear { state: usize },
 }
 
 /// A child component held by a state.
@@ -109,6 +111,15 @@ pub struct Branch<D, M> {
     pub actions: Vec<Action<D, M>>,
     pub target: Option<usize>, // None: internal (targetless)
     pub ms: i64,               // for `after` branches
+    pub history: bool,         // enter the target through its history (`history: true`)
+}
+
+/// What a state remembers when it is left: nothing, its active child, or its active atomic states.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum History {
+    None,
+    Shallow,
+    Deep,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -132,6 +143,7 @@ pub struct State<D, M> {
     pub always: Vec<Branch<D, M>>,
     pub on: BTreeMap<&'static str, Vec<Branch<D, M>>>,
     pub nest: Option<Nest<D, M>>,
+    pub history: History,
     /// View-model /derived/<name>: payload functions of (data, state), computed for the view
     /// only. Component-level; set on the root state (index 0), so that the Spec literal of
     /// generated code stays as it was.
@@ -142,7 +154,7 @@ impl<D, M> State<D, M> {
     pub fn new(name: &'static str, parent: Option<usize>, depth: usize, order: usize, kind: Kind) -> Self {
         State {
             name, parent, depth, order, kind, initial: None, children: vec![], entry: vec![], exit: vec![],
-            after: vec![], always: vec![], on: BTreeMap::new(), nest: None, derived: vec![],
+            after: vec![], always: vec![], on: BTreeMap::new(), nest: None, history: History::None, derived: vec![],
         }
     }
 }
@@ -239,6 +251,8 @@ pub trait Node<M> {
     fn fire_timer(&mut self, t: &Timer, sh: &mut Shared<M>) -> Res<Option<bool>>;
     fn is_in_path(&self, path: &str) -> bool;
     fn config(&self, out: &mut Map<String, Value>);
+    /// The history store of every component whose spec uses history (trace field "history").
+    fn history(&self, out: &mut Map<String, Value>);
     fn view_model(&self) -> Value;
     fn data_at(&self, path: &str) -> Option<Value>;
 }
@@ -257,6 +271,7 @@ pub struct Comp<D, M> {
     active: BTreeSet<usize>,
     gen: BTreeMap<usize, u64>,
     children: Vec<(usize, Box<dyn Node<M>>)>, // in the order they were created
+    hist: BTreeMap<usize, Vec<usize>>,         // state with history -> what was active in it when left
 }
 
 fn err<T>(s: impl Into<String>) -> Res<T> {
@@ -288,7 +303,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             .map_err(|e| Error(format!("{}: initial data does not fit the record: {e}", spec.component)))?;
         Ok(Comp {
             spec, id: 0, parent: None, at: "", path: String::new(), data, props: None, active: BTreeSet::new(),
-            gen: BTreeMap::new(), children: vec![],
+            gen: BTreeMap::new(), children: vec![], hist: BTreeMap::new(),
         })
     }
 
@@ -402,6 +417,13 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
                     }
                 }
             }
+            Action::Clear { state } => {
+                let st = *state;
+                let gone: Vec<usize> = self.hist.keys().copied().filter(|&k| k == st || self.is_desc(k, st)).collect();
+                for k in gone {
+                    self.hist.remove(&k);
+                }
+            }
             Action::Tell { state, event, with } => {
                 if let Some(ch) = self.child(*state) {
                     let p = self.pay(with, ev)?;
@@ -470,6 +492,58 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             }
             Kind::Atomic => {}
         }
+    }
+
+    /// Before leaving: each state with history remembers its active child (shallow) or its
+    /// active atomic states (deep), in document order.
+    fn record_history(&mut self, exits: &BTreeSet<usize>) {
+        for &s in exits {
+            let kind = self.spec.states[s].history;
+            if kind == History::None {
+                continue;
+            }
+            let mut keep: Vec<usize> = self
+                .active
+                .iter()
+                .copied()
+                .filter(|&a| match kind {
+                    History::Shallow => self.spec.states[a].parent == Some(s),
+                    _ => self.spec.states[a].kind == Kind::Atomic && self.is_desc(a, s),
+                })
+                .collect();
+            keep.sort_by_key(|&a| self.spec.states[a].order);
+            self.hist.insert(s, keep);
+        }
+    }
+
+    /// Enter s so that the remembered states `keep` become active again; defaults elsewhere.
+    fn history_set(&self, s: usize, keep: &[usize], out: &mut Vec<usize>) {
+        out.push(s);
+        let st = &self.spec.states[s];
+        let inside = |c: usize| -> Vec<usize> { keep.iter().copied().filter(|&k| self.is_desc(k, c)).collect() };
+        match st.kind {
+            Kind::Xor => {
+                let next = st.children.iter().copied().find(|&c| keep.iter().any(|&k| k == c || self.is_desc(k, c)));
+                match next {
+                    Some(c) => self.history_set(c, &inside(c), out),
+                    None => self.history_set(st.initial.expect("xor state has an initial child"), &[], out),
+                }
+            }
+            Kind::And => {
+                for &c in &st.children {
+                    self.history_set(c, &inside(c), out)
+                }
+            }
+            Kind::Atomic => {}
+        }
+    }
+
+    fn history_json(&self) -> Value {
+        let mut o = Map::new();
+        for (&s, keep) in &self.hist {
+            o.insert(self.spec.states[s].name.into(), json!(keep.iter().map(|&k| self.spec.states[k].name).collect::<Vec<_>>()));
+        }
+        Value::Object(o)
     }
 
     fn ancestors(&self, s: usize) -> impl Iterator<Item = usize> + '_ {
@@ -544,6 +618,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
         for (s, b) in chosen {
             exits.extend(self.exit_set(*s, b));
         }
+        self.record_history(&exits);
         let mut ex: Vec<usize> = exits.into_iter().collect();
         ex.sort_by_key(|&s| {
             let st = &self.spec.states[s];
@@ -580,6 +655,14 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             }
             if dom.is_none() {
                 path.retain(|&n| n != 0);
+                if self.spec.states[0].kind == Kind::And {
+                    // every region was left: the others start again
+                    for &c in &self.spec.states[0].children {
+                        if !path.contains(&c) {
+                            self.default_set(c, &mut enter);
+                        }
+                    }
+                }
             }
             for &n in &path[..path.len() - 1] {
                 enter.push(n);
@@ -591,7 +674,10 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
                     }
                 }
             }
-            self.default_set(tgt, &mut enter);
+            match self.hist.get(&tgt) {
+                Some(keep) if b.history => self.history_set(tgt, &keep.clone(), &mut enter),
+                _ => self.default_set(tgt, &mut enter),
+            }
         }
         enter.sort_by_key(|&s| (self.spec.states[s].depth, self.spec.states[s].order));
         let mut done = BTreeSet::new();
@@ -816,6 +902,15 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
         }
     }
 
+    fn history(&self, out: &mut Map<String, Value>) {
+        if self.spec.states.iter().any(|st| st.history != History::None) {
+            out.insert(self.path.clone(), self.history_json());
+        }
+        for (_, ch) in &self.children {
+            ch.history(out);
+        }
+    }
+
     fn view_model(&self) -> Value {
         self.view_model_of()
     }
@@ -852,6 +947,12 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Engine<D, M>
 
     pub fn trace(&self) -> &[Value] {
         &self.sh.trace
+    }
+
+    /// Drops the first `n` steps of the trace (a long live session keeps only its recent steps).
+    pub fn forget_trace(&mut self, n: usize) {
+        let n = n.min(self.sh.trace.len());
+        self.sh.trace.drain(..n);
     }
 
     /// The record of the top component.
@@ -951,6 +1052,11 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Engine<D, M>
         let mut cfg = Map::new();
         self.root.config(&mut cfg);
         s.insert("config".into(), Value::Object(cfg));
+        let mut hist = Map::new();
+        self.root.history(&mut hist);
+        if !hist.is_empty() {
+            s.insert("history".into(), Value::Object(hist));
+        }
         let bad = self.root.invariants()?;
         if !bad.is_empty() {
             s.insert("violations".into(), Value::Array(bad));

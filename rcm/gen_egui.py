@@ -357,6 +357,8 @@ class RustGen:
             return f"e::Action::Output {{ name: {rust_str(a['output'])}, with: {w} }}"
         if "tell" in a:
             return f"e::Action::Tell {{ state: {self.idx[a['tell']]}, event: {rust_str(a['event'])}, with: {w} }}"
+        if "clear" in a:
+            return f"e::Action::Clear {{ state: {self.idx[a['clear']]} }}"
         raise SystemExit(f"{self.d.name}: action {a} is not supported by the Rust target")
 
     def branch(self, b, ms=0):
@@ -364,7 +366,8 @@ class RustGen:
         acts = acts if isinstance(acts, list) else ([acts] if acts else [])
         cond = self.cond(b["if"]) if "if" in b else "e::Cond::True"
         tgt = f"Some({self.idx[b['to']]})" if "to" in b else "None"
-        return f"e::Branch {{ cond: {cond}, actions: vec![{', '.join(self.action(x) for x in acts)}], target: {tgt}, ms: {ms} }}"
+        hist = "true" if b.get("history") else "false"
+        return f"e::Branch {{ cond: {cond}, actions: vec![{', '.join(self.action(x) for x in acts)}], target: {tgt}, ms: {ms}, history: {hist} }}"
 
     def tables(self):
         out = []
@@ -377,6 +380,8 @@ class RustGen:
                 lines.append(f"    s.initial = Some({self.idx[n.initial]});")
             if n.children:
                 lines.append(f"    s.children = vec![{', '.join(str(self.idx[c.name]) for c in n.children)}];")
+            if n.history:
+                lines.append(f"    s.history = e::History::{n.history.capitalize()};")
             if n.entry:
                 lines.append(f"    s.entry = vec![{', '.join(self.action(a) for a in n.entry)}];")
             if n.exit:
@@ -456,7 +461,7 @@ def spec_rs(app: AppGen, gens, sim=None):
     names = ", ".join(g.d.name for g in gens)
     return (HEADER.format(src=app.root.path.name) +
             f"""// Statechart tables and function bodies of every component: {names}.
-#![allow(unused_variables, unused_parens, unused_imports, non_snake_case, dead_code, clippy::all)]
+#![allow(unused_variables, unused_mut, unused_parens, unused_imports, non_snake_case, dead_code, clippy::all)]
 use rcm_engine::engine::{{Engine, Res}};
 
 use crate::types::*;
@@ -580,7 +585,8 @@ class EguiViewGen:
         if k == "Row":
             salt = cid if self.target is None else f"{self.target}.{cid}"
             opener = "ui.horizontal(|ui| {" if in_row else f"ui::centered_row(ui, {rust_str(salt)}, |ui| {{"
-            return [f"{p}{opener}  // {cid}"] + self.children(c, True, ind + 1, top) + [f"{p}}});"]
+            gap = [f"{p}    ui.spacing_mut().item_spacing.x = {float(c['gap'])}f32;"] if "gap" in c else []
+            return [f"{p}{opener}  // {cid}"] + gap + self.children(c, True, ind + 1, top) + [f"{p}}});"]
         if k == "Text":
             if "color" in c:              # optional, bindable
                 self.shared["paint"] = True
@@ -604,6 +610,15 @@ class EguiViewGen:
             if None in checks:
                 raise SystemExit(f"{cid}: checks must be bindings")
             self.buttons.append((cid, ev["name"], ev.get("context") or {}, checks, top, self.target))
+            rel = (c.get("release") or {}).get("event")
+            if rel:                                   # a button held down: press and release
+                self.buttons.append((cid, rel["name"], rel.get("context") or {}, checks, top, self.target))
+                child = self.comps.get(c.get("child"))
+                if not (child and child["component"] == "Text"):
+                    raise SystemExit(f"{cid}: a held Button's child must be a Text in the egui generator")
+                key = f"Some(rcm_engine::ui::eframe::egui::Key::{c['key'].upper()})" if c.get("key") else "None"
+                return [f"{p}ui::hold_button(ui, &BUTTONS[{i}], &BUTTONS[{i + 1}], {key}, vm, item, "
+                        f"{self.text_of(child)}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
             child = self.comps.get(c.get("child"))
             if child and child["component"] == "Text":
                 content = f"Content::Label({self.text_of(child)})"

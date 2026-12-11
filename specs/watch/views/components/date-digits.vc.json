@@ -1,0 +1,111 @@
+{
+ "name": "DateDigits",
+ "description": "The date as the LCD shows it: weekday, month-day, and the year while it is being set; any part can be marked.",
+ "inputs": {
+  "month": {
+   "type": "number"
+  },
+  "day": {
+   "type": "number"
+  },
+  "year": {
+   "type": "number"
+  },
+  "weekday": {
+   "type": "number"
+  },
+  "showYear": {
+   "type": "bool",
+   "default": false
+  },
+  "weekdayColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "monthColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "dayColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  },
+  "yearColor": {
+   "type": "colour",
+   "default": "#1f2a1c"
+  }
+ },
+ "events": [],
+ "root": "date",
+ "components": [
+  {
+   "id": "date",
+   "component": "Row",
+   "children": [
+    "weekday",
+    "month",
+    "dash",
+    "day",
+    "year"
+   ],
+   "gap": 2
+  },
+  {
+   "id": "weekday",
+   "component": "Text",
+   "variant": "h3",
+   "color": {
+    "@input": "weekdayColor"
+   },
+   "text": {
+    "@input": "weekday",
+    "map": {
+     "1": "MO",
+     "2": "TU",
+     "3": "WE",
+     "4": "TH",
+     "5": "FR",
+     "6": "SA",
+     "7": "SU"
+    }
+   }
+  },
+  {
+   "id": "month",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@month}",
+   "color": {
+    "@input": "monthColor"
+   }
+  },
+  {
+   "id": "dash",
+   "component": "Text",
+   "variant": "h2",
+   "text": "-",
+   "color": "#1f2a1c"
+  },
+  {
+   "id": "day",
+   "component": "Text",
+   "variant": "h2",
+   "formatString": "${@day}",
+   "color": {
+    "@input": "dayColor"
+   }
+  },
+  {
+   "id": "year",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${@year}",
+   "color": {
+    "@input": "yearColor"
+   },
+   "visible": {
+    "@input": "showYear"
+   }
+  }
+ ]
+}

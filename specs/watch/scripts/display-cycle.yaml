@@ -1,0 +1,24 @@
+# T-10..T-14 (a cycles the displays), T-41/T-44 and T-43/T-46 (d toggles alarm 1 and chime in
+# lockstep), shallow history (alarm 1 is shown on again), T-40 (2 min in out without a button).
+- {port: Battery.inserted}
+- {view: aDown}
+- {view: aUp}
+- {view: dDown}
+- {view: dUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: dDown}
+- {view: dUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {advance: 119000}
+- {view: aDown}
+- {view: aUp}
+- {advance: 119000}
+- {advance: 1000}

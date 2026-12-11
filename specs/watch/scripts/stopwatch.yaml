@@ -1,0 +1,35 @@
+# T-50..T-56: start (with a short beep), lap, stop, reset; the count goes on while other displays
+# are shown, and a comes back to the lap display (deep history H*, T-13).
+- {port: Battery.inserted}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: bDown}
+- {view: bUp}
+- {advance: 1230}
+- {view: dDown}
+- {view: dUp}
+- {advance: 500}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {view: aDown}
+- {view: aUp}
+- {advance: 40}
+- {view: dDown}
+- {view: dUp}
+- {view: bDown}
+- {view: bUp}
+- {advance: 30}
+- {view: dDown}
+- {view: dUp}

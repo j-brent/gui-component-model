@@ -91,6 +91,7 @@ ApplicationWindow {
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "touch"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Touch", {})
                             highlighted: true
                             text: "Touch to start"
@@ -110,6 +111,7 @@ ApplicationWindow {
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "signIn"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("SignIn", {"token": "demo"})
                             highlighted: true
                             text: "Sign in as demo user"
@@ -144,24 +146,28 @@ ApplicationWindow {
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "p0"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Choose", {"program": {"name": "Chest press", "sets": 2, "reps": 3, "kg": 40}})
                             text: "Chest press \u00b7 2 \u00d7 3 at 40 kg"
                         }
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "p1"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Choose", {"program": {"name": "Leg press", "sets": 1, "reps": 5, "kg": 80}})
                             text: "Leg press \u00b7 1 \u00d7 5 at 80 kg"
                         }
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "p2"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Choose", {"program": {"name": "Row", "sets": 1, "reps": 2, "kg": 30}})
                             text: "Row \u00b7 1 \u00d7 2 at 30 kg"
                         }
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "p3"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Choose", {"program": {"name": "Curl", "sets": 1, "reps": 1, "kg": 12}})
                             text: "Curl \u00b7 1 \u00d7 1 at 12 kg"
                         }
@@ -180,6 +186,7 @@ ApplicationWindow {
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "start"
+                            focusPolicy: Qt.NoFocus
                             enabled: Boolean(root.vm?.["enabled"]?.["Start"])
                             onClicked: bridge.send("Start", {})
                             highlighted: true
@@ -221,6 +228,7 @@ ApplicationWindow {
                         Button {
                             Layout.alignment: Qt.AlignHCenter
                             objectName: "done"
+                            focusPolicy: Qt.NoFocus
                             onClicked: bridge.send("Done", {})
                             highlighted: true
                             text: "Done"

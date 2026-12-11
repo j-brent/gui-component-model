@@ -1,0 +1,25 @@
+{
+ "$comment": "The simulation panel of the watch: the battery compartment and the piezo. Not part of the watch.",
+ "component": "WatchSim",
+ "root": "root",
+ "components": [
+  {"id": "root", "component": "Column", "align": "center", "children": ["title", "out", "fresh", "weak", "flat", "row1", "row2", "beeping", "beeps"]},
+  {"id": "title", "component": "Text", "variant": "h3", "text": "Simulated hardware"},
+  {"id": "out", "component": "Text", "variant": "caption", "text": "No battery in the watch.", "visible": {"@path": "/state/Out"}},
+  {"id": "fresh", "component": "Text", "variant": "caption", "text": "A fresh battery is in.", "visible": {"@path": "/state/Fresh"}},
+  {"id": "weak", "component": "Text", "variant": "caption", "text": "The battery is weak.", "visible": {"@path": "/state/Weak"}},
+  {"id": "flat", "component": "Text", "variant": "caption", "text": "The battery is flat.", "visible": {"@path": "/state/Flat"}},
+  {"id": "row1", "component": "Row", "children": ["insert", "remove"]},
+  {"id": "insert", "component": "Button", "child": "insertLabel", "variant": "primary", "action": {"event": {"name": "Insert"}}, "checks": [{"@path": "/enabled/Insert"}]},
+  {"id": "insertLabel", "component": "Text", "text": "Insert battery"},
+  {"id": "remove", "component": "Button", "child": "removeLabel", "action": {"event": {"name": "Remove"}}, "checks": [{"@path": "/enabled/Remove"}]},
+  {"id": "removeLabel", "component": "Text", "text": "Remove"},
+  {"id": "row2", "component": "Row", "children": ["weaken", "die"]},
+  {"id": "weaken", "component": "Button", "child": "weakenLabel", "action": {"event": {"name": "Weaken"}}, "checks": [{"@path": "/enabled/Weaken"}]},
+  {"id": "weakenLabel", "component": "Text", "text": "Weaken"},
+  {"id": "die", "component": "Button", "child": "dieLabel", "action": {"event": {"name": "Die"}}, "checks": [{"@path": "/enabled/Die"}]},
+  {"id": "dieLabel", "component": "Text", "text": "Let it die"},
+  {"id": "beeping", "component": "Text", "variant": "h3", "text": "♪ beep", "visible": {"@path": "/state/Beeping"}},
+  {"id": "beeps", "component": "Text", "variant": "caption", "formatString": "Short beeps so far: ${/data/beeps}"}
+ ]
+}

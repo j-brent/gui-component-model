@@ -105,6 +105,13 @@ def _find(root, name):
     return root.findChild(QObject, name)
 
 
+def _activate(btn, hit):
+    """Press a generated button: a click, or for a button held down (phase press / release) the
+    signal its handler listens to."""
+    phase = hit.get("phase", "click")
+    QMetaObject.invokeMethod(btn, {"click": "click", "press": "pressed", "release": "released"}[phase])
+
+
 def replay(app, engine, bridge, script, clickmap, golden, shots=None):
     """Drive the app through its QML buttons; compare the trace with the golden one."""
     win = engine.rootObjects()[0]
@@ -123,7 +130,7 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
                 bridge.send(step["view"], ctx)
                 continue
             elif btn.property("enabled"):
-                QMetaObject.invokeMethod(btn, "click")
+                _activate(btn, hit)
             else:
                 # a disabled button must mean: the event would do nothing. Send it anyway to keep
                 # the trace aligned, and check that nothing fired.
@@ -157,7 +164,7 @@ def _press(win, bridge, clickmap, ev, ctx, problems, i):
     elif not (btn.property("visible") and btn.property("enabled")):
         problems.append(f"script step {i}: button {hit['objectName']} is hidden or disabled")
     else:
-        QMetaObject.invokeMethod(btn, "click")
+        _activate(btn, hit)
 
 
 def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_clickmap, shots):
@@ -235,6 +242,7 @@ def main(spec, qml, clickmap, argv, sim=None, sim_clickmap=None):
             if ms:
                 clock += ms / 1000
                 wiring.advance(ms)
+                wiring.forget_old_steps(5000, 200)
             for name, port, cmd in wiring.dropped[reported[0]:]:
                 print(f"[host] no adapter for port {port}; command {cmd} dropped", file=sys.stderr)
             reported[0] = len(wiring.dropped)

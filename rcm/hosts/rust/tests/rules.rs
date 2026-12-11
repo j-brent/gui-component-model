@@ -50,7 +50,7 @@ fn m_small(cx: &In<Data, Payload>) -> Result<bool, String> {
 }
 
 fn br(actions: Vec<Action<Data, Payload>>, target: Option<usize>, ms: i64) -> Branch<Data, Payload> {
-    Branch { cond: Cond::True, actions, target, ms }
+    Branch { cond: Cond::True, actions, target, ms, history: false }
 }
 
 /// Rules (parallel): A { A1 (after 1000: incM -> A2; Leave -> A2; Clash: incN), A2 (Go -> A1) },

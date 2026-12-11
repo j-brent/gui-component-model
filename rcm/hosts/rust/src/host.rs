@@ -17,6 +17,7 @@ pub trait Machine {
     fn advance(&mut self, ms: i64) -> Res<()>;
     fn view_model(&self) -> Value;
     fn trace(&self) -> &[Value];
+    fn forget_trace(&mut self, n: usize);
     fn has_timers(&self) -> bool;
 }
 
@@ -35,6 +36,9 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Machine for 
     }
     fn trace(&self) -> &[Value] {
         Engine::trace(self)
+    }
+    fn forget_trace(&mut self, n: usize) {
+        Engine::forget_trace(self, n)
     }
     fn has_timers(&self) -> bool {
         Engine::has_timers(self)
@@ -106,6 +110,24 @@ impl Host {
 
     pub fn vm(&self) -> &Value {
         &self.vm
+    }
+
+    /// An interactive session can run for hours (the watch's stopwatch takes 100 steps a
+    /// second): once a trace holds more than `limit` steps, keep only the last `keep`. The
+    /// steps already collected are the only ones dropped, so the wiring is unaffected.
+    pub fn forget_old_steps(&mut self, limit: usize, keep: usize) {
+        let n = self.engine.trace().len();
+        if n > limit && self.seen == n {
+            self.engine.forget_trace(n - keep);
+            self.seen = keep;
+        }
+        if let Some(sim) = self.sim.as_mut() {
+            let n = sim.trace().len();
+            if n > limit && self.sim_seen == n {
+                sim.forget_trace(n - keep);
+                self.sim_seen = keep;
+            }
+        }
     }
 
     /// The simulator's view-model (Null without a simulator).

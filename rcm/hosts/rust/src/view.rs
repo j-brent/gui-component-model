@@ -46,7 +46,7 @@ pub fn show(v: &Value) -> String {
     }
 }
 
-/// `"black ${black} · white ${white}"` with names resolved like paths.
+/// `"black ${black} · white ${white}"` with names resolved like paths; `${name:02}` pads with zeros.
 pub fn format(fmt: &str, vm: &Value, item: Option<&Value>) -> String {
     let mut out = String::new();
     let mut rest = fmt;
@@ -54,7 +54,16 @@ pub fn format(fmt: &str, vm: &Value, item: Option<&Value>) -> String {
         out.push_str(&rest[..i]);
         let tail = &rest[i + 2..];
         let j = tail.find('}').unwrap_or(tail.len());
-        out.push_str(&show(resolve(&tail[..j], vm, item)));
+        // ${path:02}: zero-padded to 2 digits
+        let (name, pad) = match tail[..j].split_once(':') {
+            Some((n, w)) => (n, w.trim_start_matches('0').parse::<usize>().unwrap_or(0)),
+            None => (&tail[..j], 0),
+        };
+        let text = show(resolve(name, vm, item));
+        for _ in text.chars().count()..pad {
+            out.push('0');
+        }
+        out.push_str(&text);
         rest = tail.get(j + 1..).unwrap_or("");
     }
     out.push_str(rest);

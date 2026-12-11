@@ -2,8 +2,9 @@
 of the HMI and of the simulation panel, and compare both traces (the Machine's and the
 simulator's) with the reference loopback (rcm/loopback.py, run by the Python interpreter).
 
-Run: python3 tests/test_live_sim.py [ref] [qml] [cpp BUILD_DIR] [rust]     (default: ref qml)
-     cpp: after building apps/hmi-cpp into BUILD_DIR; rust: builds apps/hmi-egui (release).
+Run: python3 tests/test_live_sim.py [--app hmi|watch] [ref] [qml] [cpp BUILD_DIR] [rust]     (default: hmi, ref qml)
+     cpp: after building apps/<app>-cpp into BUILD_DIR; rust: builds apps/<app>-egui (release).
+     The watch plays specs/watch/live/*.yaml against its simulator (specs/watch/sim.yaml).
 Screenshots of the live apps: add --shots (written to docs/screens/hmi-*-live-*.png; the Rust
 ones need Xvfb and ImageMagick's `import`: the app plays the script up to the step with
 --live-after, then opens its window, live).
@@ -20,7 +21,8 @@ sys.path.insert(0, str(ROOT))
 from rcm.loopback import run_live  # noqa: E402
 from rcm.runtime import load_yaml  # noqa: E402
 
-APP, SIM = ROOT / "specs/hmi/hmi.yaml", ROOT / "specs/hmi/sim.yaml"
+NAME = sys.argv[sys.argv.index("--app") + 1] if "--app" in sys.argv else "hmi"
+APP, SIM = ROOT / f"specs/{NAME}/{NAME}.yaml", ROOT / f"specs/{NAME}/sim.yaml"
 # screenshots of play.yaml: before script step N
 SHOTS = {"set": 13, "estop": 30, "offline": 38, "fault": 49}
 SHOTS_OF = {"qml": ["set", "estop"], "cpp": ["fault"], "rust": ["set", "offline"]}
@@ -51,13 +53,13 @@ def run_target(name, script, tmp, shots):
     a, s = Path(tmp) / "app.jsonl", Path(tmp) / "sim.jsonl"
     shot_arg = ",".join(f"{SHOTS[k]}:{ROOT}/docs/screens/hmi-{name}-live-{k}.png" for k in SHOTS_OF[name]) if shots else ""
     if name == "qml":
-        cmd = [sys.executable, str(ROOT / "apps/hmi-qml/main.py"), "--live-script", str(script)]
+        cmd = [sys.executable, str(ROOT / f"apps/{NAME}-qml/main.py"), "--live-script", str(script)]
     elif name == "cpp":
-        proj = ROOT / "apps/hmi-cpp"
-        cmd = [str(Path(BUILD) / "hmi_app"), "--live-script", str(sj), "--clickmap", str(proj / "clickmap.json"),
+        proj = ROOT / f"apps/{NAME}-cpp"
+        cmd = [str(Path(BUILD) / f"{NAME}_app"), "--live-script", str(sj), "--clickmap", str(proj / "clickmap.json"),
                "--sim-clickmap", str(proj / "sim-clickmap.json")]
     else:
-        cmd = [str(ROOT / "apps/hmi-egui/target/release/hmi-egui"), "--live-script", str(sj)]
+        cmd = [str(ROOT / f"apps/{NAME}-egui/target/release/{NAME}-egui"), "--live-script", str(sj)]
     cmd += ["--trace-out", str(a), "--sim-trace-out", str(s)]
     if shot_arg and name != "rust":
         cmd += ["--shots", shot_arg]
@@ -65,19 +67,19 @@ def run_target(name, script, tmp, shots):
     return r, read(a), read(s)
 
 
-args = sys.argv[1:] or ["ref", "qml"]
-shots = "--shots" in args
+args = [x for i, x in enumerate(sys.argv[1:]) if x != "--app" and (i == 0 or sys.argv[i] != "--app")] or ["ref", "qml"]
+shots = "--shots" in args and NAME == "hmi"
 args = [x for x in args if x != "--shots"]
 BUILD = args[args.index("cpp") + 1] if "cpp" in args else None
 if "rust" in args:
-    subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=ROOT / "apps/hmi-egui", check=True)
+    subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=ROOT / f"apps/{NAME}-egui", check=True)
 ok = True
-for script in sorted((ROOT / "specs/hmi/live").glob("*.yaml")):
+for script in sorted((ROOT / f"specs/{NAME}/live").glob("*.yaml")):
     app, sim, fails = run_live(APP, SIM, script)
     if "ref" in args:
         good = not fails
         ok &= good
-        print(("ok   " if good else "FAIL ") + f"reference {script.stem}: {len(app)} Machine steps, {len(sim)} simulator steps")
+        print(("ok   " if good else "FAIL ") + f"reference {script.stem}: {len(app)} app steps, {len(sim)} simulator steps")
         for f in fails:
             print("     " + f)
     for name in ("qml", "cpp", "rust"):
@@ -86,10 +88,10 @@ for script in sorted((ROOT / "specs/hmi/live").glob("*.yaml")):
         with tempfile.TemporaryDirectory() as tmp:
             r, got_app, got_sim = run_target(name, script, tmp, shots and script.stem == "play")
             good = r.returncode == 0
-            good = compare("Machine trace", app, got_app) and good
+            good = compare("app trace", app, got_app) and good
             good = compare("simulator trace", sim, got_sim) and good
             ok &= good
-            print(("ok   " if good else "FAIL ") + f"{name} {script.stem}: {len(got_app)} Machine steps, {len(got_sim)} simulator steps"
+            print(("ok   " if good else "FAIL ") + f"{name} {script.stem}: {len(got_app)} app steps, {len(got_sim)} simulator steps"
                   + ("" if r.returncode == 0 else f", exit code {r.returncode}"))
             if not good:
                 print((r.stdout + r.stderr)[-1500:])

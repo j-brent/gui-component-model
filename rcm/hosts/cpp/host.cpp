@@ -59,6 +59,16 @@ Wiring::Wiring(Bridge& app, Bridge* sim, std::set<std::string> loopPorts, std::m
     collect();
 }
 
+void Wiring::forgetOldSteps(size_t limit, size_t keep) {
+    for (auto* b : bridges_) {
+        size_t n = b->engine().trace().size();
+        if (n > limit && seen_[b] == n) {
+            b->engine().forgetTrace(n - keep);
+            seen_[b] = keep;
+        }
+    }
+}
+
 void Wiring::collect() {
     for (auto* b : bridges_) {
         const auto& tr = b->engine().trace();
@@ -125,6 +135,17 @@ static QJsonDocument readJson(const QString& path) {
 #define KEEP(T, name, ...) T name{__VA_ARGS__}
 #endif
 
+// Press a generated button: a click, or for a button held down (clickmap phase "press" /
+// "release") the signal its handler listens to. Qt >= 6.8 has an invokable click(); older
+// versions only the clicked() signal.
+static void activate(QObject* btn, const QJsonObject& hit) {
+    QString phase = hit["phase"].toString("click");
+    if (phase == "press") QMetaObject::invokeMethod(btn, "pressed");
+    else if (phase == "release") QMetaObject::invokeMethod(btn, "released");
+    else if (btn->metaObject()->indexOfMethod("click()") >= 0) QMetaObject::invokeMethod(btn, "click");
+    else QMetaObject::invokeMethod(btn, "clicked");
+}
+
 // Live script: press the visible, enabled button that sends ev with ctx.
 static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& ev, const QJsonObject& ctx, int i) {
     for (auto c : clickmap) {
@@ -135,8 +156,7 @@ static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& 
             std::cerr << "script step " << i << ": button " << o["objectName"].toString().toStdString() << " is hidden or disabled\n";
             return false;
         }
-        if (btn->metaObject()->indexOfMethod("click()") >= 0) QMetaObject::invokeMethod(btn, "click");
-        else QMetaObject::invokeMethod(btn, "clicked");
+        activate(btn, o);
         return true;
     }
     std::cerr << "script step " << i << ": no button sends " << ev.toStdString() << "\n";
@@ -213,6 +233,7 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
         QObject::connect(&timer, &QTimer::timeout, [w, &clock, last = 0LL]() mutable {
             long long now = clock.elapsed();
             if (now > last) { w->advance(int(now - last)); last = now; }
+            w->forgetOldSteps(5000, 200);
         });
         timer.start(50);
         if (args.contains("--live-for")) {          // smoke test: run live, then report and quit
@@ -240,20 +261,20 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
             QJsonObject ctx = st["with"].toObject();
             QObject* btn = nullptr;
             QJsonValue target;                         // null: the top component's view
+            QJsonObject hit;
             bool found = false;
             for (auto c : clickmap) {                  // the first button that sends this event, as the Python host
                 auto o = c.toObject();
                 if (o["event"].toString() == ev && o["context"].toObject() == ctx) {
                     btn = win->findChild<QObject*>(o["objectName"].toString());
                     target = o["target"];
+                    hit = o;
                     found = true;
                     break;
                 }
             }
             if (btn && btn->property("enabled").toBool()) {
-                // Qt >= 6.8 has an invokable click(); older versions only the clicked() signal
-                if (btn->metaObject()->indexOfMethod("click()") >= 0) QMetaObject::invokeMethod(btn, "click");
-                else QMetaObject::invokeMethod(btn, "clicked");
+                activate(btn, hit);
             } else {
                 // no button, or a disabled one: send directly to keep the trace aligned. A disabled
                 // button must mean the event does nothing, so check that nothing fired.

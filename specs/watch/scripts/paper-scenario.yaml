@@ -1,0 +1,19 @@
+# Harel p. 250: in update.mon press d, then b, and keep both held: the watch ends in time with
+# the month one ahead, the beep test beeping and the light on (T-27, T-28, T-72, T-76).
+- {port: Battery.inserted}
+- {view: cDown}
+- {advance: 2000}
+- {view: cUp}
+- {view: cDown}
+- {view: cUp}
+- {view: cDown}
+- {view: cUp}
+- {view: cDown}
+- {view: cUp}
+- {view: cDown}
+- {view: cUp}
+- {view: dDown}
+- {view: bDown}
+- {advance: 500}
+- {view: bUp}
+- {view: dUp}

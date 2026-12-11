@@ -1,0 +1,6 @@
+# The dealer peeks: a natural ends the round before the player acts; the player's 20 loses.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: 10♠ A♣ 10♥ K♠
+  with: {order: [48, 0, 35, 51]}
+- expect: {in: [RoundOver]}

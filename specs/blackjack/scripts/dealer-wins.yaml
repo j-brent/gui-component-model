@@ -1,0 +1,10 @@
+# Player hits 16 to a hard 17 (the ace counts 1) and stands; the dealer's 18 wins.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: 9♣ K♥ 7♦ 8♠ A♥
+  with: {order: [8, 38, 19, 46, 26]}
+- view: Hit
+- expect: {in: [PlayerTurn]}
+- view: Stand
+- expect: {in: [RoundOver]}
+- view: Hit                               # not accepted after the round

@@ -500,8 +500,14 @@ QJsonObject Engine::vmOf(Comp& c) {
         enabled.insert(QString::fromStdString(e), on);
     }
     for (auto& [s, ch] : c.children) children.insert(QString::fromStdString(c.spec.states[s].name), vmOf(*ch));
-    return {{"data", toJson(*c.data)}, {"props", c.props ? toJson(*c.props) : QJsonObject{}},
-            {"state", state}, {"enabled", enabled}, {"children", children}};
+    QJsonObject vm{{"data", toJson(*c.data)}, {"props", c.props ? toJson(*c.props) : QJsonObject{}},
+                   {"state", state}, {"enabled", enabled}, {"children", children}};
+    if (!c.spec.derived.empty()) {
+        QJsonObject derived;
+        for (auto& [name, fn] : c.spec.derived) derived.insert(QString::fromStdString(name), fn(c.ctx(nullptr)));
+        vm.insert("derived", derived);
+    }
+    return vm;
 }
 
 QJsonObject Engine::viewModel() { return vmOf(*root_); }

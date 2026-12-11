@@ -272,10 +272,21 @@ impl Rng {
     }
 }
 
-/// The `Random` port: draw{n, of} -> drawn{values: n integers in 0..of}. The same for every app.
+/// The `Random` port: draw{n, of} -> drawn{values: n integers in 0..of}, and
+/// shuffle{n} -> shuffled{order: a permutation of 0..n-1}. The same for every app.
 pub fn random_adapter() -> Adapter {
     let mut rng = Rng::from_entropy();
     Box::new(move |cmd, p| {
+        if cmd == "shuffle" {
+            // shuffle{n} -> shuffled{order: a permutation of 0..n-1} (Fisher-Yates)
+            let n = p["n"].as_u64().unwrap_or(0);
+            let mut order: Vec<u64> = (0..n).collect();
+            for i in (1..order.len()).rev() {
+                let j = rng.below(i as u64 + 1) as usize;
+                order.swap(i, j);
+            }
+            return vec![("shuffled".to_string(), json!({ "order": order }))];
+        }
         if cmd != "draw" {
             return vec![];
         }

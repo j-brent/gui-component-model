@@ -6,6 +6,8 @@ A view reads one JSON document, the *view-model*, and sends only declared events
   /props/<name>...    the props from the parent
   /state/<State>      true while that state is active
   /enabled/<Event>    true while that event would fire a transition
+  /derived/<name>     a payload function of (data, state), computed for the view, never stored
+                      (only when the spec declares `derived`)
 
 Inside a list template, a path without a leading "/" is relative to the item,
 and "" is the item itself (A2UI's relative-path rule, plus our "" convention).
@@ -20,7 +22,7 @@ from google.protobuf.descriptor import FieldDescriptor
 
 from .runtime import ComponentDef, Event, Runtime
 
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Swatch", "Card", "Divider", "Embed"}
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Swatch", "Card", "Divider", "Embed", "Box"}
 
 
 def view_model(comp):
@@ -31,10 +33,16 @@ def view_model(comp):
             enabled[e] = bool(comp.select(Event(e, payload, "view")))
         except Exception:
             enabled[e] = True          # guard needs payload fields: leave it to the transition
-    return {"data": comp.data, "props": comp.props,
-            "state": {n: n in comp.active for n in comp.d.nodes},
-            "enabled": enabled,
-            "children": {name: view_model(ch) for name, ch in comp.children.items()}}
+    vm = {"data": comp.data, "props": comp.props,
+          "state": {n: n in comp.active for n in comp.d.nodes},
+          "enabled": enabled,
+          "children": {name: view_model(ch) for name, ch in comp.children.items()}}
+    if comp.d.derived:
+        from .runtime import Ctx
+        vm["derived"] = {n: comp.d.types.canon(comp.d.call(f, comp.data, Ctx(comp, None), "payload"),
+                                               comp.d.contracts[f]["out"])
+                         for n, f in comp.d.derived.items()}
+    return vm
 
 
 # ---------------------------------------------------------------- validation
@@ -74,8 +82,12 @@ def _root_type(d: ComponentDef):
     else:
         data = _T("obj", fields={k: _T("any") for k in d.data_init})
     flags = lambda names: _T("obj", fields={n: _T("scalar") for n in names})  # noqa: E731
-    return _T("obj", fields={"data": data, "props": _T("any"), "children": _T("any"),
-                             "state": flags(d.nodes), "enabled": flags(d.events)})
+    fields = {"data": data, "props": _T("any"), "children": _T("any"),
+              "state": flags(d.nodes), "enabled": flags(d.events)}
+    if d.derived:
+        fields["derived"] = _T("obj", fields={n: _T("msg", d.types.cls(d.contracts[f]["out"]).DESCRIPTOR)
+                                              for n, f in d.derived.items()})
+    return _T("obj", fields=fields)
 
 
 def _resolve(path, root, scope):

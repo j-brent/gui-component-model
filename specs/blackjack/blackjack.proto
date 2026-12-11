@@ -1,0 +1,59 @@
+// Types for the Blackjack component (notation v0.2). Rules: github.com/j-brent/blackjack.
+// Enum value names are lower case so that the JSON form reads "ace", "spades", "win".
+// Enum values share one namespace per package (C++ scoping), so every name is unique here.
+syntax = "proto3";
+package bj;
+
+// Rank numbers are the reference's (ace = 1 ... king = 13); 0 is a face-down card in a view.
+enum Rank { hidden = 0; ace = 1; two = 2; three = 3; four = 4; five = 5; six = 6; seven = 7;
+            eight = 8; nine = 9; ten = 10; jack = 11; queen = 12; king = 13; }
+enum Suit { clubs = 0; diamonds = 1; hearts = 2; spades = 3; }
+// The settlement of one hand (the reference's HandResult). none until the round is over.
+enum Outcome { none = 0; win = 1; lose = 2; push = 3; blackjack = 4; }
+
+message Card { Rank rank = 1; Suit suit = 2; }
+
+// One player hand. Whether it has stood, came from a split or holds split aces is not stored:
+// hands are played in order, so hand i is done when i < active; there is at most one split,
+// so a hand is from a split when there are two hands.
+message Hand { repeated Card cards = 1; Outcome result = 2; }
+
+// The component's data record.
+message Data {
+  repeated Card deck   = 1;   // this round's shuffled deck; deck[0] is dealt first
+  int32         next   = 2;   // index in deck of the next card to deal
+  repeated Hand hands  = 3;   // the player's hands: one, or two after a split
+  int32         active = 4;   // index of the hand being played; size(hands) when all are done
+  repeated Card dealer = 5;   // the dealer's cards; dealer[1] is the hole card
+}
+
+// Event payloads.
+message Empty {}
+
+// Port messages: Random.shuffle{n} -> Random.shuffled{order: a permutation of 0..n-1}.
+// Card number i is rank i % 13 + 1 of suit i / 13 (clubs, diamonds, hearts, spades).
+message Shuffle  { int32 n = 1; }
+message Shuffled { repeated int32 order = 1; }
+
+// The view's projection of the table (derived, never stored): what a player may see, in the
+// words and colours a view shows. The view composes each card from generic boxes and texts.
+message CardView {
+  string face   = 1;          // "A", "2" ... "10", "J", "Q", "K"; "" when face down
+  string suit   = 2;          // "♣", "♦", "♥", "♠"; "" when face down
+  string colour = 3;          // "red" for hearts and diamonds, else "black"
+  bool   up     = 4;          // shown face up
+  bool   down   = 5;          // shown face down (the hole card while the player plays)
+}
+message HandView {
+  repeated CardView cards = 1;
+  int32  total  = 2;          // best total: an ace counts 11 when that does not bust
+  bool   soft   = 3;          // an ace counts 11 in total
+  bool   active = 4;          // the hand being played
+  string label  = 5;          // "Blackjack!", "Win", "Lose", "Bust", "Push", or ""
+  string frame  = 6;          // border colour: the accent for the active hand
+}
+message Table {
+  repeated CardView dealer = 1;
+  int32  dealer_total = 2;    // total of the dealer cards shown face up
+  repeated HandView hands = 3;
+}

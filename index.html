@@ -148,6 +148,9 @@ pre.code{max-height:520px;overflow:auto}
 <section id="nesting"><div class="wrap md" data-md="content/13-nesting.md"></div></section>
 <style>#nesting .md p img{width:min(200px,30%);border-radius:10px;margin:0 8px 8px 0;vertical-align:top}</style>
 
+<section id="blackjack"><div class="wrap md" data-md="content/14-blackjack.md"></div></section>
+<style>#blackjack .md p img{width:min(200px,30%);border-radius:10px;margin:0 8px 8px 0;vertical-align:top}</style>
+
 <section id="reuse"><div class="wrap md" data-md="content/03-reuse.md"></div></section>
 
 <style>
@@ -216,7 +219,7 @@ const TABS=[
   {id:'theory',label:'Theory',secs:[['formalism','The formalism'],['boundaries','Boundaries'],['redux','Compared with Redux'],['reuse','Reuse ledger']]},
   {id:'evidence',label:'Evidence',secs:[['bench','Nine programs'],['coverage','Thirty programs']]},
   {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['views','Views']]},
-  {id:'targets',label:'Targets',secs:[['qml','Python + QML'],['cpp','C++ + QML'],['egui','Rust + egui'],['nesting','Nested: the HMI']]},
+  {id:'targets',label:'Targets',secs:[['qml','Python + QML'],['cpp','C++ + QML'],['egui','Rust + egui'],['nesting','Nested: the HMI'],['blackjack','Blackjack']]},
   {id:'about',label:'About',secs:[['assumptions','Assumptions'],['sources','Sources']]}];
 const t1=document.getElementById('tabs1'),t2=document.getElementById('tabs2'),hero=document.getElementById('hero');
 t1.innerHTML=TABS.map(t=>`<a role="tab" href="#${t.id}" data-tab="${t.id}">${t.label}</a>`).join('');
@@ -323,6 +326,7 @@ async function views(){
   document.getElementById('vpJson').textContent=JSON.stringify(view,null,1);
   const C=Object.fromEntries(view.components.map(c=>[c.id,c]));
   const COL={red:'#e5484d',green:'#3dbb6b',blue:'#3e7bfa',yellow:'#f5c84c',white:'#ffffff',black:'#1a1a1a'};
+  const paint=v=>{v=String(v??'');return v.startsWith('#')?v:(COL[v]||'transparent')};
   const walk=(o,p)=>p.split('/').filter(Boolean).reduce((a,k)=>a==null?a:a[k],o);
   function render(vm){
     const res=(p,sc)=>p===''?sc:p.startsWith('/')?walk(vm,p):walk(sc,p);
@@ -339,7 +343,13 @@ async function views(){
         case 'Row':return `<div class="v-row">${kids()}</div>`;
         case 'List':return `<div class="v-list">${kids()}</div>`;
         case 'Text':{const t=c.formatString?c.formatString.replace(/\$\{([^}]+)\}/g,(_,p)=>String(res(p,sc)??'')):String(val(c.text,sc)??'');
-          return c.variant==='h2'?`<h4>${esc(t)}</h4>`:c.variant==='h3'?`<h5>${esc(t)}</h5>`:`<span class="${c.variant==='caption'?'cap2':''}">${esc(t)}</span>`}
+          const st=c.color?` style="color:${esc(paint(val(c.color,sc)))}"`:'';
+          return c.variant==='h2'?`<h4${st}>${esc(t)}</h4>`:c.variant==='h3'?`<h5${st}>${esc(t)}</h5>`:`<span class="${c.variant==='caption'?'cap2':''}"${st}>${esc(t)}</span>`}
+        case 'Box':{const px=v=>v==null?'':`${+val(v,sc)}px`;
+          const st=[c.fill&&`background:${paint(val(c.fill,sc))}`,c.border&&`border:2px solid ${paint(val(c.border,sc))}`,
+            `border-radius:${px(c.radius)||0}`,c.width&&`width:${px(c.width)}`,c.height&&`height:${px(c.height)}`,
+            c.width&&c.height?'padding:0;justify-content:center':'padding:10px 12px'].filter(Boolean).join(';');
+          return `<div class="v-col" style="${esc(st)}">${kids()}</div>`}
         case 'Button':{const ok=(c.checks||[]).every(k=>val(k,sc));
           return `<button type="button" class="${esc(c.variant||'')}" ${ok?'':'disabled'} tabindex="-1">${node(c.child,sc)}</button>`}
         case 'Swatch':{const col=String(val(c.colour,sc));return `<span class="peg ${c.size==='large'?'large':''}" title="${esc(col)}" style="background:${COL[col]||'#ccc'}"></span>`}

@@ -1,0 +1,26 @@
+[
+ {
+  "objectName": "hit",
+  "event": "Hit",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "stand",
+  "event": "Stand",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "split",
+  "event": "Split",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "deal",
+  "event": "Deal",
+  "context": {},
+  "target": null
+ }
+]

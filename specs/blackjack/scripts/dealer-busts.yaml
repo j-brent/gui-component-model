@@ -1,0 +1,12 @@
+# The dealer hits soft 17 (ace and six), reaches hard 16, hits again and busts.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: 10♦ A♦ 8♣ 6♣ 9♠ 8♥
+  with: {order: [22, 13, 7, 5, 47, 33]}
+- view: Stand
+- expect: {in: [DealerTurn]}
+- advance: 300
+- expect: {in: [DealerTurn]}
+- advance: 300
+- advance: 600
+- expect: {in: [RoundOver]}

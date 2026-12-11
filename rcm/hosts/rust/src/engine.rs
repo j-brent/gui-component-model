@@ -132,13 +132,17 @@ pub struct State<D, M> {
     pub always: Vec<Branch<D, M>>,
     pub on: BTreeMap<&'static str, Vec<Branch<D, M>>>,
     pub nest: Option<Nest<D, M>>,
+    /// View-model /derived/<name>: payload functions of (data, state), computed for the view
+    /// only. Component-level; set on the root state (index 0), so that the Spec literal of
+    /// generated code stays as it was.
+    pub derived: Vec<(&'static str, PayloadFn<D, M>)>,
 }
 
 impl<D, M> State<D, M> {
     pub fn new(name: &'static str, parent: Option<usize>, depth: usize, order: usize, kind: Kind) -> Self {
         State {
             name, parent, depth, order, kind, initial: None, children: vec![], entry: vec![], exit: vec![],
-            after: vec![], always: vec![], on: BTreeMap::new(), nest: None,
+            after: vec![], always: vec![], on: BTreeMap::new(), nest: None, derived: vec![],
         }
     }
 }
@@ -657,7 +661,17 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             children.insert(spec.states[*s].name.to_string(), ch.view_model());
         }
         let props = self.props.as_ref().map(|p| (spec.to_json)(p)).unwrap_or_else(|| json!({}));
-        json!({"data": to_value(&self.data), "props": props, "state": state, "enabled": enabled, "children": children})
+        let mut vm = json!({"data": to_value(&self.data), "props": props, "state": state, "enabled": enabled, "children": children});
+        if let Some(root) = spec.states.first().filter(|r| !r.derived.is_empty()) {
+            let mut derived = Map::new();
+            for (name, f) in &root.derived {
+                // an error in a view-only function shows as null rather than stopping the app
+                let v = f(&self.cx(None)).map(|m| (spec.to_json)(&m)).unwrap_or(Value::Null);
+                derived.insert(name.to_string(), v);
+            }
+            vm["derived"] = Value::Object(derived);
+        }
+        vm
     }
 
     fn invariants(&self) -> Res<Vec<Value>> {

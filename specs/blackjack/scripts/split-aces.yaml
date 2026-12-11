@@ -1,0 +1,7 @@
+# Split aces take one card each and stand. Ace and king after a split is 21, not a blackjack.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: A♠ 9♣ A♥ 8♦ K♣ 5♦
+  with: {order: [39, 8, 26, 20, 12, 17]}
+- view: Split
+- expect: {in: [RoundOver]}

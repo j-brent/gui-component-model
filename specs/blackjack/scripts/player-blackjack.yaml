@@ -1,0 +1,9 @@
+# A natural ends the player's turn at once; as in the reference, the dealer still draws to 17.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: A♠ 9♣ K♥ 5♦ 3♥
+  with: {order: [39, 8, 38, 17, 28]}
+- expect: {in: [DealerTurn]}
+- view: Hit                               # not accepted: the player's turn is over
+- advance: 600
+- expect: {in: [RoundOver]}

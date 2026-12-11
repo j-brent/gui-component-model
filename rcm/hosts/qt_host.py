@@ -39,6 +39,10 @@ from ..view import view_model
 def random_adapter(cmd, payload):
     if cmd == "draw":
         return [("drawn", {"values": [random.randrange(payload["of"]) for _ in range(payload["n"])]})]
+    if cmd == "shuffle":                  # shuffle{n} -> shuffled{order: a permutation of 0..n-1}
+        order = list(range(payload["n"]))
+        random.shuffle(order)
+        return [("shuffled", {"order": order})]
     return []
 
 

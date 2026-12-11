@@ -88,6 +88,8 @@ struct Spec {
     std::vector<std::string> viewEvents;              // declared intents, sorted
     std::set<std::string> accepted;                   // intents + port events this component accepts
     std::vector<std::pair<std::string, Cond>> invariants;
+    // view-model /derived/<name>: payload functions of (data, state), computed for the view only
+    std::vector<std::pair<std::string, PayloadFn>> derived;
 };
 
 class Engine {

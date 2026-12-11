@@ -1,0 +1,7 @@
+# Both have 18: a push.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: Q♠ 9♦ 8♥ 9♣
+  with: {order: [50, 21, 33, 8]}
+- view: Stand
+- expect: {in: [RoundOver]}

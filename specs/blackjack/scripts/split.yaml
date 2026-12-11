@@ -1,0 +1,13 @@
+# Split eights: the first hand hits to 20 and stands, the second busts; the dealer stands on 17.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Deal
+- port: Random.shuffled                  # the deck from the top: 8♠ 10♣ 8♥ 7♦ 3♣ 10♠ 9♦ 5♥
+  with: {order: [46, 9, 33, 19, 2, 48, 21, 30]}
+- view: Split
+- expect: {in: [PlayerTurn], data: {active: 0, next: 6}}
+- view: Split                             # disabled: one split only
+- view: Hit
+- view: Stand
+- expect: {in: [PlayerTurn], data: {active: 1}}
+- view: Hit
+- expect: {in: [RoundOver]}

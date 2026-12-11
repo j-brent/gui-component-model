@@ -34,6 +34,57 @@ pub fn text(ui: &mut Ui, s: &str, variant: &str) {
     ui.label(t);
 }
 
+/// Text with a catalog variant and an explicit colour (the optional `color` of Text).
+pub fn text_coloured(ui: &mut Ui, s: &str, variant: &str, colour: Color32) {
+    let t = RichText::new(s);
+    let t = match variant {
+        "h2" => t.size(28.0).strong(),
+        "h3" => t.size(19.0).strong(),
+        "caption" => t.size(13.0),
+        _ => t.size(15.0),
+    };
+    ui.label(t.color(colour));
+}
+
+/// "#rrggbb" as a colour; None for anything else (a palette name, resolved by the view).
+pub fn hex(s: &str) -> Option<Color32> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let c = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some(Color32::from_rgb(c(0)?, c(2)?, c(4)?))
+}
+
+/// The generic Box: a rectangle with optional fill, border and radius, holding its children
+/// in a column. With a width and a height it has that fixed size and centres its content;
+/// without, it wraps its content with a margin, as the QML targets do.
+pub fn boxed(ui: &mut Ui, fill: Option<Color32>, border: Option<Color32>, radius: f32, size: Option<Vec2>,
+             add: impl FnOnce(&mut Ui)) {
+    let mut f = egui::Frame::new().corner_radius(radius);
+    if let Some(c) = fill {
+        f = f.fill(c);
+    }
+    if let Some(c) = border {
+        f = f.stroke(Stroke::new(2.0, c));
+    }
+    match size {
+        Some(sz) => {
+            f.show(ui, |ui| {
+                ui.allocate_ui_with_layout(sz, egui::Layout::centered_and_justified(egui::Direction::TopDown), |ui| {
+                    ui.set_min_size(sz);
+                    add(ui)
+                });
+            });
+        }
+        None => {
+            f.inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
+                ui.vertical_centered(add);
+            });
+        }
+    }
+}
+
 pub fn placeholder(ui: &mut Ui, s: &str) {
     ui.label(RichText::new(s).italics().color(PLACEHOLDER));
 }

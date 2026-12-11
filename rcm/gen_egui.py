@@ -387,6 +387,9 @@ class RustGen:
                 lines.append(f"    s.always = vec![{', '.join(self.branch(b) for b in n.always)}];")
             for ev, bs in n.on.items():
                 lines.append(f"    s.on.insert({rust_str(ev)}, vec![{', '.join(self.branch(b) for b in bs)}]);")
+            if n.parent is None and self.d.derived:
+                lines.append("    s.derived = vec![" + ", ".join(f"({rust_str(k)}, fns::{rust_ident(v)})"
+                                                               for k, v in self.d.derived.items()) + "];")
             if n.component:
                 cd = self.d.children_defs[n.component]
                 props = f"Some(fns::{rust_ident(n.props)})" if n.props else "None"
@@ -535,6 +538,17 @@ class EguiViewGen:
             return f"colour_of({self.binding(v)}.as_str().unwrap_or_default())"
         return f"colour_of({rust_str(str(v))})"
 
+    def paint(self, v):
+        """A colour value of Box or Text: "#rrggbb" or a palette name, literal or bound."""
+        if isinstance(v, dict) and "@path" in v:
+            return f"paint({self.binding(v)}.as_str().unwrap_or_default())"
+        return f"paint({rust_str(str(v))})"
+
+    def num(self, v):
+        if isinstance(v, dict) and "@path" in v:
+            return f"({self.binding(v)}.as_f64().unwrap_or(0.0) as f32)"
+        return f"{float(v)}f32"
+
     def node(self, cid, in_row, ind, top):
         c = self.comps[cid]
         k = c["component"]
@@ -560,7 +574,17 @@ class EguiViewGen:
             opener = "ui.horizontal(|ui| {" if in_row else f"ui::centered_row(ui, {rust_str(salt)}, |ui| {{"
             return [f"{p}{opener}  // {cid}"] + self.children(c, True, ind + 1, top) + [f"{p}}});"]
         if k == "Text":
+            if "color" in c:              # optional, bindable
+                self.shared["paint"] = True
+                return [f"{p}ui::text_coloured(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))}, {self.paint(c['color'])});"]
             return [f"{p}ui::text(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))});"]
+        if k == "Box":
+            self.shared["paint"] = True
+            opt = lambda key: f"Some({self.paint(c[key])})" if key in c else "None"  # noqa: E731
+            size = f"Some(rcm_engine::ui::eframe::egui::vec2({self.num(c['width'])}, {self.num(c['height'])}))" \
+                if "width" in c and "height" in c else "None"
+            return ([f"{p}ui::boxed(ui, {opt('fill')}, {opt('border')}, {self.num(c.get('radius', 0))}, {size}, |ui| {{  // {cid}"]
+                    + self.children(c, False, ind + 1, top) + [f"{p}}});"])
         if k == "Swatch":
             return [f"{p}ui::swatch(ui, {self.colour(c['colour'])}, {'true' if c.get('size') == 'large' else 'false'});"]
         if k == "Button":
@@ -634,6 +658,9 @@ class EguiViewGen:
             for i, e, ctx, ch, top, t in self.buttons)
         cols = "\n".join(f"        {rust_str(k)} => Color32::from_rgb(0x{v[1:3]}, 0x{v[3:5]}, 0x{v[5:7]}),"
                          for k, v in COLOURS.items())
+        paint = ("\n/// A colour of Box or Text: \"#rrggbb\", or a palette name.\n"
+                 "fn paint(s: &str) -> Color32 {\n    ui::hex(s).unwrap_or_else(|| colour_of(s))\n}\n"
+                 if self.shared.get("paint") else "")
         return (HEADER.format(src=src) + f"""// The egui view: immediate mode, drawn from the view-model every frame. It contains no
 // logic of the model: it reads /data, /props, /state and /enabled and sends events through the
 // button table. An embedded component's view reads that component's view-model.
@@ -656,7 +683,7 @@ pub fn colour_of(name: &str) -> Color32 {{
         _ => Color32::from_rgb(0xcc, 0xcc, 0xcc),
     }}
 }}
-
+{paint}
 {fns}
 """)
 

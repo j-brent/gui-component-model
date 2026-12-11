@@ -1,0 +1,194 @@
+# Notation v0.2 — Blackjack, following the rules of github.com/j-brent/blackjack (game.cpp).
+# See content/14-blackjack.md.
+component: Blackjack
+doc: One player against the dealer, one fresh 52-card deck per round, one split allowed.
+
+types: {proto: blackjack.proto, package: bj, record: Data}
+
+data: {deck: [], next: 0, hands: [], active: 0, dealer: []}
+
+events:                        # intents from the view
+  Deal:  Empty                 # start a round (also "New round" after one)
+  Hit:   Empty
+  Stand: Empty
+  Split: Empty
+
+ports:
+  Random:                      # randomness stays outside the core: the adapter shuffles
+    commands: {shuffle: Shuffle}
+    events:   {shuffled: Shuffled}
+
+# Card fields are enums; CEL reads an enum as its number: rank 1 is the ace, 10..13 are
+# ten, jack, queen and king (the ten-valued cards). Totals need a sum over a list with the
+# ace rule, which core CEL cannot write, so every function that needs a total is native.
+functions:
+  clearTable:
+    kind: action
+    in: {d: Data}
+    contract: "every field back to its initial value"
+    cel: '{"deck": [], "next": 0, "hands": [], "active": 0, "dealer": []}'
+  setDeck:
+    kind: action
+    in: {d: Data, ev: Shuffled}
+    contract: |
+      deck := [card(i) for i in ev.order], where card(i) = {rank: i % 13 + 1, suit: i / 13}
+      next := 0
+  deal:
+    kind: action
+    in: {d: Data}
+    contract: "player, dealer, player, dealer: hands := [[deck 0, deck 2]], dealer := [deck 1, deck 3]"
+    cel: >-
+      {"hands": [Hand{cards: [d.deck[0], d.deck[2]]}], "dealer": [d.deck[1], d.deck[3]],
+       "next": 4, "active": 0}
+  naturalDealt:
+    kind: guard
+    in: {d: Data}
+    contract: "the unsplit player hand or the dealer hand is an ace and a ten-valued card"
+    cel: >-
+      (size(d.hands) == 1 && size(d.hands[0].cards) == 2 &&
+        ((d.hands[0].cards[0].rank == 1 && d.hands[0].cards[1].rank >= 10) ||
+         (d.hands[0].cards[1].rank == 1 && d.hands[0].cards[0].rank >= 10))) ||
+      (size(d.dealer) == 2 &&
+        ((d.dealer[0].rank == 1 && d.dealer[1].rank >= 10) ||
+         (d.dealer[1].rank == 1 && d.dealer[0].rank >= 10)))
+  allDone:
+    kind: guard
+    in: {d: Data}
+    contract: "every hand has been played"
+    cel: 'd.active >= size(d.hands)'
+  activeBust:
+    kind: guard
+    in: {d: Data}
+    contract: "total(hands[active]) > 21"
+  hit:
+    kind: action
+    in: {d: Data}
+    contract: "hands[active].cards += [deck[next]]; next += 1"
+  stand:
+    kind: action
+    in: {d: Data}
+    contract: "the active hand is done: active += 1"
+    cel: '{"active": d.active + 1}'
+  maySplit:
+    kind: guard
+    in: {d: Data}
+    contract: "no split yet, and the hand is two cards of the same rank"
+    cel: >-
+      size(d.hands) == 1 && size(d.hands[0].cards) == 2 &&
+      d.hands[0].cards[0].rank == d.hands[0].cards[1].rank
+  split:
+    kind: action
+    in: {d: Data}
+    contract: |
+      hands := [[card 0, deck[next]], [card 1, deck[next + 1]]]; next += 2
+      split aces take one card each and stand: active := 2 for aces, else 0
+    cel: >-
+      {"hands": [Hand{cards: [d.hands[0].cards[0], d.deck[d.next]]},
+                 Hand{cards: [d.hands[0].cards[1], d.deck[d.next + 1]]}],
+       "next": d.next + 2,
+       "active": d.hands[0].cards[0].rank == 1 ? 2 : 0}
+  dealerStands:
+    kind: guard
+    in: {d: Data}
+    contract: |
+      every player hand is bust, or total(dealer) > 17, or total(dealer) == 17 and not soft
+      (the dealer hits soft 17)
+  dealerDraw:
+    kind: action
+    in: {d: Data}
+    contract: "dealer += [deck[next]]; next += 1"
+    cel: '{"dealer": d.dealer + [d.deck[d.next]], "next": d.next + 1}'
+  settle:
+    kind: action
+    in: {d: Data}
+    contract: |
+      for each hand: bust -> lose; else a natural (two cards, 21, no split) -> push if the dealer
+      has a natural, else blackjack; else dealer natural -> lose; else dealer bust -> win;
+      else compare totals: win, lose or push
+  table:
+    kind: payload
+    in: {d: Data, state: active}
+    out: Table
+    contract: |
+      the table as the player may see it. Dealer cards, with dealer[1] face down while PlayerTurn
+      is active; the total of the dealer cards face up. Per hand: its cards, total, soft, active
+      (PlayerTurn and index == active), frame ("#6d3f8f" when active, else "#d9cfe0") and a label:
+      "Bust" when total > 21, else by result: Blackjack!, Win, Lose, Push, or "" (none).
+      A card face up: face A 2..10 J Q K, suit ♣ ♦ ♥ ♠, colour red for ♦ ♥ else black, up;
+      face down: face "", suit "", colour black, down.
+
+  # for the invariants
+  atMostTwoHands:
+    kind: guard
+    in: {d: Data}
+    contract: "size(hands) <= 2"
+    cel: 'size(d.hands) <= 2'
+  cardsConserved:
+    kind: guard
+    in: {d: Data}
+    contract: "every card dealt came from the deck once: next == cards on the table <= size(deck)"
+    cel: >-
+      d.next <= size(d.deck) &&
+      d.next == size(d.dealer) + (size(d.hands) > 0 ? size(d.hands[0].cards) : 0)
+                               + (size(d.hands) > 1 ? size(d.hands[1].cards) : 0)
+  dealerHasTwo:
+    kind: guard
+    in: {d: Data}
+    contract: "the dealer holds exactly two cards"
+    cel: 'size(d.dealer) == 2'
+  unsettled:
+    kind: guard
+    in: {d: Data}
+    contract: "no hand has a result"
+    cel: >-
+      size(d.hands) == 0 ||
+      (d.hands[0].result == 0 && (size(d.hands) < 2 || d.hands[1].result == 0))
+  settled:
+    kind: guard
+    in: {d: Data}
+    contract: "every hand has a result"
+    cel: 'd.hands[0].result != 0 && (size(d.hands) < 2 || d.hands[1].result != 0)'
+  holeCardHidden:
+    kind: guard
+    in: {d: Data, state: active}
+    contract: "the table shown to the view has dealer[1] face down"
+implementation: {python: blackjack.py}
+
+derived:                       # view-model /derived/<name>: computed after every step, never stored
+  table: table
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:                    # checked after every step of every trace
+  atMostTwoHands:   atMostTwoHands
+  cardsConserved:   cardsConserved
+  dealerWaits:      {implies: [{in: PlayerTurn}, dealerHasTwo]}
+  dealerPeeks:      {implies: [{in: PlayerTurn}, {not: naturalDealt}]}
+  holeCardHidden:   {implies: [{in: PlayerTurn}, holeCardHidden]}
+  resultsAtTheEnd:  {implies: [{not: {in: RoundOver}}, unsettled]}
+  everyHandSettled: {implies: [{in: RoundOver}, settled]}
+
+root:
+  initial: WaitingForDeal
+  states:
+    WaitingForDeal:
+      on: {Deal: {to: Shuffling}}
+    Shuffling:                 # a fresh deck every round, as in the reference
+      entry: {emit: Random.shuffle, with: {n: 52}}
+      on:
+        Random.shuffled: {do: [setDeck, deal], to: PlayerTurn}
+    PlayerTurn:                # the active hand is data (an index), not a state
+      always:
+        - {if: naturalDealt, to: DealerTurn}     # either natural ends the player's turn
+        - {if: allDone, to: DealerTurn}
+        - {if: activeBust, do: stand}            # a bust hand is done by itself
+      on:
+        Hit:   {do: hit}
+        Stand: {do: stand}
+        Split: {if: maySplit, do: split}
+    DealerTurn:                # the hole card is shown; the dealer draws one card per 600 ms
+      always: {if: dealerStands, do: settle, to: RoundOver}
+      after:  {ms: 600, do: dealerDraw, to: DealerTurn}
+    RoundOver:
+      on: {Deal: {do: clearTable, to: Shuffling}}

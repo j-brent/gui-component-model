@@ -10,6 +10,7 @@ The view-model arrives in QML as the property `vm`; events go out through
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .runtime import ComponentDef
@@ -33,6 +34,7 @@ class QmlGen:
         self.comps = {c["id"]: c for c in view["components"]}
         self.clickmap = []
         self.embeds = []              # (type name, child QmlGen) for the child view files
+        self.uses_paint = False       # Box and a Text colour need paint() below
 
     # path -> JS expression; `item` is the name of the current list item, or None
     def path(self, p, item):
@@ -76,6 +78,9 @@ class QmlGen:
             props += [f"text: {text}", f"font.pixelSize: {size}",
                       f"font.bold: {str(c.get('variant') in ('h2', 'h3')).lower()}",
                       f'color: {_js("#6b5a74" if c.get("variant") == "caption" else "#22162a")}']
+            if "color" in c:              # optional, bindable
+                self.uses_paint = True
+                props[-1] = f"color: root.paint({self.value(c['color'], item)})"
             qtype = "Text"
         elif k == "Embed":
             node = self.d.nodes[c["state"]]
@@ -91,6 +96,20 @@ class QmlGen:
             s = 30 if c.get("size") == "large" else 22
             props += [f"implicitWidth: {s}", f"implicitHeight: {s}", f"radius: {s // 2}",
                       f"color: root.colourOf({self.value(c['colour'], item)})", 'border.color: "#3a2a42"', "border.width: 1.5"]
+            qtype = "Rectangle"
+        elif k == "Box":
+            # generic rectangle container: optional fill, border, radius, width, height (all
+            # bindable); its children are laid out like a Column's
+            self.uses_paint = True
+            bid = "box_" + re.sub(r"\W", "_", cid)      # unique within a delegate: one id per element
+            fill = f"root.paint({self.value(c['fill'], item)})" if "fill" in c else '"transparent"'
+            border = f"root.paint({self.value(c['border'], item)})" if "border" in c else '"transparent"'
+            props += [f"color: {fill}", f"border.color: {border}", f"border.width: {2 if 'border' in c else 0}",
+                      f"radius: {self.value(c.get('radius', 0), item)}",
+                      f"implicitWidth: {self.value(c['width'], item) if 'width' in c else f'{bid}.implicitWidth + 24'}",
+                      f"implicitHeight: {self.value(c['height'], item) if 'height' in c else f'{bid}.implicitHeight + 20'}"]
+            body = [f"{pad}    ColumnLayout {{", f"{pad}        id: {bid}", f"{pad}        anchors.centerIn: parent",
+                    f"{pad}        spacing: 10"] + self.children(c, item, ind + 2) + [f"{pad}    }}"]
             qtype = "Rectangle"
         elif k == "Button":
             qtype = "Button"
@@ -147,6 +166,14 @@ class QmlGen:
             return out
         return []
 
+    def paint_fn(self):
+        """paint(c): a colour value of Box or Text, "#rrggbb" or a palette name."""
+        if not self.uses_paint:
+            return ""
+        cmap = ", ".join(f"{_js(k)}: {_js(v)}" for k, v in COLOURS.items())
+        return ("\n    function paint(c) { return (typeof c === \"string\" && c.startsWith(\"#\")) ? c : "
+                f"(({{{cmap}}})[c] || \"transparent\") }}")
+
     def component_file(self, own_bridge=False):
         """A child view as its own QML type: an Item with a `vm` property. own_bridge: the view
         of a separate component (a simulator panel), whose buttons send through its `bridge`."""
@@ -163,7 +190,7 @@ Item {{
     property var vm: null
 {extra}    implicitWidth: body.implicitWidth
     implicitHeight: body.implicitHeight
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}
+    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
 {body}
 }}
 """
@@ -198,7 +225,7 @@ ApplicationWindow {{
     title: {_js(title)}
     color: "#f6f1f7"
     property var vm: bridge ? bridge.vm : ({{}})
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}
+    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
 
     ScrollView {{
         anchors.fill: parent
@@ -228,7 +255,7 @@ ApplicationWindow {{
     title: {_js(title)}
     color: "#f6f1f7"
     property var vm: bridge ? bridge.vm : ({{}})
-    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}
+    function colourOf(c) {{ return ({{{cmap}}})[c] || "#cccccc" }}{self.paint_fn()}
 
     RowLayout {{
         anchors.fill: parent

@@ -1,0 +1,11 @@
+# Player stands on 19, the dealer stands on hard 17: the player wins.
+# Cards are dealt player, dealer, player, dealer (the hole card), then from the top.
+- view: Split                             # not accepted: no round yet
+- view: Deal
+- expect: {in: [Shuffling]}
+- port: Random.shuffled                  # the deck from the top: 10♠ 7♣ 9♥ 10♦
+  with: {order: [48, 6, 34, 22]}
+- expect: {in: [PlayerTurn]}
+- view: Split                             # disabled: 10 and 9 are not a pair
+- view: Stand
+- expect: {in: [RoundOver], data: {hands: [{cards: [{rank: ten, suit: spades}, {rank: nine, suit: hearts}], result: win}]}}

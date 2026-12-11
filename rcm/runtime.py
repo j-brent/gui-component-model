@@ -111,6 +111,8 @@ class ComponentDef:
                 for kind in ("commands", "events"):
                     self.msg_types.update({f"{pname}.{x}": v for x, v in (pd.get(kind) or {}).items() if isinstance(v, str)})
         self.invariants = spec.get("invariants") or {}
+        # view-model /derived/<name>: payload functions evaluated for the view after every step
+        self.derived = spec.get("derived") or {}
         impl = (spec.get("implementation") or {}).get("python")
         self.fns = {}
         if impl:
@@ -190,6 +192,10 @@ class ComponentDef:
                 errs += self._check_action(n, a)
         for name, c in self.invariants.items():
             errs += self._check_cond(f"invariant {name}", c, allow_paths=True)
+        for name, f in self.derived.items():
+            errs += self._check_fn(f"derived {name}", f)
+            if f in self.contracts and (self.contracts[f].get("kind") != "payload" or not self.contracts[f].get("out")):
+                errs.append(f"derived {name}: '{f}' must be a payload function with `out`")
         if errs:
             raise SpecError(f"{self.name}:\n  " + "\n  ".join(errs))
 

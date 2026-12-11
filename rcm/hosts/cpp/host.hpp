@@ -20,6 +20,8 @@ public:
     Bridge(Engine& engine, std::map<std::string, Adapter> adapters, bool livePorts);
     QVariantMap vm() const { return vm_; }
     Q_INVOKABLE void send(const QString& name, const QVariantMap& payload);
+    // An event from a button in a nested component's view, delivered to that component only.
+    Q_INVOKABLE void sendTo(const QString& target, const QString& name, const QVariantMap& payload);
     void portEvent(const std::string& port, const std::string& ev, const QJsonObject& payload);
     void advance(int ms);
     void after();

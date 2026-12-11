@@ -1,7 +1,11 @@
 // Reference-component-model step engine in C++ (written once, shared by all generated apps).
 // Same step rule as rcm/runtime.py: run to completion, inner-first selection, guards on the
 // pre-step state, exit deepest-first, enter outermost-first, eventless transitions until stable,
-// timers owned by states, region write conflicts are errors. Single component (no Nest yet).
+// timers owned by states, region write conflicts are errors.
+// Component tree: a state may hold a child component (Nest). The child is created with fresh data
+// when the state is entered and stopped (with its exit actions) when it is exited; it receives
+// props from the parent, recomputed after each parent macrostep; it talks back through `output`
+// (an event "<State>.<output>" in the parent's queue), and the parent talks to it through `tell`.
 #pragma once
 
 #include <QJsonArray>
@@ -21,22 +25,37 @@
 namespace rcm {
 
 using Msg = google::protobuf::Message;
-using GuardFn = std::function<bool(const Msg& d, const Msg* ev)>;
-using ActionFn = std::function<void(Msg& out, const Msg& d, const Msg* ev)>;
-using PayloadFn = std::function<QJsonObject(const Msg& d, const Msg* ev)>;
+struct Spec;
+
+// What a function sees: the inputs d, ev, props and state (see content/07-notation.md).
+struct Ctx {
+    const Msg* d = nullptr;            // the component's record
+    const Msg* ev = nullptr;           // the event's typed payload, or null (no payload / eventless)
+    const Msg* props = nullptr;        // the props from the parent, or null (top component)
+    const Spec* spec = nullptr;
+    const std::set<int>* active = nullptr;
+    bool state(const std::string& name) const;   // CEL: state.<Name>, true while that state is active
+};
+
+using GuardFn = std::function<bool(const Ctx&)>;
+using ActionFn = std::function<void(Msg& out, const Ctx&)>;
+using PayloadFn = std::function<QJsonObject(const Ctx&)>;
 
 struct Cond {
     enum Kind { None, Fn, In, All, Any, Not, Implies } kind = None;
     GuardFn fn;
     int state = -1;
     std::vector<Cond> kids;
+    std::string ref;                   // In with a path into a child component ("Workout/Set")
 };
 
 struct Action {
-    enum Kind { Fn, Emit, Raise } kind = Fn;
+    enum Kind { Fn, Emit, Raise, Output, Tell } kind = Fn;
     ActionFn fn;
-    std::string port, cmd, event;      // Emit: port.cmd; Raise: event
-    QJsonObject literal;               // Emit payload when no fn
+    std::string port, cmd;             // Emit: port.cmd
+    std::string event;                 // Raise / Tell: event name; Output: output name
+    int state = -1;                    // Tell: the state holding the child
+    QJsonObject literal;               // payload when there is no payload function
     PayloadFn payload;
 };
 
@@ -55,14 +74,17 @@ struct State {
     std::vector<Action> entry, exit;
     std::vector<Branch> after, always;
     std::map<std::string, std::vector<Branch>> on;
+    std::shared_ptr<const Spec> component;   // Nest: the child component held by this state
+    PayloadFn props;                         // Nest: props for the child (payload function of the parent)
 };
 
 struct Spec {
     std::string component;
     std::vector<State> states;         // index 0 is the root
     const Msg* record = nullptr;       // prototype of the data record
+    const Msg* props = nullptr;        // prototype of the props message, or null
     QJsonObject dataInit;
-    std::map<std::string, const Msg*> messageTypes;   // event or Port.cmd -> payload prototype
+    std::map<std::string, const Msg*> messageTypes;   // event, Port.cmd or <State>.<output> -> payload prototype
     std::vector<std::string> viewEvents;              // declared intents, sorted
     std::set<std::string> accepted;                   // intents + port events this component accepts
     std::vector<std::pair<std::string, Cond>> invariants;
@@ -71,54 +93,44 @@ struct Spec {
 class Engine {
 public:
     explicit Engine(Spec spec);
+    ~Engine();
 
+    // Delivers to every active component that accepts the event, children first.
     void send(const std::string& name, const QJsonObject& payload, const std::string& source);
+    // Delivers only to the component at `target` (a path such as "Workout"; "" is the top component).
+    void sendTo(const std::string& target, const std::string& name, const QJsonObject& payload, const std::string& source);
     void advance(int ms);
 
     const std::vector<QJsonObject>& trace() const { return trace_; }
     QJsonObject viewModel();
-    bool isIn(const std::string& state) const;
-    QJsonObject data() const;
+    bool isIn(const std::string& ref) const;           // "Set" or "Workout/Set"
+    QJsonObject data(const std::string& path = "") const;
 
 private:
-    struct Event {
-        std::string name;
-        std::unique_ptr<Msg> msg;      // typed payload, or null
-        std::string source;
-        int timerState = -1, timerIndex = -1;
-    };
-    struct Timer { long long due; long long seq; int state; int index; long long gen; };
+    struct Event;
+    struct Comp;
+    struct Timer { long long due; long long seq; std::weak_ptr<Comp> comp; int state; int index; long long gen; };
 
-    std::unique_ptr<Msg> parse(const std::string& name, const QJsonObject& payload) const;
-    bool cond(const Cond& c, const Event* ev) const;
-    void act(const Action& a, const Event* ev, std::set<std::string>& writes);
-    void enter(int s, const Event* ev);
-    void exitState(int s, const Event* ev);
-    void defaultSet(int s, std::vector<int>& out) const;
-    int domain(int src, int tgt) const;
-    bool isDesc(int s, int anc) const;
-    std::set<int> exitSet(int src, const Branch& b) const;
-    std::vector<std::pair<int, const Branch*>> select(const Event* ev) const;
-    void execute(const std::vector<std::pair<int, const Branch*>>& chosen, const Event* ev);
-    void settle();
-    void macrostep(const Event* ev);
+    void all(Comp& c, std::vector<std::shared_ptr<Comp>>& out) const;
+    std::vector<std::shared_ptr<Comp>> all() const;
+    void deliver(Comp& c, const std::string& name, const QJsonObject& payload, const std::string& source, bool& hit);
     void drain();
+    QJsonObject vmOf(Comp& c);
     void begin(const std::string& name, const QJsonObject& payload, const std::string& source);
     void end();
 
-    Spec spec_;
-    std::unique_ptr<Msg> data_;
-    std::set<int> active_;
-    std::map<int, long long> gen_;
+    std::shared_ptr<const Spec> spec_;
+    std::shared_ptr<Comp> root_;
     std::vector<Timer> timers_;
     long long now_ = 0, seq_ = 0;
-    std::vector<std::unique_ptr<Event>> queue_;
     std::vector<QJsonObject> trace_;
     QJsonObject step_;
     QJsonObject changed_;
 };
 
-QJsonObject toJson(const Msg& m);                   // protobuf JSON form, as in the Python host
+// protobuf JSON form, as in the Python host: field names as in the .proto, every scalar printed,
+// and an unset singular message field of the top message written as null.
+QJsonObject toJson(const Msg& m);
 void fromJson(const QJsonObject& o, Msg& m);         // throws std::runtime_error on type errors
 
 }  // namespace rcm

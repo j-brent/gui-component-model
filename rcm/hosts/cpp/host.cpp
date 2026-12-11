@@ -25,6 +25,11 @@ void Bridge::send(const QString& name, const QVariantMap& payload) {
     after();
 }
 
+void Bridge::sendTo(const QString& target, const QString& name, const QVariantMap& payload) {
+    engine_.sendTo(target.toStdString(), name.toStdString(), QJsonObject::fromVariantMap(payload), "view");
+    after();
+}
+
 void Bridge::portEvent(const std::string& port, const std::string& ev, const QJsonObject& payload) {
     engine_.send(port + "." + ev, payload, "port:" + port);
     after();
@@ -112,17 +117,27 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
             QString ev = st["view"].toString();
             QJsonObject ctx = st["with"].toObject();
             QObject* btn = nullptr;
-            for (auto c : clickmap) {
+            QJsonValue target;                         // null: the top component's view
+            bool found = false;
+            for (auto c : clickmap) {                  // the first button that sends this event, as the Python host
                 auto o = c.toObject();
-                if (o["event"].toString() == ev && o["context"].toObject() == ctx)
+                if (o["event"].toString() == ev && o["context"].toObject() == ctx) {
                     btn = win->findChild<QObject*>(o["objectName"].toString());
+                    target = o["target"];
+                    found = true;
+                    break;
+                }
             }
             if (btn && btn->property("enabled").toBool()) {
                 // Qt >= 6.8 has an invokable click(); older versions only the clicked() signal
                 if (btn->metaObject()->indexOfMethod("click()") >= 0) QMetaObject::invokeMethod(btn, "click");
                 else QMetaObject::invokeMethod(btn, "clicked");
             } else {
-                bridge.send(ev, ctx.toVariantMap());
+                // no button, or a disabled one: send directly to keep the trace aligned. A disabled
+                // button must mean the event does nothing, so check that nothing fired.
+                if (!found) std::cerr << "script step " << i << ": no button sends " << ev.toStdString() << "; sent directly\n";
+                if (target.isString()) bridge.sendTo(target.toString(), ev, ctx.toVariantMap());
+                else bridge.send(ev, ctx.toVariantMap());
                 if (btn && !engine.trace().back().value("fired").toArray().isEmpty()) {
                     std::cerr << "script step " << i << ": button was disabled, but " << ev.toStdString() << " fired\n";
                     ++problems;

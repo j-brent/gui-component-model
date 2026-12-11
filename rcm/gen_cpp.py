@@ -3,9 +3,9 @@
 python3 -m rcm gen-cpp SPEC.yaml VIEW OUT_DIR
 
 Per app it writes:
-  Main.qml, clickmap.json         the same QML generator as the Python target
-  generated/<comp>_spec.cpp       statechart tables + CEL bodies translated to C++
-  generated/<comp>_native.hpp     declarations the implementer must provide (functions without a C++ body)
+  Main.qml, <Child>View.qml, clickmap.json   the same QML generator as the Python target
+  generated/<comp>_spec.cpp       per component of the tree: statechart tables + CEL bodies translated to C++
+  generated/<comp>_native.hpp     per component: declarations the implementer must provide (functions without a C++ body)
   main.cpp, CMakeLists.txt
 Shared, written once: rcm/hosts/cpp/{engine,host}.{hpp,cpp}, support.hpp.
 Native bodies live next to the spec: specs/<name>/native/<name>.cpp.
@@ -33,10 +33,12 @@ def _json_obj(v):
 
 
 class CppGen:
+    """Tables and function bodies for one component (namespace <component name, lower case>)."""
     def __init__(self, d: ComponentDef):
         if not d.types:
-            raise SystemExit("the C++ target needs a typed spec (types: proto ...)")
+            raise SystemExit(f"{d.name}: the C++ target needs a typed spec (types: proto ...)")
         self.d = d
+        self.ns = d.name.lower()
         self.pkg = d.types.package
         self.idx = {}
         order = sorted(d.nodes.values(), key=lambda n: n.order)
@@ -44,6 +46,7 @@ class CppGen:
             self.idx[n.name] = i
         self.order = order
         self.native, self.bodies, self.report = [], [], []
+        self.props_type = d.spec.get("props") if isinstance(d.spec.get("props"), str) else None
 
     def msg(self, name):
         return self.d.types.cls(name).DESCRIPTOR
@@ -57,72 +60,93 @@ class CppGen:
         for name, f in self.d.contracts.items():
             ins = f.get("in") or {}
             kind = f.get("kind")
-            descs = {k: self.msg(v) for k, v in ins.items()}
+            if kind not in ("guard", "action", "payload"):
+                raise SystemExit(f"{self.d.name}.{name}: kind '{kind}' not supported by the C++ target")
+            out_t = f.get("out")
+            if kind == "payload" and not out_t:
+                raise SystemExit(f"{self.d.name}.{name}: a payload function needs `out` (its message type) for the C++ target")
+            for k in ins:
+                if k not in ("d", "ev", "props", "state"):
+                    raise SystemExit(f"{self.d.name}.{name}: unknown input '{k}' (use d, ev, props or state)")
+            msgs = {k: v for k, v in ins.items() if k != "state"}
+            descs = {k: self.msg(v) for k, v in msgs.items()}
+            if "state" in ins:
+                descs["state"] = None
             body, why = None, None
             if name in self.d.compiled:
                 try:
                     ast = checked_ast(self.d.compiled[name])
-                    tr = Translator(descs)
-                    body = tr.guard(ast) if kind == "guard" else tr.action(ast, rec) if kind == "action" else None
-                    if body is None:
-                        why = f"kind {kind} not translated"
+                    tr = Translator(descs, self.d.nodes)
+                    body = (tr.guard(ast) if kind == "guard" else tr.action(ast, rec) if kind == "action"
+                            else tr.payload(ast, self.msg(out_t)))
                 except Unsupported as e:
                     why = str(e)
             else:
                 why = "no cel body"
-            unpack = "".join(
-                f"    const auto& {k} = static_cast<const {self.cpp_t(v)}&>({'d_' if k == 'd' else '*' + k + '_'});\n"
-                for k, v in ins.items())
+            unpack = "".join(f"    [[maybe_unused]] const auto& {k} = rcm::as<{self.cpp_t(v)}>(c_.{k});\n" for k, v in msgs.items())
             if kind == "guard":
-                sig = f"bool {name}(const rcm::Msg& d_, const rcm::Msg* ev_)"
+                sig, pre, post = f"bool {name}(const rcm::Ctx& c_)", "", ""
             elif kind == "action":
-                sig = f"void {name}(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_)"
+                sig = f"void {name}(rcm::Msg& out_, const rcm::Ctx& c_)"
+                pre, post = f"    auto& out = static_cast<{self.cpp_t(self.d.record)}&>(out_);\n", ""
             else:
-                raise SystemExit(f"function {name}: kind '{kind}' not supported by the C++ target yet")
-            typed = [f"const {self.cpp_t(v)}& {k}" for k, v in ins.items()]
+                sig = f"QJsonObject {name}(const rcm::Ctx& c_)"
+                pre, post = f"    {self.cpp_t(out_t)} out;\n", "\n    return rcm::toJson(out);"
             if body is not None:
-                pre = f"    auto& out = static_cast<{self.cpp_t(self.d.record)}&>(out_);\n" if kind == "action" else ""
-                self.bodies.append(f"{sig} {{\n{pre}{unpack}{body}\n}}")
+                self.bodies.append(f"{sig} {{\n{pre}{unpack}{body}{post}\n}}")
                 self.report.append((name, "cel → C++"))
+                continue
+            # forward to a typed native function the implementer writes
+            typed = [f"const {self.cpp_t(v)}& {k}" if k != "state" else "const rcm::Ctx& state" for k, v in ins.items()]
+            args = [k if k != "state" else "c_" for k in ins]
+            if kind == "guard":
+                tsig = f"bool {name}({', '.join(typed)})"
+                call = f"    return native::{name}({', '.join(args)});"
             else:
-                # forward to a typed native function the implementer writes
-                tsig = (f"bool {name}({', '.join(typed)})" if kind == "guard"
-                        else f"void {name}({', '.join([f'{self.cpp_t(self.d.record)}& out'] + typed)})")
-                self.native.append((name, tsig, f.get("contract", "").strip()))
-                call = ", ".join((["out"] if kind == "action" else []) + list(ins))
-                pre = f"    auto& out = static_cast<{self.cpp_t(self.d.record)}&>(out_);\n" if kind == "action" else ""
-                ret = "return " if kind == "guard" else ""
-                self.bodies.append(f"{sig} {{\n{pre}{unpack}    {ret}native::{name}({call});\n}}")
-                self.report.append((name, f"native C++ ({why})"))
-        if "ev_" not in "".join(self.bodies):
-            pass
+                out_cpp = self.cpp_t(self.d.record if kind == "action" else out_t)
+                tsig = f"void {name}({', '.join([f'{out_cpp}& out'] + typed)})"
+                call = f"    native::{name}({', '.join(['out'] + args)});"
+            contract = f.get("contract", "").strip()
+            if kind == "payload":
+                contract += f"\n(payload: fill `out`, a fresh {out_t})"
+            self.native.append((name, tsig, contract))
+            self.bodies.append(f"{sig} {{\n{pre}{unpack}{call}{post}\n}}")
+            self.report.append((name, f"native C++ ({why})"))
 
     # ---- statechart tables
     def cond(self, c):
         if isinstance(c, str):
-            return f"rcm::Cond{{rcm::Cond::Fn, fn::{c}, -1, {{}}}}"
+            return f"rcm::Cond{{rcm::Cond::Fn, fn::{c}, -1, {{}}, {{}}}}"
         (k, v), = c.items()
         if k == "in":
             if "/" in v:
-                raise SystemExit("invariants into child components are not supported by the C++ target yet")
-            return f"rcm::Cond{{rcm::Cond::In, {{}}, {self.idx[v]}, {{}}}}"
+                return f"rcm::Cond{{rcm::Cond::In, {{}}, -1, {{}}, {_q(v)}}}"
+            return f"rcm::Cond{{rcm::Cond::In, {{}}, {self.idx[v]}, {{}}, {{}}}}"
         kids = v if isinstance(v, list) else [v]
         kk = {"all": "All", "any": "Any", "not": "Not", "implies": "Implies"}[k]
-        return f"rcm::Cond{{rcm::Cond::{kk}, {{}}, -1, {{{', '.join(self.cond(x) for x in kids)}}}}}"
+        return f"rcm::Cond{{rcm::Cond::{kk}, {{}}, -1, {{{', '.join(self.cond(x) for x in kids)}}}, {{}}}}"
+
+    def _with(self, a):
+        w = a.get("with")
+        if isinstance(w, str):
+            return f" x.payload = fn::{w};"
+        return f" x.literal = {_json_obj(w)};" if w else ""
 
     def action(self, a):
+        pre = "[]{ rcm::Action x;"
         if isinstance(a, str):
-            return f"[]{{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::{a}; return x; }}()"
+            return f"{pre} x.kind = rcm::Action::Fn; x.fn = fn::{a}; return x; }}()"
         if "emit" in a:
             port, cmd = a["emit"].split(".", 1)
-            w = a.get("with")
-            if isinstance(w, str):
-                raise SystemExit("emit with a payload function is not supported by the C++ target yet")
-            return (f"[]{{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = {_q(port)}; x.cmd = {_q(cmd)}; "
-                    f"x.literal = {_json_obj(w or {})}; return x; }}()")
+            return f"{pre} x.kind = rcm::Action::Emit; x.port = {_q(port)}; x.cmd = {_q(cmd)};{self._with(a)} return x; }}()"
         if "raise" in a:
-            return f"[]{{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = {_q(a['raise'])}; return x; }}()"
-        raise SystemExit(f"action {a} is not supported by the C++ target yet (output/tell need Nest)")
+            return f"{pre} x.kind = rcm::Action::Raise; x.event = {_q(a['raise'])};{self._with(a)} return x; }}()"
+        if "output" in a:
+            return f"{pre} x.kind = rcm::Action::Output; x.event = {_q(a['output'])};{self._with(a)} return x; }}()"
+        if "tell" in a:
+            return (f"{pre} x.kind = rcm::Action::Tell; x.state = {self.idx[a['tell']]}; x.event = {_q(a['event'])};"
+                    f"{self._with(a)} return x; }}()")
+        raise SystemExit(f"action {a} is not supported by the C++ target")
 
     def branch(self, b, ms=0):
         acts = b.get("do")
@@ -150,42 +174,60 @@ class CppGen:
                 lines.append(f"      s.always = {{{', '.join(self.branch(b) for b in n.always)}}};")
             for ev, bs in n.on.items():
                 lines.append(f"      s.on[{_q(ev)}] = {{{', '.join(self.branch(b) for b in bs)}}};")
+            if n.component:
+                child = self.d.children_defs[n.component].name.lower()
+                lines.append(f"      s.component = std::make_shared<rcm::Spec>({child}::build_spec());")
+                if n.props:
+                    lines.append(f"      s.props = fn::{n.props};")
             lines.append("      spec.states.push_back(std::move(s)); }")
             out += lines
         return "\n".join(out)
 
+    def message_types(self):
+        d = self.d
+        types = {k: self.cpp_t(v) for k, v in d.msg_types.items()}
+        # an output of a nested component arrives here as the event "<State>.<output>"
+        for n in d.nodes.values():
+            if n.component:
+                cd = d.children_defs[n.component]
+                for o, t in (cd.spec.get("outputs") or {}).items():
+                    if isinstance(t, str):
+                        types[f"{n.name}.{o}"] = cpp_name(cd.types.cls(t).DESCRIPTOR.full_name)
+        return "\n".join(f"    spec.messageTypes[{_q(k)}] = &{v}::default_instance();" for k, v in sorted(types.items()))
+
     def spec_cpp(self, proto_header):
         d = self.d
-        types = dict(d.msg_types)
-        mt = "\n".join(f"    spec.messageTypes[{_q(k)}] = &{self.cpp_t(v)}::default_instance();" for k, v in sorted(types.items()))
         accepted = sorted(d.events | d.port_events)
         inv = "\n".join(f"    spec.invariants.push_back({{{_q(k)}, {self.cond(v)}}});" for k, v in d.invariants.items())
+        kids = sorted({cd.name.lower() for cd in d.children_defs.values()})
+        fwd = "".join(f"namespace {k} {{ rcm::Spec build_spec(); }}\n" for k in kids)
+        props = f"\n    spec.props = &{self.cpp_t(self.props_type)}::default_instance();" if self.props_type else ""
         return f"""// Generated by rcm gen-cpp from {d.path.name}. Do not edit; regenerate.
 #include <QJsonDocument>
 #include "engine.hpp"
 #include "support.hpp"
 #include "{proto_header}"
-#include "{d.name.lower()}_native.hpp"
+#include "{self.ns}_native.hpp"
 
-namespace {d.name.lower()}::fn {{
+{fwd}namespace {self.ns}::fn {{
 {chr(10).join(self.bodies)}
-}}  // namespace {d.name.lower()}::fn
+}}  // namespace {self.ns}::fn
 
-namespace {d.name.lower()} {{
+namespace {self.ns} {{
 rcm::Spec build_spec() {{
-    using namespace {d.name.lower()};
+    using namespace {self.ns};
     rcm::Spec spec;
     spec.component = {_q(d.name)};
-    spec.record = &{self.cpp_t(d.record)}::default_instance();
+    spec.record = &{self.cpp_t(d.record)}::default_instance();{props}
     spec.dataInit = {_json_obj(d.data_init)};
-{mt}
+{self.message_types()}
     spec.viewEvents = {{{', '.join(_q(e) for e in sorted(d.events))}}};
     spec.accepted = {{{', '.join(_q(e) for e in accepted)}}};
 {self.tables()}
 {inv}
     return spec;
 }}
-}}  // namespace {d.name.lower()}
+}}  // namespace {self.ns}
 """
 
     def native_hpp(self, proto_header):
@@ -193,11 +235,12 @@ rcm::Spec build_spec() {{
         return f"""// Generated by rcm gen-cpp. The implementer provides these in specs/<name>/native/*.cpp:
 // they are the functions of {self.d.name} that have no CEL body the generator could translate.
 #pragma once
+#include "engine.hpp"
 #include "{proto_header}"
 
-namespace {self.d.name.lower()}::native {{
+namespace {self.ns}::native {{
 {decls}
-}}  // namespace {self.d.name.lower()}::native
+}}  // namespace {self.ns}::native
 """
 
 
@@ -236,14 +279,15 @@ add_custom_command(OUTPUT ${{PROTO_SRCS}}
 
 qt_add_executable({target}
     main.cpp
-    generated/{comp}_spec.cpp
+    {specs}
     {natives}
     ${{RCM_HOST}}/engine.cpp
     ${{RCM_HOST}}/host.cpp
     ${{RCM_HOST}}/host.hpp
     ${{PROTO_SRCS}})
-# The view is compiled in as a resource (WebAssembly has no file system): loaded as qrc:/Main.qml.
-qt_add_resources({target} view PREFIX / FILES Main.qml)
+# The views are compiled in as resources (WebAssembly has no file system): loaded as qrc:/Main.qml;
+# the views of nested components sit next to it, so Main.qml finds them as types.
+qt_add_resources({target} view PREFIX / FILES {qml})
 target_include_directories({target} PRIVATE ${{RCM_HOST}} ${{CMAKE_CURRENT_BINARY_DIR}} generated)
 target_link_libraries({target} PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml protobuf::libprotobuf)
 """
@@ -273,6 +317,16 @@ int main(int argc, char** argv) {{
 """
 
 
+def _tree(d, seen=None):
+    """Every component definition of the tree, the top one first, each once."""
+    seen = seen if seen is not None else {}
+    if d.name not in seen:
+        seen[d.name] = d
+        for cd in d.children_defs.values():
+            _tree(cd, seen)
+    return list(seen.values())
+
+
 def generate(spec_path, view_name, out_dir):
     spec_path = Path(spec_path).resolve()
     d = ComponentDef(spec_path)
@@ -282,21 +336,38 @@ def generate(spec_path, view_name, out_dir):
         raise SystemExit("view is not valid:\n  " + "\n  ".join(errs))
     out = Path(out_dir).resolve()
     (out / "generated").mkdir(parents=True, exist_ok=True)
-    q = QmlGen(view)
+    q = QmlGen(view, d)
     (out / "Main.qml").write_text(q.window(d.name))
-    (out / "clickmap.json").write_text(json.dumps(q.clickmap, indent=1))
-    g = CppGen(d)
-    g.functions()
-    proto = (spec_path.parent / d.spec["types"]["proto"]).resolve()
+    qml_files, cmap = q.all_files()
+    for name, text in qml_files:
+        (out / name).write_text(text)
+    (out / "clickmap.json").write_text(json.dumps(cmap, indent=1))
+    comps = _tree(d)
+    protos = {(cd.path.parent / cd.spec["types"]["proto"]).resolve() for cd in comps if cd.types}
+    if len(protos) != 1:
+        raise SystemExit("the C++ target needs all components of the tree to share one .proto file")
+    proto = protos.pop()
     proto_header = proto.stem + ".pb.h"
-    comp = d.name.lower()
-    (out / "generated" / f"{comp}_spec.cpp").write_text(g.spec_cpp(proto_header))
-    (out / "generated" / f"{comp}_native.hpp").write_text(g.native_hpp(proto_header))
-    natives = sorted((spec_path.parent / "native").glob("*.cpp")) if g.native else []
+    report, native, native_dirs, specs = [], [], [], []
+    for cd in comps:
+        g = CppGen(cd)
+        g.functions()
+        (out / "generated" / f"{g.ns}_spec.cpp").write_text(g.spec_cpp(proto_header))
+        (out / "generated" / f"{g.ns}_native.hpp").write_text(g.native_hpp(proto_header))
+        specs.append(f"generated/{g.ns}_spec.cpp")
+        prefix = f"{cd.name}." if cd is not d else ""
+        report += [(prefix + n, how) for n, how in g.report]
+        native += [prefix + n for n, _, _ in g.native]
+        if g.native and cd.path.parent / "native" not in native_dirs:
+            native_dirs.append(cd.path.parent / "native")
+    natives = [p for nd in native_dirs for p in sorted(nd.glob("*.cpp"))]
     rel = lambda p: os.path.relpath(p, out)  # noqa: E731
+    comp = d.name.lower()
     (out / "CMakeLists.txt").write_text(CMAKE.format(
-        target=f"{comp}_app", comp=comp, host="${CMAKE_CURRENT_SOURCE_DIR}/" + rel(ROOT / "rcm/hosts/cpp"),
+        target=f"{spec_path.stem}_app", host="${CMAKE_CURRENT_SOURCE_DIR}/" + rel(ROOT / "rcm/hosts/cpp"),
         proto="${CMAKE_CURRENT_SOURCE_DIR}/" + rel(proto),
-        natives="\n    ".join("${CMAKE_CURRENT_SOURCE_DIR}/" + rel(p) for p in natives)))
+        specs="\n    ".join(specs),
+        natives="\n    ".join("${CMAKE_CURRENT_SOURCE_DIR}/" + rel(p) for p in natives),
+        qml=" ".join(["Main.qml"] + [n for n, _ in qml_files])))
     (out / "main.cpp").write_text(MAIN.format(comp=comp))
-    return out, g.report, [n for n, _, _ in g.native]
+    return out, report, native

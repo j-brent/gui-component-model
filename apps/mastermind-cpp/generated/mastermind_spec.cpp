@@ -6,58 +6,57 @@
 #include "mastermind_native.hpp"
 
 namespace mastermind::fn {
-void setSecret(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_) {
+void setSecret(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
-    const auto& ev = static_cast<const ::mastermind::Drawn&>(*ev_);
-    const auto v0 = ev.values();
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
+    [[maybe_unused]] const auto& ev = rcm::as<::mastermind::Drawn>(c_.ev);
+    const auto& v1 = ev.values();
     out.clear_secret();
-    for (auto x : rcm::vec(v0)) out.add_secret(static_cast<::mastermind::Colour>(x));
+    for (auto x : rcm::vec(v1)) out.add_secret(static_cast<::mastermind::Colour>(x));
 }
-void place(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_) {
+void place(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
-    const auto& ev = static_cast<const ::mastermind::Place&>(*ev_);
-    const auto v0 = rcm::concat(rcm::vec(d.draft()), rcm::vec(std::vector<int64_t>{int64_t(ev.colour())}));
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
+    [[maybe_unused]] const auto& ev = rcm::as<::mastermind::Place>(c_.ev);
+    const auto& v1 = rcm::concat(rcm::vec(d.draft()), rcm::vec(std::vector<int64_t>{int64_t(ev.colour())}));
     out.clear_draft();
-    for (auto x : rcm::vec(v0)) out.add_draft(static_cast<::mastermind::Colour>(x));
+    for (auto x : rcm::vec(v1)) out.add_draft(static_cast<::mastermind::Colour>(x));
 }
-void unplace(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_) {
+void unplace(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     native::unplace(out, d);
 }
-void submit(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_) {
+void submit(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     native::submit(out, d);
 }
-void reset(rcm::Msg& out_, const rcm::Msg& d_, const rcm::Msg* ev_) {
+void reset(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
-    const auto v0 = std::vector<int64_t>{};
-    const auto v1 = std::vector<int64_t>{};
-    const auto v2 = std::vector<int64_t>{};
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
+    const auto& v1 = std::vector<int64_t>{};
+    const auto& v3 = std::vector<int64_t>{};
     out.clear_secret();
-    for (auto x : rcm::vec(v0)) out.add_secret(static_cast<::mastermind::Colour>(x));
+    for (auto x : rcm::vec(v1)) out.add_secret(static_cast<::mastermind::Colour>(x));
     out.clear_guesses();
     out.clear_draft();
-    for (auto x : rcm::vec(v2)) out.add_draft(static_cast<::mastermind::Colour>(x));
+    for (auto x : rcm::vec(v3)) out.add_draft(static_cast<::mastermind::Colour>(x));
 }
-bool draftFull(const rcm::Msg& d_, const rcm::Msg* ev_) {
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+bool draftFull(const rcm::Ctx& c_) {
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     return (int64_t((d.draft()).size()) == int64_t(4));
 }
-bool draftEmpty(const rcm::Msg& d_, const rcm::Msg* ev_) {
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+bool draftEmpty(const rcm::Ctx& c_) {
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     return (int64_t((d.draft()).size()) == int64_t(0));
 }
-bool won(const rcm::Msg& d_, const rcm::Msg* ev_) {
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+bool won(const rcm::Ctx& c_) {
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     return ((int64_t((d.guesses()).size()) > int64_t(0)) && (int64_t(rcm::at(d.guesses(), (int64_t((d.guesses()).size()) - int64_t(1))).black()) == int64_t(4)));
 }
-bool outOfTries(const rcm::Msg& d_, const rcm::Msg* ev_) {
-    const auto& d = static_cast<const ::mastermind::Data&>(d_);
+bool outOfTries(const rcm::Ctx& c_) {
+    [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     return (int64_t((d.guesses()).size()) == int64_t(10));
 }
 }  // namespace mastermind::fn
@@ -87,13 +86,13 @@ rcm::Spec build_spec() {
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Playing"; s.parent = 0; s.depth = 1; s.order = 2;
       s.kind = rcm::State::Xor; s.initial = 3; s.children = {3, 4};
-      s.always = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::won, -1, {}}, {}, 5, 0}, rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::outOfTries, -1, {}}, {}, 6, 0}};
+      s.always = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::won, -1, {}, {}}, {}, 5, 0}, rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::outOfTries, -1, {}, {}}, {}, 6, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Composing"; s.parent = 2; s.depth = 2; s.order = 3;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
-      s.always = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::draftFull, -1, {}}, {}, 4, 0}};
+      s.always = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::draftFull, -1, {}, {}}, {}, 4, 0}};
       s.on["Place"] = {rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::place; return x; }()}, -1, 0}};
-      s.on["Undo"] = {rcm::Branch{rcm::Cond{rcm::Cond::Not, {}, -1, {rcm::Cond{rcm::Cond::Fn, fn::draftEmpty, -1, {}}}}, {[]{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::unplace; return x; }()}, -1, 0}};
+      s.on["Undo"] = {rcm::Branch{rcm::Cond{rcm::Cond::Not, {}, -1, {rcm::Cond{rcm::Cond::Fn, fn::draftEmpty, -1, {}, {}}}, {}}, {[]{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::unplace; return x; }()}, -1, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Complete"; s.parent = 2; s.depth = 2; s.order = 4;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};

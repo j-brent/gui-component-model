@@ -2,6 +2,8 @@
 
 #include <QJsonDocument>
 #include <algorithm>
+#include <deque>
+#include <google/protobuf/descriptor.h>
 #include <google/protobuf/util/json_util.h>
 
 namespace rcm {
@@ -12,7 +14,16 @@ QJsonObject toJson(const Msg& m) {
     o.always_print_primitive_fields = true;
     o.preserve_proto_field_names = true;
     google::protobuf::util::MessageToJsonString(m, &out, o);
-    return QJsonDocument::fromJson(QByteArray::fromStdString(out)).object();
+    QJsonObject obj = QJsonDocument::fromJson(QByteArray::fromStdString(out)).object();
+    // as rcm/typing_cel.py: an unset singular message field is null, so every field is present
+    const auto* desc = m.GetDescriptor();
+    for (int i = 0; i < desc->field_count(); ++i) {
+        const auto* f = desc->field(i);
+        QString name = QString::fromStdString(f->name());
+        if (f->cpp_type() == google::protobuf::FieldDescriptor::CPPTYPE_MESSAGE && !f->is_repeated() && !obj.contains(name))
+            obj.insert(name, QJsonValue::Null);
+    }
+    return obj;
 }
 
 void fromJson(const QJsonObject& obj, Msg& m) {
@@ -22,231 +33,431 @@ void fromJson(const QJsonObject& obj, Msg& m) {
     if (!s.ok()) throw std::runtime_error("payload does not fit " + m.GetTypeName() + ": " + std::string(s.message()));
 }
 
-Engine::Engine(Spec spec) : spec_(std::move(spec)) {
-    data_.reset(spec_.record->New());
-    fromJson(spec_.dataInit, *data_);
+bool Ctx::state(const std::string& name) const {
+    for (int s : *active) if (spec->states[s].name == name) return true;
+    return false;
+}
+
+// ------------------------------------------------------------------ events and components
+
+struct Engine::Event {
+    std::string name;
+    std::unique_ptr<Msg> msg;          // typed payload, or null
+    std::string source;
+    int timerState = -1, timerIndex = -1;
+};
+
+using Chosen = std::vector<std::pair<int, const Branch*>>;
+
+struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
+    Engine& rt;
+    const Spec& spec;
+    Comp* parent;
+    int at;                            // the state of the parent that holds this component, or -1
+    std::string path;                  // "" for the top component, "Workout", "Workout/Inner", ...
+    std::unique_ptr<Msg> data, props;
+    std::set<int> active;
+    std::map<int, long long> gen;
+    std::vector<std::pair<int, std::shared_ptr<Comp>>> children;   // in the order they were entered
+    std::deque<std::unique_ptr<Event>> queue;
+    bool alive = true;
+
+    Comp(Engine& rt_, const Spec& spec_, Comp* parent_, int at_, const QJsonObject& propsJson)
+        : rt(rt_), spec(spec_), parent(parent_), at(at_) {
+        if (parent) {
+            const std::string& name = parent->spec.states[at].name;
+            path = parent->path.empty() ? name : parent->path + "/" + name;
+        }
+        data.reset(spec.record->New());
+        fromJson(spec.dataInit, *data);
+        setProps(propsJson);
+    }
+
+    const std::string& atName() const { return parent->spec.states[at].name; }
+    std::string who() const { return path.empty() ? spec.component : path; }
+
+    void setProps(const QJsonObject& p) {
+        if (!spec.props) return;
+        props.reset(spec.props->New());
+        fromJson(p, *props);
+    }
+
+    Ctx ctx(const Event* ev) const {
+        Ctx c;
+        c.d = data.get();
+        c.ev = ev ? ev->msg.get() : nullptr;
+        c.props = props.get();
+        c.spec = &spec;
+        c.active = &active;
+        return c;
+    }
+
+    std::unique_ptr<Msg> parse(const std::string& name, const QJsonObject& payload) const {
+        auto it = spec.messageTypes.find(name);
+        if (it == spec.messageTypes.end()) return nullptr;
+        std::unique_ptr<Msg> m(it->second->New());
+        fromJson(payload, *m);
+        return m;
+    }
+
+    std::unique_ptr<Event> event(const std::string& name, const QJsonObject& payload, const std::string& source) const {
+        auto e = std::make_unique<Event>();
+        e->name = name;
+        e->source = source;
+        e->msg = parse(name, payload);
+        return e;
+    }
+
+    bool accepts(const std::string& name) const { return spec.accepted.count(name) > 0; }
+
+    std::shared_ptr<Comp> child(int state) const {
+        for (auto& [s, c] : children) if (s == state) return c;
+        return nullptr;
+    }
+
+    bool isIn(const std::string& ref) const {
+        auto slash = ref.find('/');
+        if (slash == std::string::npos) {
+            for (int s : active) if (spec.states[s].name == ref) return true;
+            return false;
+        }
+        std::string head = ref.substr(0, slash);
+        for (auto& [s, c] : children)
+            if (spec.states[s].name == head) return c->isIn(ref.substr(slash + 1));
+        return false;
+    }
+
+    // -- conditions and actions
+    bool cond(const Cond& c, const Event* ev) const {
+        switch (c.kind) {
+        case Cond::None: return true;
+        case Cond::Fn: return c.fn(ctx(ev));
+        case Cond::In: return c.ref.empty() ? active.count(c.state) > 0 : isIn(c.ref);
+        case Cond::All: for (auto& k : c.kids) if (!cond(k, ev)) return false; return true;
+        case Cond::Any: for (auto& k : c.kids) if (cond(k, ev)) return true; return false;
+        case Cond::Not: return !cond(c.kids[0], ev);
+        case Cond::Implies: return !cond(c.kids[0], ev) || cond(c.kids[1], ev);
+        }
+        return false;
+    }
+
+    QJsonObject payload(const Action& a, const Event* ev) const {
+        return a.payload ? a.payload(ctx(ev)) : a.literal;
+    }
+
+    void act(const Action& a, const Event* ev, std::set<std::string>& writes) {
+        switch (a.kind) {
+        case Action::Fn: {
+            QJsonObject before = toJson(*data);
+            std::unique_ptr<Msg> out(data->New());
+            out->CopyFrom(*data);
+            a.fn(*out, ctx(ev));
+            data = std::move(out);
+            QJsonObject after = toJson(*data);
+            for (auto it = after.begin(); it != after.end(); ++it) {
+                if (before.value(it.key()) != it.value()) {
+                    writes.insert(it.key().toStdString());
+                    QString key = QString::fromStdString(path);
+                    QJsonObject c = rt.changed_.value(key).toObject();
+                    c.insert(it.key(), it.value());
+                    rt.changed_.insert(key, c);
+                }
+            }
+            break;
+        }
+        case Action::Emit: {
+            QJsonObject p = payload(a, ev);
+            if (auto m = parse(a.port + "." + a.cmd, p)) p = toJson(*m);
+            QJsonArray cmds = rt.step_.value("commands").toArray();
+            cmds.append(QJsonObject{{"from", QString::fromStdString(who())}, {"port", QString::fromStdString(a.port)},
+                                    {"cmd", QString::fromStdString(a.cmd)}, {"payload", p}});
+            rt.step_.insert("commands", cmds);
+            break;
+        }
+        case Action::Raise:
+            queue.push_back(event(a.event, payload(a, ev), "internal"));
+            break;
+        case Action::Output: {
+            QJsonObject p = payload(a, ev);
+            if (parent) {
+                parent->queue.push_back(parent->event(atName() + "." + a.event, p, "child:" + atName()));
+            } else {
+                QJsonArray outs = rt.step_.value("outputs").toArray();
+                outs.append(QJsonObject{{"name", QString::fromStdString(a.event)}, {"payload", p}});
+                rt.step_.insert("outputs", outs);
+            }
+            break;
+        }
+        case Action::Tell:
+            if (auto ch = child(a.state))
+                ch->queue.push_back(ch->event(a.event, payload(a, ev), "parent:" + who()));
+            break;
+        }
+    }
+
+    // -- entering and exiting
+    void enter(int s, const Event* ev) {
+        active.insert(s);
+        gen[s] += 1;
+        std::set<std::string> w;
+        const State& st = spec.states[s];
+        for (auto& a : st.entry) act(a, ev, w);
+        for (int i = 0; i < (int)st.after.size(); ++i)
+            rt.timers_.push_back({rt.now_ + st.after[i].ms, ++rt.seq_, weak_from_this(), s, i, gen[s]});
+        if (st.component) {
+            QJsonObject p = st.props ? st.props(ctx(ev)) : QJsonObject{};
+            auto ch = std::make_shared<Comp>(rt, *st.component, this, s, p);
+            children.push_back({s, ch});
+            ch->start();
+        }
+    }
+
+    void exitState(int s, const Event* ev) {
+        for (auto it = children.begin(); it != children.end(); ++it)
+            if (it->first == s) {
+                auto ch = it->second;
+                children.erase(it);
+                ch->stop();
+                break;
+            }
+        std::set<std::string> w;
+        for (auto& a : spec.states[s].exit) act(a, ev, w);
+        active.erase(s);
+        gen[s] += 1;                                       // invalidates its timers
+    }
+
+    void defaultSet(int s, std::vector<int>& out) const {
+        out.push_back(s);
+        const State& st = spec.states[s];
+        if (st.kind == State::Xor) defaultSet(st.initial, out);
+        else if (st.kind == State::And) for (int c : st.children) defaultSet(c, out);
+    }
+
+    void start() {
+        std::vector<int> nodes;
+        defaultSet(0, nodes);
+        for (int s : nodes) enter(s, nullptr);
+        settle();
+    }
+
+    void stop() {
+        while (!children.empty()) {
+            auto ch = children.front().second;
+            children.erase(children.begin());
+            ch->stop();
+        }
+        std::vector<int> act_(active.begin(), active.end());
+        std::sort(act_.begin(), act_.end(), [&](int a, int b) {
+            auto &A = spec.states[a], &B = spec.states[b];
+            return A.depth != B.depth ? A.depth > B.depth : A.order > B.order; });
+        for (int s : act_) {
+            std::set<std::string> w;
+            for (auto& a : spec.states[s].exit) act(a, nullptr, w);
+        }
+        active.clear();
+        alive = false;
+    }
+
+    // -- selection and execution
+    std::vector<int> atomics() const {
+        std::vector<int> out;
+        for (int s : active) if (spec.states[s].kind == State::Atomic) out.push_back(s);
+        std::sort(out.begin(), out.end(), [&](int a, int b) { return spec.states[a].order < spec.states[b].order; });
+        return out;
+    }
+
+    bool isDesc(int s, int anc) const {
+        for (int p = spec.states[s].parent; p >= 0; p = spec.states[p].parent)
+            if (p == anc) return true;
+        return false;
+    }
+
+    int domain(int src, int tgt) const {
+        for (int a = spec.states[src].parent; a >= 0; a = spec.states[a].parent)
+            if (spec.states[a].kind == State::Xor && isDesc(tgt, a)) return a;
+        return -1;
+    }
+
+    std::set<int> exitSet(int src, const Branch& b) const {
+        std::set<int> out;
+        if (b.target < 0) return out;
+        int dom = domain(src, b.target);
+        for (int s : active)
+            if ((dom < 0 && s != 0) || (dom >= 0 && isDesc(s, dom))) out.insert(s);
+        return out;
+    }
+
+    Chosen select(const Event* ev) const {
+        Chosen chosen;
+        std::set<int> exits;
+        for (int a : atomics()) {
+            for (int s = a; s >= 0; s = spec.states[s].parent) {
+                const State& st = spec.states[s];
+                std::vector<const Branch*> bs;
+                if (!ev) for (auto& b : st.always) bs.push_back(&b);
+                else if (ev->timerState >= 0) { if (s == ev->timerState) bs.push_back(&st.after[ev->timerIndex]); }
+                else if (auto it = st.on.find(ev->name); it != st.on.end()) for (auto& b : it->second) bs.push_back(&b);
+                const Branch* hit = nullptr;
+                for (auto* b : bs) if (cond(b->cond, ev)) { hit = b; break; }
+                if (hit) {
+                    bool dup = std::any_of(chosen.begin(), chosen.end(), [&](auto& c) { return c.second == hit; });
+                    if (!dup) {
+                        auto ex = exitSet(s, *hit);
+                        bool clash = std::any_of(ex.begin(), ex.end(), [&](int x) { return exits.count(x); });
+                        if (!clash) { chosen.push_back({s, hit}); exits.insert(ex.begin(), ex.end()); }
+                    }
+                    break;
+                }
+            }
+        }
+        return chosen;
+    }
+
+    void execute(const Chosen& chosen, const Event* ev) {
+        std::set<int> exits;
+        for (auto& [s, b] : chosen) { auto e = exitSet(s, *b); exits.insert(e.begin(), e.end()); }
+        std::vector<int> ex(exits.begin(), exits.end());
+        std::sort(ex.begin(), ex.end(), [&](int a, int b) {
+            auto &A = spec.states[a], &B = spec.states[b];
+            return A.depth != B.depth ? A.depth > B.depth : A.order > B.order; });
+        for (int s : ex) exitState(s, ev);
+        std::set<std::string> all;
+        std::string prefix = path.empty() ? "" : path + ": ";
+        for (auto& [s, b] : chosen) {
+            std::set<std::string> w;
+            for (auto& a : b->actions) act(a, ev, w);
+            for (auto& f : w) if (all.count(f)) throw std::runtime_error(spec.component + ": two transitions in one step wrote " + f);
+            all.insert(w.begin(), w.end());
+            QJsonArray fired = rt.step_.value("fired").toArray();
+            fired.append(QString::fromStdString(prefix + spec.states[s].name + " -> " +
+                         (b->target >= 0 ? spec.states[b->target].name : std::string("(internal)"))));
+            rt.step_.insert("fired", fired);
+        }
+        std::vector<int> enterList;
+        for (auto& [s, b] : chosen) {
+            if (b->target < 0) continue;
+            int dom = domain(s, b->target);
+            std::vector<int> p{b->target};
+            for (int a = spec.states[b->target].parent; a >= 0 && a != dom; a = spec.states[a].parent) p.insert(p.begin(), a);
+            if (dom < 0) p.erase(std::remove(p.begin(), p.end(), 0), p.end());
+            for (size_t i = 0; i + 1 < p.size(); ++i) {
+                enterList.push_back(p[i]);
+                if (spec.states[p[i]].kind == State::And)
+                    for (int c : spec.states[p[i]].children)
+                        if (std::find(p.begin(), p.end(), c) == p.end()) defaultSet(c, enterList);
+            }
+            defaultSet(b->target, enterList);
+        }
+        std::stable_sort(enterList.begin(), enterList.end(), [&](int a, int b) {
+            auto &A = spec.states[a], &B = spec.states[b];
+            return A.depth != B.depth ? A.depth < B.depth : A.order < B.order; });
+        std::set<int> done;
+        for (int s : enterList)
+            if (!active.count(s) && !done.count(s)) { done.insert(s); enter(s, ev); }
+    }
+
+    void settle() {
+        for (int i = 0; i < 100; ++i) {
+            auto ch = select(nullptr);
+            if (ch.empty()) return;
+            execute(ch, nullptr);
+        }
+        throw std::runtime_error(spec.component + ": eventless transitions do not settle");
+    }
+
+    void macrostep(const Event* ev) {
+        auto ch = select(ev);
+        if (!ch.empty()) execute(ch, ev);
+        settle();
+        for (auto& [s, c] : children)
+            if (spec.states[s].props) c->setProps(spec.states[s].props(ctx(nullptr)));
+    }
+
+    QJsonArray config() const {
+        QJsonArray cfg;
+        for (int s : atomics()) cfg.append(QString::fromStdString(spec.states[s].name));
+        return cfg;
+    }
+};
+
+// ------------------------------------------------------------------ engine
+
+Engine::Engine(Spec spec) : spec_(std::make_shared<const Spec>(std::move(spec))) {
     begin("start", {}, "init");
-    std::vector<int> nodes;
-    defaultSet(0, nodes);
-    for (int s : nodes) enter(s, nullptr);
-    settle();
+    root_ = std::make_shared<Comp>(*this, *spec_, nullptr, -1, QJsonObject{});
+    root_->start();
     drain();
     end();
 }
 
-std::unique_ptr<Msg> Engine::parse(const std::string& name, const QJsonObject& payload) const {
-    auto it = spec_.messageTypes.find(name);
-    if (it == spec_.messageTypes.end()) return nullptr;
-    std::unique_ptr<Msg> m(it->second->New());
-    fromJson(payload, *m);
-    return m;
+Engine::~Engine() = default;
+
+void Engine::all(Comp& c, std::vector<std::shared_ptr<Comp>>& out) const {
+    out.push_back(c.shared_from_this());
+    auto kids = c.children;
+    for (auto& [s, ch] : kids) all(*ch, out);
 }
 
-QJsonObject Engine::data() const { return toJson(*data_); }
-
-bool Engine::isIn(const std::string& name) const {
-    for (int s : active_) if (spec_.states[s].name == name) return true;
-    return false;
-}
-
-bool Engine::cond(const Cond& c, const Event* ev) const {
-    switch (c.kind) {
-    case Cond::None: return true;
-    case Cond::Fn: return c.fn(*data_, ev ? ev->msg.get() : nullptr);
-    case Cond::In: return active_.count(c.state) > 0;
-    case Cond::All: for (auto& k : c.kids) if (!cond(k, ev)) return false; return true;
-    case Cond::Any: for (auto& k : c.kids) if (cond(k, ev)) return true; return false;
-    case Cond::Not: return !cond(c.kids[0], ev);
-    case Cond::Implies: return !cond(c.kids[0], ev) || cond(c.kids[1], ev);
-    }
-    return false;
-}
-
-void Engine::act(const Action& a, const Event* ev, std::set<std::string>& writes) {
-    const Msg* p = ev ? ev->msg.get() : nullptr;
-    if (a.kind == Action::Fn) {
-        QJsonObject before = toJson(*data_);
-        std::unique_ptr<Msg> out(data_->New());
-        out->CopyFrom(*data_);
-        a.fn(*out, *data_, p);
-        data_ = std::move(out);
-        QJsonObject after = toJson(*data_);
-        for (auto it = after.begin(); it != after.end(); ++it) {
-            if (before.value(it.key()) != it.value()) {
-                writes.insert(it.key().toStdString());
-                QJsonObject c = changed_.value("").toObject();
-                c.insert(it.key(), it.value());
-                changed_.insert("", c);
-            }
-        }
-    } else if (a.kind == Action::Emit) {
-        QJsonObject payload = a.payload ? a.payload(*data_, p) : a.literal;
-        if (auto m = parse(a.port + "." + a.cmd, payload)) payload = toJson(*m);
-        QJsonArray cmds = step_.value("commands").toArray();
-        cmds.append(QJsonObject{{"from", QString::fromStdString(spec_.component)}, {"port", QString::fromStdString(a.port)},
-                                {"cmd", QString::fromStdString(a.cmd)}, {"payload", payload}});
-        step_.insert("commands", cmds);
-    } else {
-        auto e = std::make_unique<Event>();
-        e->name = a.event;
-        e->source = "internal";
-        e->msg = parse(a.event, {});
-        queue_.push_back(std::move(e));
-    }
-}
-
-void Engine::enter(int s, const Event* ev) {
-    active_.insert(s);
-    gen_[s] += 1;
-    std::set<std::string> w;
-    for (auto& a : spec_.states[s].entry) act(a, ev, w);
-    const auto& after = spec_.states[s].after;
-    for (int i = 0; i < (int)after.size(); ++i)
-        timers_.push_back({now_ + after[i].ms, ++seq_, s, i, gen_[s]});
-}
-
-void Engine::exitState(int s, const Event* ev) {
-    std::set<std::string> w;
-    for (auto& a : spec_.states[s].exit) act(a, ev, w);
-    active_.erase(s);
-    gen_[s] += 1;                                      // invalidates its timers
-}
-
-void Engine::defaultSet(int s, std::vector<int>& out) const {
-    out.push_back(s);
-    const State& st = spec_.states[s];
-    if (st.kind == State::Xor) defaultSet(st.initial, out);
-    else if (st.kind == State::And) for (int c : st.children) defaultSet(c, out);
-}
-
-bool Engine::isDesc(int s, int anc) const {
-    for (int p = spec_.states[s].parent; p >= 0; p = spec_.states[p].parent)
-        if (p == anc) return true;
-    return false;
-}
-
-int Engine::domain(int src, int tgt) const {
-    for (int a = spec_.states[src].parent; a >= 0; a = spec_.states[a].parent)
-        if (spec_.states[a].kind == State::Xor && isDesc(tgt, a)) return a;
-    return -1;
-}
-
-std::set<int> Engine::exitSet(int src, const Branch& b) const {
-    std::set<int> out;
-    if (b.target < 0) return out;
-    int dom = domain(src, b.target);
-    for (int s : active_)
-        if ((dom < 0 && s != 0) || (dom >= 0 && isDesc(s, dom))) out.insert(s);
+std::vector<std::shared_ptr<Engine::Comp>> Engine::all() const {
+    std::vector<std::shared_ptr<Comp>> out;
+    all(*root_, out);
     return out;
 }
 
-std::vector<std::pair<int, const Branch*>> Engine::select(const Event* ev) const {
-    std::vector<int> atomics;
-    for (int s : active_) if (spec_.states[s].kind == State::Atomic) atomics.push_back(s);
-    std::sort(atomics.begin(), atomics.end(), [&](int a, int b) { return spec_.states[a].order < spec_.states[b].order; });
-    std::vector<std::pair<int, const Branch*>> chosen;
-    std::set<int> exits;
-    for (int a : atomics) {
-        for (int s = a; s >= 0; s = spec_.states[s].parent) {
-            const State& st = spec_.states[s];
-            std::vector<const Branch*> bs;
-            if (!ev) for (auto& b : st.always) bs.push_back(&b);
-            else if (ev->timerState >= 0) { if (s == ev->timerState) bs.push_back(&st.after[ev->timerIndex]); }
-            else if (auto it = st.on.find(ev->name); it != st.on.end()) for (auto& b : it->second) bs.push_back(&b);
-            const Branch* hit = nullptr;
-            for (auto* b : bs) if (cond(b->cond, ev)) { hit = b; break; }
-            if (hit) {
-                bool dup = std::any_of(chosen.begin(), chosen.end(), [&](auto& c) { return c.second == hit; });
-                if (!dup) {
-                    auto ex = exitSet(s, *hit);
-                    bool clash = std::any_of(ex.begin(), ex.end(), [&](int x) { return exits.count(x); });
-                    if (!clash) { chosen.push_back({s, hit}); exits.insert(ex.begin(), ex.end()); }
-                }
-                break;
-            }
-        }
-    }
-    return chosen;
+QJsonObject Engine::data(const std::string& path) const {
+    for (auto& c : all()) if (c->path == path) return toJson(*c->data);
+    return {};
 }
 
-void Engine::execute(const std::vector<std::pair<int, const Branch*>>& chosen, const Event* ev) {
-    std::set<int> exits;
-    for (auto& [s, b] : chosen) { auto e = exitSet(s, *b); exits.insert(e.begin(), e.end()); }
-    std::vector<int> ex(exits.begin(), exits.end());
-    std::sort(ex.begin(), ex.end(), [&](int a, int b) {
-        auto &A = spec_.states[a], &B = spec_.states[b];
-        return A.depth != B.depth ? A.depth > B.depth : A.order > B.order; });
-    for (int s : ex) exitState(s, ev);
-    std::set<std::string> all;
-    QJsonArray fired = step_.value("fired").toArray();
-    for (auto& [s, b] : chosen) {
-        std::set<std::string> w;
-        for (auto& a : b->actions) act(a, ev, w);
-        for (auto& f : w) if (all.count(f)) throw std::runtime_error(spec_.component + ": two transitions in one step wrote " + f);
-        all.insert(w.begin(), w.end());
-        fired.append(QString::fromStdString(spec_.states[s].name + " -> " +
-                     (b->target >= 0 ? spec_.states[b->target].name : std::string("(internal)"))));
-    }
-    step_.insert("fired", fired);
-    std::vector<int> enterList;
-    for (auto& [s, b] : chosen) {
-        if (b->target < 0) continue;
-        int dom = domain(s, b->target);
-        std::vector<int> path{b->target};
-        for (int a = spec_.states[b->target].parent; a >= 0 && a != dom; a = spec_.states[a].parent) path.insert(path.begin(), a);
-        if (dom < 0) path.erase(std::remove(path.begin(), path.end(), 0), path.end());
-        for (size_t i = 0; i + 1 < path.size(); ++i) {
-            enterList.push_back(path[i]);
-            if (spec_.states[path[i]].kind == State::And)
-                for (int c : spec_.states[path[i]].children)
-                    if (std::find(path.begin(), path.end(), c) == path.end()) defaultSet(c, enterList);
-        }
-        defaultSet(b->target, enterList);
-    }
-    std::sort(enterList.begin(), enterList.end(), [&](int a, int b) {
-        auto &A = spec_.states[a], &B = spec_.states[b];
-        return A.depth != B.depth ? A.depth < B.depth : A.order < B.order; });
-    std::set<int> done;
-    for (int s : enterList)
-        if (!active_.count(s) && !done.count(s)) { done.insert(s); enter(s, ev); }
-}
+bool Engine::isIn(const std::string& ref) const { return root_->isIn(ref); }
 
-void Engine::settle() {
-    for (int i = 0; i < 100; ++i) {
-        auto ch = select(nullptr);
-        if (ch.empty()) return;
-        execute(ch, nullptr);
-    }
-    throw std::runtime_error("eventless transitions do not settle");
-}
-
-void Engine::macrostep(const Event* ev) {
-    auto ch = select(ev);
-    if (!ch.empty()) execute(ch, ev);
-    settle();
-}
-
-void Engine::drain() {
-    for (int i = 0; i < 1000 && !queue_.empty(); ++i) {
-        auto e = std::move(queue_.front());
-        queue_.erase(queue_.begin());
-        macrostep(e.get());
+void Engine::deliver(Comp& c, const std::string& name, const QJsonObject& payload, const std::string& source, bool& hit) {
+    auto self = c.shared_from_this();          // keep alive while its children react
+    auto kids = c.children;
+    for (auto& [s, ch] : kids) deliver(*ch, name, payload, source, hit);
+    if (c.alive && c.accepts(name)) {
+        hit = true;
+        auto e = c.event(name, payload, source);
+        c.macrostep(e.get());
     }
 }
 
 void Engine::send(const std::string& name, const QJsonObject& payload, const std::string& source) {
     begin(name, payload, source);
-    if (spec_.accepted.count(name)) {
-        Event e;
-        e.name = name;
-        e.source = source;
-        e.msg = parse(name, payload);
-        macrostep(&e);
-    } else {
-        step_.insert("ignored", true);
-    }
+    bool hit = false;
+    deliver(*root_, name, payload, source, hit);
+    if (!hit) step_.insert("ignored", true);
     drain();
     end();
+}
+
+void Engine::sendTo(const std::string& target, const std::string& name, const QJsonObject& payload, const std::string& source) {
+    begin(name, payload, source);
+    bool hit = false;
+    for (auto& c : all())
+        if (c->path == target) {
+            if (c->alive && c->accepts(name)) {
+                hit = true;
+                auto e = c->event(name, payload, source);
+                c->macrostep(e.get());
+            }
+            break;
+        }
+    if (!hit) step_.insert("ignored", true);
+    drain();
+    end();
+}
+
+void Engine::drain() {
+    for (int i = 0; i < 1000; ++i) {
+        std::shared_ptr<Comp> c;
+        for (auto& x : all()) if (!x->queue.empty()) { c = x; break; }
+        if (!c) return;
+        auto e = std::move(c->queue.front());
+        c->queue.pop_front();
+        c->macrostep(e.get());
+    }
+    throw std::runtime_error("internal events do not settle");
 }
 
 void Engine::advance(int ms) {
@@ -258,14 +469,15 @@ void Engine::advance(int ms) {
         Timer t = *it;
         timers_.erase(it);
         now_ = t.due;
-        if (active_.count(t.state) && gen_[t.state] == t.gen) {
-            begin("after " + spec_.states[t.state].name, {}, "timer");
+        auto c = t.comp.lock();
+        if (c && c->alive && c->active.count(t.state) && c->gen[t.state] == t.gen) {
+            begin("after " + c->spec.states[t.state].name, {}, "timer");
             Event e;
-            e.name = "after:" + spec_.states[t.state].name;
+            e.name = "after:" + c->spec.states[t.state].name;
             e.source = "timer";
             e.timerState = t.state;
             e.timerIndex = t.index;
-            macrostep(&e);
+            c->macrostep(&e);
             drain();
             end();
         }
@@ -273,18 +485,26 @@ void Engine::advance(int ms) {
     now_ = target;
 }
 
-QJsonObject Engine::viewModel() {
-    QJsonObject state, enabled;
-    for (auto& s : spec_.states) state.insert(QString::fromStdString(s.name), false);
-    for (int s : active_) state.insert(QString::fromStdString(spec_.states[s].name), true);
-    for (auto& e : spec_.viewEvents) {
-        Event ev;
-        ev.name = e;
-        ev.msg = parse(e, {});
-        enabled.insert(QString::fromStdString(e), !select(&ev).empty());
+QJsonObject Engine::vmOf(Comp& c) {
+    QJsonObject state, enabled, children;
+    for (auto& s : c.spec.states) state.insert(QString::fromStdString(s.name), false);
+    for (int s : c.active) state.insert(QString::fromStdString(c.spec.states[s].name), true);
+    for (auto& e : c.spec.viewEvents) {
+        bool on = true;                        // a guard that needs payload fields: leave it to the transition
+        try {
+            Event ev;
+            ev.name = e;
+            ev.msg = c.parse(e, {});
+            on = !c.select(&ev).empty();
+        } catch (const std::exception&) {}
+        enabled.insert(QString::fromStdString(e), on);
     }
-    return {{"data", toJson(*data_)}, {"props", QJsonObject{}}, {"state", state}, {"enabled", enabled}};
+    for (auto& [s, ch] : c.children) children.insert(QString::fromStdString(c.spec.states[s].name), vmOf(*ch));
+    return {{"data", toJson(*c.data)}, {"props", c.props ? toJson(*c.props) : QJsonObject{}},
+            {"state", state}, {"enabled", enabled}, {"children", children}};
 }
+
+QJsonObject Engine::viewModel() { return vmOf(*root_); }
 
 void Engine::begin(const std::string& name, const QJsonObject& payload, const std::string& source) {
     step_ = QJsonObject{{"step", (int)trace_.size()}, {"t", (double)now_}, {"event", QString::fromStdString(name)},
@@ -295,14 +515,11 @@ void Engine::begin(const std::string& name, const QJsonObject& payload, const st
 
 void Engine::end() {
     step_.insert("changed", changed_);
-    std::vector<int> atomics;
-    for (int s : active_) if (spec_.states[s].kind == State::Atomic) atomics.push_back(s);
-    std::sort(atomics.begin(), atomics.end(), [&](int a, int b) { return spec_.states[a].order < spec_.states[b].order; });
-    QJsonArray cfg;
-    for (int s : atomics) cfg.append(QString::fromStdString(spec_.states[s].name));
-    step_.insert("config", QJsonObject{{"", cfg}});
+    QJsonObject cfg;
+    for (auto& c : all()) cfg.insert(QString::fromStdString(c->path), c->config());
+    step_.insert("config", cfg);
     QJsonArray bad;
-    for (auto& [name, c] : spec_.invariants) if (!cond(c, nullptr)) bad.append(QString::fromStdString(name));
+    for (auto& [name, c] : spec_->invariants) if (!root_->cond(c, nullptr)) bad.append(QString::fromStdString(name));
     if (!bad.isEmpty()) step_.insert("violations", bad);
     trace_.push_back(step_);
 }

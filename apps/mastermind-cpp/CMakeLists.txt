@@ -39,7 +39,8 @@ qt_add_executable(mastermind_app
     ${RCM_HOST}/host.cpp
     ${RCM_HOST}/host.hpp
     ${PROTO_SRCS})
-# The view is compiled in as a resource (WebAssembly has no file system): loaded as qrc:/Main.qml.
+# The views are compiled in as resources (WebAssembly has no file system): loaded as qrc:/Main.qml;
+# the views of nested components sit next to it, so Main.qml finds them as types.
 qt_add_resources(mastermind_app view PREFIX / FILES Main.qml)
 target_include_directories(mastermind_app PRIVATE ${RCM_HOST} ${CMAKE_CURRENT_BINARY_DIR} generated)
 target_link_libraries(mastermind_app PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml protobuf::libprotobuf)

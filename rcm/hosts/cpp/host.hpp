@@ -35,6 +35,6 @@ private:
 };
 
 // Runs the app. argv: [--replay SCRIPT.json --trace-out OUT.jsonl --clickmap FILE [--shots N:PNG,...]]
-int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlPath);
+int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlUrl);
 
 }  // namespace rcm

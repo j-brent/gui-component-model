@@ -2,6 +2,8 @@
 
 `python3 -m rcm gen-cpp specs/mastermind/mastermind.yaml neutral apps/mastermind-cpp` writes a CMake project. Build it with `cmake -S apps/mastermind-cpp -B build && cmake --build build`. It needs Qt 6 Quick and protobuf; it was tested with Qt 6.4 and protobuf 3.21.
 
+**Play it in the browser: [mastermind-cpp/mastermind_app.html](mastermind-cpp/mastermind_app.html).** The same generated project, compiled to WebAssembly with Qt 6.8.3 for WebAssembly and Emscripten 3.1.56 by `.github/workflows/pages.yml`. Two things differ from the desktop build: `Main.qml` is compiled in as a Qt resource, because the browser has no file system, and on WebAssembly libprotobuf 3.21 is built from source, while the host's `protoc` 3.21 generates the C++ classes.
+
 ![C++ app, draft complete](docs/screens/mastermind-cpp-complete.png) ![C++ app, solved](docs/screens/mastermind-cpp-won.png)
 
 *The same generated `Main.qml` as the Python app, byte for byte, here driven from C++.*

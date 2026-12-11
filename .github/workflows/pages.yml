@@ -1,0 +1,101 @@
+# Builds the generated C++/QML Mastermind app for WebAssembly and publishes it on GitHub Pages
+# together with the explainer (index.html and the files it fetches).
+# Site layout: the repository files at the root, the app under /mastermind-cpp/.
+name: Pages
+
+on:
+  push:
+    branches: [main, wasm-pages]   # wasm-pages: build only, no deploy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: 6.8.3        # Qt for WebAssembly release
+  EMSDK_VERSION: 3.1.56    # the Emscripten version Qt 6.8 is built with
+  # protoc comes from Ubuntu 24.04 (3.21.12); the CMake project builds libprotobuf v21.12 (= 3.21.12) for wasm.
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host tools (protoc 3.21, ninja)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends protobuf-compiler ninja-build
+          protoc --version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python packages (generator, Qt installer)
+        run: pip install pyyaml "protobuf>=5.26" grpcio-tools cel-expr-python aqtinstall
+
+      - name: Cache Qt and emsdk
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/qt
+            ${{ runner.temp }}/emsdk
+          key: qt-${{ env.QT_VERSION }}-emsdk-${{ env.EMSDK_VERSION }}
+
+      - name: Install Qt for WebAssembly and the desktop host tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: aqt install-qt all_os wasm $QT_VERSION wasm_singlethread --autodesktop -O "$RUNNER_TEMP/qt"
+
+      - name: Install emsdk
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install $EMSDK_VERSION
+          "$RUNNER_TEMP/emsdk/emsdk" activate $EMSDK_VERSION
+
+      - name: Regenerate apps/mastermind-cpp
+        run: |
+          python3 -m rcm gen-cpp specs/mastermind/mastermind.yaml neutral apps/mastermind-cpp
+          git diff --stat -- apps/mastermind-cpp
+
+      - name: Build for WebAssembly
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          # the all_os archive ships qt-cmake without the executable bit
+          bash "$RUNNER_TEMP/qt/$QT_VERSION/wasm_singlethread/bin/qt-cmake" \
+            -S apps/mastermind-cpp -B "$RUNNER_TEMP/wasm" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$RUNNER_TEMP/qt/$QT_VERSION/gcc_64"
+          cmake --build "$RUNNER_TEMP/wasm"
+
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/mastermind-cpp
+          rsync -a --exclude .git --exclude .github --exclude _site ./ _site/
+          for f in mastermind_app.html mastermind_app.js mastermind_app.wasm qtloader.js qtlogo.svg; do
+            cp "$RUNNER_TEMP/wasm/$f" _site/mastermind-cpp/
+          done
+          ls -la _site _site/mastermind-cpp
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

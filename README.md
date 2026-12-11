@@ -18,3 +18,4 @@ Conformance through the UI: `python3 apps/mastermind-qml/main.py --replay specs/
 
 C++ app: `python3 -m rcm gen-cpp specs/mastermind/mastermind.yaml neutral apps/mastermind-cpp`, `cmake -S apps/mastermind-cpp -B build && cmake --build build`, then `./build/mastermind_app`.
 C++ conformance: `python3 tests/test_cpp_target.py build`.
+C++ app in the browser: `.github/workflows/pages.yml` builds the same project with Qt 6.8.3 for WebAssembly (`qt-cmake` from `wasm_singlethread`, Emscripten 3.1.56) and publishes it on GitHub Pages under `mastermind-cpp/mastermind_app.html`, next to this explainer.

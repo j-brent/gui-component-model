@@ -4,12 +4,34 @@ project(mastermind_app LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Quick Gui Qml)
-find_package(Protobuf REQUIRED)
+
+# Protobuf: libprotobuf for the target, protoc (3.21) for the host.
+if(EMSCRIPTEN)
+    # WebAssembly: no system libprotobuf, so build it from source, matching the host protoc.
+    include(FetchContent)
+    set(protobuf_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(protobuf_BUILD_PROTOC_BINARIES OFF CACHE BOOL "" FORCE)
+    set(protobuf_WITH_ZLIB OFF CACHE BOOL "" FORCE)
+    set(protobuf_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(protobuf
+        URL https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-cpp-3.21.12.tar.gz)
+    FetchContent_MakeAvailable(protobuf)
+    find_program(PROTOC protoc REQUIRED)
+else()
+    find_package(Protobuf REQUIRED)
+    set(PROTOC protobuf::protoc)
+endif()
 
 set(RCM_HOST ${CMAKE_CURRENT_SOURCE_DIR}/../../rcm/hosts/cpp)
-protobuf_generate_cpp(PROTO_SRCS PROTO_HDRS ${CMAKE_CURRENT_SOURCE_DIR}/../../specs/mastermind/mastermind.proto)
+set(PROTO ${CMAKE_CURRENT_SOURCE_DIR}/../../specs/mastermind/mastermind.proto)
+get_filename_component(PROTO_DIR ${PROTO} DIRECTORY)
+get_filename_component(PROTO_NAME ${PROTO} NAME_WE)
+set(PROTO_SRCS ${CMAKE_CURRENT_BINARY_DIR}/${PROTO_NAME}.pb.cc ${CMAKE_CURRENT_BINARY_DIR}/${PROTO_NAME}.pb.h)
+add_custom_command(OUTPUT ${PROTO_SRCS}
+    COMMAND ${PROTOC} --cpp_out=${CMAKE_CURRENT_BINARY_DIR} -I ${PROTO_DIR} ${PROTO}
+    DEPENDS ${PROTO})
 
-add_executable(mastermind_app
+qt_add_executable(mastermind_app
     main.cpp
     generated/mastermind_spec.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../specs/mastermind/native/mastermind.cpp
@@ -17,6 +39,7 @@ add_executable(mastermind_app
     ${RCM_HOST}/host.cpp
     ${RCM_HOST}/host.hpp
     ${PROTO_SRCS})
+# The view is compiled in as a resource (WebAssembly has no file system): loaded as qrc:/Main.qml.
+qt_add_resources(mastermind_app view PREFIX / FILES Main.qml)
 target_include_directories(mastermind_app PRIVATE ${RCM_HOST} ${CMAKE_CURRENT_BINARY_DIR} generated)
 target_link_libraries(mastermind_app PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml protobuf::libprotobuf)
-target_compile_definitions(mastermind_app PRIVATE RCM_QML_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Main.qml")

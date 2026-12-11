@@ -18,5 +18,5 @@ int main(int argc, char** argv) {
         }
         return out;
     };
-    return rcm::runApp(argc, argv, mastermind::build_spec(), adapters, RCM_QML_PATH);
+    return rcm::runApp(argc, argv, mastermind::build_spec(), adapters, "qrc:/Main.qml");
 }

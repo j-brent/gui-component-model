@@ -10,6 +10,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QUrl>
 #include <iostream>
 
 namespace rcm {
@@ -55,31 +56,41 @@ static QJsonDocument readJson(const QString& path) {
     return QJsonDocument::fromJson(f.readAll());
 }
 
-int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlPath) {
-    QGuiApplication app(argc, argv);
+// Qt for WebAssembly: app.exec() returns at once and the browser keeps running the event loop
+// after main() has returned, so everything the live UI uses must outlive this function.
+// KEEP declares such an object: on the heap (never freed) there, on the stack elsewhere.
+#ifdef __EMSCRIPTEN__
+#define KEEP(T, name, ...) T& name = *new T{__VA_ARGS__}
+#else
+#define KEEP(T, name, ...) T name{__VA_ARGS__}
+#endif
+
+int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adapters, const QString& qmlUrl) {
+    static int appArgc = argc;                  // QGuiApplication keeps a reference to argc
+    KEEP(QGuiApplication, app, appArgc, argv);
     QMap<QString, QString> args;
     for (int i = 1; i + 1 < argc; i += 2) args[argv[i]] = argv[i + 1];
     bool replaying = args.contains("--replay");
-    Engine engine(std::move(spec));
-    Bridge bridge(engine, adapters, !replaying);
-    QQmlApplicationEngine qml;
+    KEEP(Engine, engine, std::move(spec));
+    KEEP(Bridge, bridge, engine, adapters, !replaying);
+    KEEP(QQmlApplicationEngine, qml);
     qml.rootContext()->setContextProperty("bridge", &bridge);
-    qml.load(qmlPath);
+    qml.load(QUrl(qmlUrl));
     if (qml.rootObjects().isEmpty()) { std::cerr << "QML failed to load\n"; return 2; }
     auto* win = qobject_cast<QQuickWindow*>(qml.rootObjects().first());
     bridge.after();
     if (!replaying) {
-        QElapsedTimer clock; clock.start();
-        long long last = 0;
-        QTimer timer;
-        QObject::connect(&timer, &QTimer::timeout, [&] {
+        KEEP(QElapsedTimer, clock);
+        clock.start();
+        KEEP(QTimer, timer);
+        QObject::connect(&timer, &QTimer::timeout, [&bridge, &clock, last = 0LL]() mutable {
             long long now = clock.elapsed();
             if (now > last) { bridge.advance(int(now - last)); last = now; }
         });
         timer.start(50);
         if (args.contains("--live-for")) {          // smoke test: run live, then report and quit
-            QTimer::singleShot(args["--live-for"].toInt(), [&] {
-                if (args.contains("--screenshot")) win->grabWindow().save(args["--screenshot"]);
+            QTimer::singleShot(args["--live-for"].toInt(), [&app, &engine, win, shot = args.value("--screenshot")] {
+                if (!shot.isEmpty()) win->grabWindow().save(shot);
                 QJsonObject vm = engine.viewModel();
                 std::cout << QJsonDocument(vm).toJson(QJsonDocument::Compact).toStdString() << "\n";
                 app.quit();

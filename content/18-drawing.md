@@ -2,7 +2,9 @@
 
 ![Drawing an ellipse](docs/screens/drawing-qml-sizing.png) ![Moving the ellipse](docs/screens/drawing-qml-moving.png) ![Overlapping shapes](docs/screens/drawing-qml-z-order.png)
 
-*Python + QML replays of the golden scripts: an ellipse being dragged out (grey outline: the draft); the ellipse being moved (blue outline: selected; the buttons wait while the pointer is down); the selected ellipse lies under the rectangle after To back.*
+![Rust + egui, the same moment](docs/screens/drawing-egui-z-order.png)
+
+*Python + QML replays of the golden scripts: an ellipse being dragged out (grey outline: the draft); the ellipse being moved (blue outline: selected; the buttons wait while the pointer is down); the selected ellipse lies under the rectangle after To back. Last: the Rust + egui app at the same step of `z-order`.*
 
 The sixth app is a small Inkscape: rectangles and ellipses on a canvas. You choose a tool, drag out a shape, click a shape to select it, drag it to move it, recolour it, delete it, put it on top or at the bottom, and undo or redo every change. `specs/drawing/drawing.yaml` is the spec. The sketch in `content/examples/drawing.json` said it "fits well", because tools as modes is the textbook use of statecharts. It does fit. The work was in the view: no view component could draw shapes or report the pointer.
 
@@ -28,7 +30,7 @@ Drawing                      Paint, Delete, Raise, Lower, Undo, Redo, DrawTool  
 | `drafts` | The shape being drawn: one item while `Sizing`, none otherwise |
 | `undo`, `redo` | Stacks of whole scenes |
 
-All 33 functions are CEL; no target needed a native body. Hit testing is a CEL guard: the point is inside the box of a rectangle, or inside the curve of an ellipse (`(2x − 2x₀ − w)² h² + (2y − 2y₀ − h)² w² ≤ w² h²`, in integers). The topmost hit is the last item of `shapes.filter(…)`.
+All 30 functions are CEL; no target needed a native body. Hit testing is a CEL guard: the point is inside the box of a rectangle, or inside the curve of an ellipse (`(2x − 2x₀ − w)² h² + (2y − 2y₀ − h)² w² ≤ w² h²`, in integers). The topmost hit is the last item of `shapes.filter(…)`.
 
 ## What it took
 
@@ -36,6 +38,7 @@ All 33 functions are CEL; no target needed a native body. Hit testing is a CEL g
 |---|---|
 | Shapes at positions, and the pointer | **A new built-in view component, `Canvas`.** It draws a list of positioned rectangles and ellipses, bottom to top, and sends the pointer as three events: `press`, `move` (only while the pointer is down) and `release`, each with the payload `{x, y}` in canvas pixels. QML, egui and the view check implement it. |
 | Driving the canvas in a replay | A canvas appears in the click map with the context `"pointer"`. The Python and C++ hosts set its `poke` property, which calls the same `pointer(phase, x, y)` function the mouse calls. The Rust replay sends the step's payload, as it does for a button in a list template. |
+| A drag in a scrolling window | The QML window is a `ScrollView`, and it took the drag away from the canvas after a few pixels: the canvas never saw the release. The replays could not show this, because they call the canvas directly. Pressing and dragging with real mouse events (`QTest`) found it. The canvas's `MouseArea` now keeps its drag (`preventStealing`), and a lost drag still sends `release`. |
 | Whole numbers from QML | JavaScript has only doubles, so the canvas's `Math.round(x)` arrived in Python as `60.0`. The Python host now turns a whole-number double from QML into an int. |
 | Undo without list slicing | CEL has no slicing, so each stack entry carries its place `n`; popping is `filter(u, u.n < size(undo))`. An invariant checks the numbering. |
 
@@ -64,7 +67,7 @@ The `Canvas` in the neutral view:
 | `undo-redo` (33) | same trace | same trace | same trace |
 | `gestures` (18) | same trace | same trace | same trace |
 
-The six scripts enter every state and fire every transition. They cover a click that wobbles less than 3 px (still a click), a draft too small to keep, a drag right to left, a click in the corner of an ellipse's box (it hits the shape below), a new change after an undo (the redo stack is forgotten), and commands sent while the pointer is down (nothing fires, and their buttons are disabled). Five invariants are checked after every step, for example "a draft exists exactly while `Sizing`" and "the selected id is 0 or a shape in the scene".
+The six scripts enter every state and fire every transition. They cover a click that wobbles less than 3 px (still a click), a draft too small to keep, a drag right to left, a click in the corner of an ellipse's box (it hits the shape below), a new change after an undo (the redo stack is forgotten), and commands sent while the pointer is down (nothing fires, and their buttons are disabled). Five new rule checks in `tests/test_rules.py` cover the view check of a Canvas (a binding the items do not have, an unknown shape key, an event without `x` and `y`). Five invariants are checked after every step, for example "a draft exists exactly while `Sizing`" and "the selected id is 0 or a shape in the scene".
 
 ## Decisions I made
 

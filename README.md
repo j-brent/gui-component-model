@@ -14,6 +14,7 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `specs/<name>/views/components/` – user-defined view components; `content/08-views.md` and `08b-view-components.md` explain both
 - `tools/regen.sh` – regenerates every contract, expanded view, app and replay frame from the specs
 - `rcm/nest.py` – `python3 -m rcm nest SPEC` nests a flat statechart and checks that the traces stay the same; rules and criteria in `content/22-flat-to-nested.md`
+- `rcm/classify.py` – `python3 -m rcm classify SPEC` finds a component's modes and the structure its behaviour forces, with witnesses replayed from the scripts; the theorems are in `content/23-structure.md`
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all` and `python3 tests/test_rules.py`.
 

@@ -1,0 +1,6 @@
+# A witness that the editor is not flat (content/23-structure.md): the 1 s typing timer keeps running
+# while the find bar opens in the other region, and still ends the burst on time.
+- {view: Edit, with: {text: "H"}}
+- advance: 300
+- view: OpenFind
+- advance: 1000

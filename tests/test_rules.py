@@ -301,4 +301,36 @@ finally:
     for t in tmp:
         t.unlink(missing_ok=True)
 
+# 10. Classifying a component (rcm/classify.py, content/23-structure.md).
+from rcm.classify import classify  # noqa: E402
+
+C = F / "classify"
+r = classify(ROOT / "specs/blackjack/blackjack.yaml", sorted((ROOT / "specs/blackjack/scripts").glob("*.yaml")))
+check("classify: Blackjack has 4 modes over 5 configurations; WaitingForDeal and RoundOver are one mode",
+      (r["modes"], r["configurations"]) == (4, 5) and r["merges"][0][2] == ["RoundOver", "WaitingForDeal"])
+check("classify: Blackjack shows no span and no cross", not r["spans"] and not r["crosses"])
+r = classify(fw, [fws])
+check("classify: in the flat watch every timer restarts with its leaf, so there is no span", not r["spans"])
+tmp = []
+try:
+    out, _, _, _ = nest(load_yaml(fw.read_text()))
+    tmp.append(nested_file(fw, out, "classify"))
+    rn = classify(tmp[-1], [fws])
+    check("classify: nesting changes neither the modes nor the witnesses",
+          (rn["modes"], rn["configurations"], rn["spans"]) == (r["modes"], r["configurations"], r["spans"]))
+finally:
+    for t_ in tmp:
+        t_.unlink(missing_ok=True)
+r = classify(fl, [fls])
+check("classify: a group timer with no moves between its members is no span", not r["spans"])
+r = classify(ROOT / "specs/editor/editor.yaml", [C / "editor-span.yaml"])
+check("classify: the editor's typing timer outlives opening the find bar: not flat",
+      ("", "Typing", 0) in r["spans"] and not r["crosses"])
+r = classify(ROOT / "specs/mail/mail.yaml", [C / "mail-cross.yaml"])
+check("classify: Retry and Refresh cancel the mail client's two timers either way round: a cross",
+      (("", "Failed", 0), ("", "Fresh", 0)) in r["crosses"])
+r = classify(ROOT / "specs/hmi/hmi.yaml", sorted((ROOT / "specs/hmi/scripts").glob("*.yaml")))
+check("classify: the HMI's login timer outlives signing in (a span), and its 22 configurations are 22 modes",
+      ("", "Login", 0) in r["spans"] and r["modes"] == r["configurations"] == 22)
+
 sys.exit(0 if ok else 1)

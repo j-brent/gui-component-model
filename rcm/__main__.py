@@ -21,6 +21,9 @@
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
+  python -m rcm classify SPEC.yaml [SCRIPT.yaml ...] [--json]
+                                                    modes, and the structure the behaviour forces
+                                                    (content/23-structure.md)
 """
 import json
 import sys
@@ -90,6 +93,9 @@ def verify(spec, script, golden, update=False):
 
 def main(argv):
     cmd, *args = argv or ["all"]
+    if cmd == "classify":
+        from .classify import main as classify_main
+        return classify_main(args)
     if cmd == "nest":
         from .nest import main as nest_main
         return nest_main(args)

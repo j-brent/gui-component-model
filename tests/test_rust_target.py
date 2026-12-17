@@ -3,7 +3,7 @@ button table, compare its trace with the golden trace (as JSON values, so number
 not matter).
 
 Run: python3 tests/test_rust_target.py [APP ...] [--binary PATH] [--shots]
-  APP: mastermind (the default), hmi, blackjack, watch, kitchen, or all. Each app is apps/<APP>-egui, built first with
+  APP: mastermind (the default), hmi, blackjack, watch, kitchen, platformer, or all. Each app is apps/<APP>-egui, built first with
   `cargo build --release` in that directory; --binary overrides the binary (one app only).
 
 --shots also retakes docs/screens/mastermind-egui-*.png: the app plays a prefix of a script
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from rcm.runtime import load_yaml  # noqa: E402
 
-APPS = ["mastermind", "hmi", "blackjack", "watch", "kitchen"]
+APPS = ["mastermind", "hmi", "blackjack", "watch", "kitchen", "platformer"]
 
 argv = sys.argv[1:]
 binary = None

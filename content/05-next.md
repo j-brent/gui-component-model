@@ -73,9 +73,12 @@
 # Done in round thirteen: the remaining programs
 
 1. **The image app** (chapter *Latest wins: an image app*): a worker on a port with in-flight state, cancel and latest wins, before/after compare and export, on all three targets and on the Pages site, with a simulated file dialog, disk and worker. No engine changes were needed.
+2. **The text editor** (chapter *The text editor*) on all three targets and on the Pages site, with a simulated file store that can fail or hang. Listing, loading and saving each wait in a state of their own, give up after 5 s, and do not accept an answer meant for another request.
+3. **`TextField`**, a built-in view component for text input: the opaque leaf of the coverage chapter, in QML, egui and every replay.
+4. **A `gen-cpp` fix**: CEL values are copied, so `list.filter(…)[0].field` no longer reads a dead temporary.
 
 # Next steps
 
 1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*).
-2. The remaining programs as specs on all targets: text editor, drawing app, platformer, mail client.
+2. The remaining programs as specs on all targets: drawing app, platformer, mail client.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

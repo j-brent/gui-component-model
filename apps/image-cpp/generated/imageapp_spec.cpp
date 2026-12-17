@@ -9,24 +9,24 @@ namespace imageapp::fn {
 void setSource(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Picture>(c_.ev);
-    const auto& v1 = ev;
-    const auto& v2 = std::string("");
+    const auto v1 = ev;
+    const auto v2 = std::string("");
     *out.mutable_source() = v1;
     out.set_error(v2);
 }
 void openError(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Failure>(c_.ev);
-    const auto& v1 = ev.reason();
+    const auto v1 = ev.reason();
     out.set_error(v1);
 }
 void close(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v3 = int64_t(0);
-    const auto& v4 = std::string("");
-    const auto& v5 = std::string("");
-    const auto& v6 = std::string("");
+    const auto v3 = int64_t(0);
+    const auto v4 = std::string("");
+    const auto v5 = std::string("");
+    const auto v6 = std::string("");
     out.clear_source();
     out.clear_result();
     out.set_progress(v3);
@@ -42,7 +42,7 @@ void choose(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Choose>(c_.ev);
-    const auto& v6 = [&] { ::imageapp::Params m1; const auto& v2 = int64_t(ev.filter()); const auto& v3 = int64_t(d.params().radius()); const auto& v4 = int64_t(d.params().amount()); const auto& v5 = int64_t(d.params().level()); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
+    const auto v6 = [&] { ::imageapp::Params m1; const auto v2 = int64_t(ev.filter()); const auto v3 = int64_t(d.params().radius()); const auto v4 = int64_t(d.params().amount()); const auto v5 = int64_t(d.params().level()); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
     *out.mutable_params() = v6;
 }
 bool canMore(const rcm::Ctx& c_) {
@@ -56,29 +56,29 @@ bool canLess(const rcm::Ctx& c_) {
 void more(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v6 = [&] { ::imageapp::Params m1; const auto& v2 = int64_t(d.params().filter()); const auto& v3 = (int64_t(d.params().radius()) + ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(1) : int64_t(0))); const auto& v4 = (int64_t(d.params().amount()) + ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(25) : int64_t(0))); const auto& v5 = (int64_t(d.params().level()) + ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(16) : int64_t(0))); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
+    const auto v6 = [&] { ::imageapp::Params m1; const auto v2 = int64_t(d.params().filter()); const auto v3 = (int64_t(d.params().radius()) + ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(1) : int64_t(0))); const auto v4 = (int64_t(d.params().amount()) + ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(25) : int64_t(0))); const auto v5 = (int64_t(d.params().level()) + ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(16) : int64_t(0))); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
     *out.mutable_params() = v6;
 }
 void less(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v6 = [&] { ::imageapp::Params m1; const auto& v2 = int64_t(d.params().filter()); const auto& v3 = (int64_t(d.params().radius()) - ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(1) : int64_t(0))); const auto& v4 = (int64_t(d.params().amount()) - ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(25) : int64_t(0))); const auto& v5 = (int64_t(d.params().level()) - ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(16) : int64_t(0))); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
+    const auto v6 = [&] { ::imageapp::Params m1; const auto v2 = int64_t(d.params().filter()); const auto v3 = (int64_t(d.params().radius()) - ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(1) : int64_t(0))); const auto v4 = (int64_t(d.params().amount()) - ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(25) : int64_t(0))); const auto v5 = (int64_t(d.params().level()) - ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(16) : int64_t(0))); m1.set_filter(static_cast<::imageapp::Filter>(v2)); m1.set_radius(v3); m1.set_amount(v4); m1.set_level(v5); return m1; }();
     *out.mutable_params() = v6;
 }
 void request(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = (int64_t(d.latest()) + int64_t(1));
-    const auto& v2 = int64_t(0);
+    const auto v1 = (int64_t(d.latest()) + int64_t(1));
+    const auto v2 = int64_t(0);
     out.set_latest(v1);
     out.set_progress(v2);
 }
 QJsonObject job(const rcm::Ctx& c_) {
     ::imageapp::Job out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = int64_t(d.latest());
-    const auto& v2 = int64_t(d.source().handle());
-    const auto& v3 = d.params();
+    const auto v1 = int64_t(d.latest());
+    const auto v2 = int64_t(d.source().handle());
+    const auto v3 = d.params();
     out.set_id(v1);
     out.set_source(v2);
     *out.mutable_params() = v3;
@@ -87,7 +87,7 @@ QJsonObject job(const rcm::Ctx& c_) {
 QJsonObject latestRef(const rcm::Ctx& c_) {
     ::imageapp::JobRef out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = int64_t(d.latest());
+    const auto v1 = int64_t(d.latest());
     out.set_id(v1);
     return rcm::toJson(out);
 }
@@ -109,56 +109,56 @@ bool failureOfLatest(const rcm::Ctx& c_) {
 void setProgress(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Progress>(c_.ev);
-    const auto& v1 = int64_t(ev.percent());
+    const auto v1 = int64_t(ev.percent());
     out.set_progress(v1);
 }
 void accept(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Rendered>(c_.ev);
-    const auto& v4 = [&] { ::imageapp::Edited m1; const auto& v2 = int64_t(ev.handle()); const auto& v3 = d.params(); m1.set_handle(v2); *m1.mutable_params() = v3; return m1; }();
-    const auto& v5 = int64_t(100);
+    const auto v4 = [&] { ::imageapp::Edited m1; const auto v2 = int64_t(ev.handle()); const auto v3 = d.params(); m1.set_handle(v2); *m1.mutable_params() = v3; return m1; }();
+    const auto v5 = int64_t(100);
     *out.mutable_result() = v4;
     out.set_progress(v5);
 }
 void jobError(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::JobFailed>(c_.ev);
-    const auto& v1 = ev.reason();
+    const auto v1 = ev.reason();
     out.set_error(v1);
 }
 void drop(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = (int64_t(d.dropped()) + int64_t(1));
+    const auto v1 = (int64_t(d.dropped()) + int64_t(1));
     out.set_dropped(v1);
 }
 QJsonObject saveReq(const rcm::Ctx& c_) {
     ::imageapp::Save out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = int64_t(d.result().handle());
+    const auto v1 = int64_t(d.result().handle());
     out.set_handle(v1);
     return rcm::toJson(out);
 }
 void setSaved(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Saved>(c_.ev);
-    const auto& v1 = ev.name();
-    const auto& v2 = std::string("");
+    const auto v1 = ev.name();
+    const auto v2 = std::string("");
     out.set_saved_as(v1);
     out.set_save_error(v2);
 }
 void saveError(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Failure>(c_.ev);
-    const auto& v1 = ev.reason();
+    const auto v1 = ev.reason();
     out.set_save_error(v1);
 }
 QJsonObject panel(const rcm::Ctx& c_) {
     ::imageapp::Panel out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
-    const auto& v1 = ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(d.params().radius()) : ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(d.params().amount()) : ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(d.params().level()) : int64_t(0))));
-    const auto& v2 = ((int64_t(d.result().params().filter()) == int64_t(1)) ? int64_t(d.result().params().radius()) : ((int64_t(d.result().params().filter()) == int64_t(2)) ? int64_t(d.result().params().amount()) : ((int64_t(d.result().params().filter()) == int64_t(3)) ? int64_t(d.result().params().level()) : int64_t(0))));
+    const auto v1 = ((int64_t(d.params().filter()) == int64_t(1)) ? int64_t(d.params().radius()) : ((int64_t(d.params().filter()) == int64_t(2)) ? int64_t(d.params().amount()) : ((int64_t(d.params().filter()) == int64_t(3)) ? int64_t(d.params().level()) : int64_t(0))));
+    const auto v2 = ((int64_t(d.result().params().filter()) == int64_t(1)) ? int64_t(d.result().params().radius()) : ((int64_t(d.result().params().filter()) == int64_t(2)) ? int64_t(d.result().params().amount()) : ((int64_t(d.result().params().filter()) == int64_t(3)) ? int64_t(d.result().params().level()) : int64_t(0))));
     out.set_value(v1);
     out.set_after_value(v2);
     return rcm::toJson(out);

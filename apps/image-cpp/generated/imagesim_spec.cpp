@@ -9,10 +9,10 @@ namespace imagesim::fn {
 QJsonObject photo(const rcm::Ctx& c_) {
     ::imageapp::Picture out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = int64_t(d.next_handle());
-    const auto& v2 = std::string("photo.jpg");
-    const auto& v3 = int64_t(4000);
-    const auto& v4 = int64_t(3000);
+    const auto v1 = int64_t(d.next_handle());
+    const auto v2 = std::string("photo.jpg");
+    const auto v3 = int64_t(4000);
+    const auto v4 = int64_t(3000);
     out.set_handle(v1);
     out.set_name(v2);
     out.set_width(v3);
@@ -22,14 +22,14 @@ QJsonObject photo(const rcm::Ctx& c_) {
 void newHandle(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.next_handle()) + int64_t(1));
+    const auto v1 = (int64_t(d.next_handle()) + int64_t(1));
     out.set_next_handle(v1);
 }
 void enqueue(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Job>(c_.ev);
-    const auto& v1 = rcm::mconcat<::imageapp::Job>(d.queue(), std::vector<::imageapp::Job>{ev});
+    const auto v1 = rcm::mconcat<::imageapp::Job>(d.queue(), std::vector<::imageapp::Job>{ev});
     out.clear_queue();
     for (const auto& x : v1) *out.add_queue() = x;
 }
@@ -37,7 +37,7 @@ void unqueue(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::JobRef>(c_.ev);
-    const auto& v3 = [&] { std::vector<::imageapp::Job> acc2; for (const auto& x1 : d.queue()) { if (((int64_t(x1.id()) != int64_t(ev.id())) || ((int64_t(d.step()) > int64_t(0)) && (int64_t(x1.id()) == int64_t(rcm::at(d.queue(), int64_t(0)).id()))))) acc2.push_back(x1); } return acc2; }();
+    const auto v3 = [&] { std::vector<::imageapp::Job> acc2; for (const auto& x1 : d.queue()) { if (((int64_t(x1.id()) != int64_t(ev.id())) || ((int64_t(d.step()) > int64_t(0)) && (int64_t(x1.id()) == int64_t(rcm::at(d.queue(), int64_t(0)).id()))))) acc2.push_back(x1); } return acc2; }();
     out.clear_queue();
     for (const auto& x : v3) *out.add_queue() = x;
 }
@@ -52,14 +52,14 @@ bool lastStep(const rcm::Ctx& c_) {
 void stepUp(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.step()) + int64_t(1));
+    const auto v1 = (int64_t(d.step()) + int64_t(1));
     out.set_step(v1);
 }
 QJsonObject progress(const rcm::Ctx& c_) {
     ::imageapp::Progress out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
-    const auto& v2 = ((int64_t(d.step()) + int64_t(1)) * int64_t(25));
+    const auto v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
+    const auto v2 = ((int64_t(d.step()) + int64_t(1)) * int64_t(25));
     out.set_id(v1);
     out.set_percent(v2);
     return rcm::toJson(out);
@@ -67,8 +67,8 @@ QJsonObject progress(const rcm::Ctx& c_) {
 QJsonObject rendered(const rcm::Ctx& c_) {
     ::imageapp::Rendered out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
-    const auto& v2 = int64_t(d.next_handle());
+    const auto v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
+    const auto v2 = int64_t(d.next_handle());
     out.set_id(v1);
     out.set_handle(v2);
     return rcm::toJson(out);
@@ -76,8 +76,8 @@ QJsonObject rendered(const rcm::Ctx& c_) {
 QJsonObject failure(const rcm::Ctx& c_) {
     ::imageapp::JobFailed out;
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
-    const auto& v2 = std::string("out of memory");
+    const auto v1 = int64_t(rcm::at(d.queue(), int64_t(0)).id());
+    const auto v2 = std::string("out of memory");
     out.set_id(v1);
     out.set_reason(v2);
     return rcm::toJson(out);
@@ -85,8 +85,8 @@ QJsonObject failure(const rcm::Ctx& c_) {
 void pop(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v3 = [&] { std::vector<::imageapp::Job> acc2; for (const auto& x1 : d.queue()) { if ((int64_t(x1.id()) != int64_t(rcm::at(d.queue(), int64_t(0)).id()))) acc2.push_back(x1); } return acc2; }();
-    const auto& v4 = int64_t(0);
+    const auto v3 = [&] { std::vector<::imageapp::Job> acc2; for (const auto& x1 : d.queue()) { if ((int64_t(x1.id()) != int64_t(rcm::at(d.queue(), int64_t(0)).id()))) acc2.push_back(x1); } return acc2; }();
+    const auto v4 = int64_t(0);
     out.clear_queue();
     for (const auto& x : v3) *out.add_queue() = x;
     out.set_step(v4);
@@ -94,15 +94,15 @@ void pop(rcm::Msg& out_, const rcm::Ctx& c_) {
 void finish(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.done()) + int64_t(1));
-    const auto& v2 = (int64_t(d.next_handle()) + int64_t(1));
+    const auto v1 = (int64_t(d.done()) + int64_t(1));
+    const auto v2 = (int64_t(d.next_handle()) + int64_t(1));
     out.set_done(v1);
     out.set_next_handle(v2);
 }
 void countSave(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.saves()) + int64_t(1));
+    const auto v1 = (int64_t(d.saves()) + int64_t(1));
     out.set_saves(v1);
 }
 }  // namespace imagesim::fn

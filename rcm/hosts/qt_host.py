@@ -129,6 +129,13 @@ def _hit(clickmap, ev, ctx, target=None):
             if not (t and "[*]" in t and re.fullmatch(re.escape(t).replace(r"\[\*\]", r"\[[^\]]+\]"), target)):
                 continue
             name = name.replace(t, target, 1)
+        if c.get("input"):
+            # a TextField: the step's context gives its new text in the field c["input"]
+            f = c["input"]
+            if f in ctx and {k: v for k, v in ctx.items() if k != f} == \
+                    {k: v for k, v in c["context"].items() if k != f}:
+                return c, name
+            continue
         if c["context"] == "bound":
             return c, name + json.dumps(ctx, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         if c["context"] == ctx:
@@ -136,9 +143,12 @@ def _hit(clickmap, ev, ctx, target=None):
     return None, None
 
 
-def _activate(btn, hit):
+def _activate(btn, hit, ctx=None):
     """Press a generated button: a click, or for a button held down (phase press / release) the
-    signal its handler listens to."""
+    signal its handler listens to. A TextField gets the step's text typed into it."""
+    if hit.get("input"):
+        btn.setProperty("text", (ctx or {})[hit["input"]])
+        return
     phase = hit.get("phase", "click")
     QMetaObject.invokeMethod(btn, {"click": "click", "press": "pressed", "release": "released"}[phase])
 
@@ -161,7 +171,7 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
                 bridge.send(step["view"], ctx)
                 continue
             elif btn.property("enabled"):
-                _activate(btn, hit)
+                _activate(btn, hit, ctx)
             else:
                 # a disabled button must mean: the event would do nothing. Send it anyway to keep
                 # the trace aligned, and check that nothing fired.
@@ -195,7 +205,7 @@ def _press(win, bridge, clickmap, ev, ctx, problems, i, target=None):
     elif not (btn.property("visible") and btn.property("enabled")):
         problems.append(f"script step {i}: button {oname} is hidden or disabled")
     else:
-        _activate(btn, hit)
+        _activate(btn, hit, ctx)
 
 
 def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_clickmap, shots):

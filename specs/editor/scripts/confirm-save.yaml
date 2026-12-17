@@ -1,0 +1,32 @@
+# "Save changes?" answered with Save: the save runs first, and only when it succeeded does the
+# document go (New) or the chosen file come in (Open). An untitled document is named first.
+- {view: Edit, with: {text: "Draft"}}
+- view: New
+- expect: {in: [Confirm], data: {then: NEW_DOC}}
+- view: Save
+- expect: {in: [Naming], data: {then: NEW_DOC}}
+- {view: SetName, with: {text: "draft.txt"}}
+- view: Save
+- expect: {in: [Saving]}
+- {port: Files.written, with: {name: "draft.txt"}}
+- expect: {in: [Editing], data: {text: "", name: "", then: STAY, undo: []}}
+# a clean document goes without asking
+- {view: Edit, with: {text: "x"}}
+- {view: Edit, with: {text: ""}}
+- view: New
+- expect: {in: [Editing], not_in: [Confirm]}
+# a named document is saved under its name, then the chosen file opens
+- view: Open
+- {port: Files.listed, with: {files: [{name: "draft.txt"}, {name: "notes.txt"}]}}
+- {view: Choose, with: {name: "draft.txt"}}
+- {port: Files.loaded, with: {name: "draft.txt", text: "Draft"}}
+- {view: Edit, with: {text: "Draft, revised"}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "draft.txt"}, {name: "notes.txt"}]}}
+- {view: Choose, with: {name: "notes.txt"}}
+- view: Save
+- expect: {in: [Saving], data: {target: "draft.txt", then: OPEN_DOC}}
+- {port: Files.written, with: {name: "draft.txt"}}
+- expect: {in: [Loading], data: {pending: "notes.txt"}}
+- {port: Files.loaded, with: {name: "notes.txt", text: "Remember the milk."}}
+- expect: {in: [Editing], data: {name: "notes.txt", then: STAY}}

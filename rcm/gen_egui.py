@@ -659,6 +659,20 @@ class EguiViewGen:
                 raise SystemExit(f"{cid}: a Button's child must be a Text, or a Box of fixed size without children, "
                                  "in the egui generator")
             return [f"{p}ui::button(ui, &BUTTONS[{i}], vm, item, {content}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
+        if k == "TextField":
+            # an opaque leaf: egui's TextEdit; its action goes through the button table
+            ev = c["action"]["event"]
+            i = len(self.buttons)
+            checks = [x["@path"] if isinstance(x, dict) else None for x in c.get("checks", [])]
+            if None in checks:
+                raise SystemExit(f"{cid}: checks must be bindings")
+            self.buttons.append((cid, ev["name"], ev.get("context") or {}, checks, top, self.target))
+            multi = c.get("textFieldType") == "longText"
+            label = c.get("label", "")
+            hint = f"&show({self.binding(label)})" if isinstance(label, dict) else rust_str(str(label))
+            width = f"{float(c['width'])}f32" if isinstance(c.get("width"), (int, float)) else "f32::INFINITY"
+            return [f"{p}ui::text_field(ui, &BUTTONS[{i}], vm, item, {self.text_of(c)}, {'true' if multi else 'false'}, "
+                    f"{width}, {float(c.get('height', 240))}f32, {hint}, out);  // {cid}"]
         if k == "Embed":
             if self.d is None:
                 raise SystemExit(f"{cid}: Embed needs the component definition")

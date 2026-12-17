@@ -1,0 +1,36 @@
+# Every file operation can fail. The failure is shown, and the document is never lost: a failed
+# read leaves it as it was, a failed write leaves it unsaved, and a failed save drops the New or
+# Open that it was for.
+- view: Open
+- {port: Files.listFailed, with: {reason: "the file store does not answer"}}
+- expect: {in: [Editing], data: {error: "the file store does not answer"}}
+- view: Dismiss
+- expect: {data: {error: ""}}
+- {view: Edit, with: {text: "Important"}}
+- advance: 1000
+- view: SaveAs
+- {view: SetName, with: {text: "important.txt"}}
+- view: Save
+- {port: Files.writeFailed, with: {name: "important.txt", reason: "the disk is full"}}
+- expect: {in: [Editing], data: {error: "the disk is full", name: "", saved: "", text: "Important"}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}]}}
+- {view: Choose, with: {name: "notes.txt"}}
+- expect: {in: [Confirm]}
+- view: Save
+- {view: SetName, with: {text: "important.txt"}}
+- view: Save
+- {port: Files.writeFailed, with: {name: "important.txt", reason: "the disk is full"}}
+- expect: {in: [Editing], not_in: [Loading], data: {then: STAY, text: "Important"}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}]}}
+- {view: Choose, with: {name: "notes.txt"}}
+- view: Discard
+- {port: Files.readFailed, with: {name: "notes.txt", reason: "notes.txt cannot be read"}}
+- expect: {in: [Editing], data: {text: "Important", error: "notes.txt cannot be read"}}
+- {view: Edit, with: {text: "Important!"}}
+- view: SaveAs
+- {view: SetName, with: {text: "important.txt"}}
+- view: Save
+- {port: Files.written, with: {name: "important.txt"}}
+- expect: {in: [Editing], data: {error: "", name: "important.txt"}}

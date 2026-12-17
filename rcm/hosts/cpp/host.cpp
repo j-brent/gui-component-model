@@ -140,7 +140,11 @@ static QJsonDocument readJson(const QString& path) {
 // Press a generated button: a click, or for a button held down (clickmap phase "press" /
 // "release") the signal its handler listens to. Qt >= 6.8 has an invokable click(); older
 // versions only the clicked() signal.
-static void activate(QObject* btn, const QJsonObject& hit) {
+static void activate(QObject* btn, const QJsonObject& hit, const QJsonObject& ctx = {}) {
+    if (hit.contains("input")) {                // a TextField: type the step's text into it
+        btn->setProperty("text", ctx[hit["input"].toString()].toString());
+        return;
+    }
     QString phase = hit["phase"].toString("click");
     if (phase == "press") QMetaObject::invokeMethod(btn, "pressed");
     else if (phase == "release") QMetaObject::invokeMethod(btn, "released");
@@ -177,7 +181,13 @@ static bool findHit(const QJsonArray& clickmap, const QString& ev, const QJsonOb
             if (!QRegularExpression("^" + re + "$").match(target.toString()).hasMatch()) continue;
             name.replace(name.indexOf(t), t.size(), target.toString());
         }
-        if (o["context"].isString() && o["context"].toString() == "bound") {
+        if (o.contains("input")) {
+            // a TextField: the step's context gives its new text in the field o["input"]
+            QJsonObject rest = ctx, lit = o["context"].toObject();
+            rest.remove(o["input"].toString());
+            lit.remove(o["input"].toString());
+            if (!ctx.contains(o["input"].toString()) || rest != lit) continue;
+        } else if (o["context"].isString() && o["context"].toString() == "bound") {
             name += QString::fromUtf8(QJsonDocument(ctx).toJson(QJsonDocument::Compact));
         } else if (o["context"].toObject() != ctx) {
             continue;
@@ -202,7 +212,7 @@ static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& 
         std::cerr << "script step " << i << ": button " << name.toStdString() << " is hidden or disabled\n";
         return false;
     }
-    activate(btn, hit);
+    activate(btn, hit, ctx);
     return true;
 }
 
@@ -313,7 +323,7 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
                 target = st["target"].isString() ? st["target"] : hit["target"];
             }
             if (btn && btn->property("enabled").toBool()) {
-                activate(btn, hit);
+                activate(btn, hit, ctx);
             } else {
                 // no button, or a disabled one: send directly to keep the trace aligned. A disabled
                 // button must mean the event does nothing, so check that nothing fired.

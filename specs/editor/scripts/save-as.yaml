@@ -1,0 +1,33 @@
+# Saving an untitled document: Save asks for a name first. While the write is in flight the text
+# area is read-only; once written, the document is clean and has its name. A second save goes
+# straight to the file.
+- {view: Edit, with: {text: "Shopping: milk"}}
+- expect: {in: [Typing]}
+- view: Save
+- expect: {in: [Naming], not_in: [Typing], data: {draft: ""}}
+- view: Save
+- expect: {in: [Naming]}
+- {view: SetName, with: {text: "list.txt"}}
+- view: Save
+- expect: {in: [Saving], data: {target: "list.txt", name: ""}}
+- {view: Edit, with: {text: "Shopping: milk, eggs"}}
+- expect: {in: [Saving], data: {text: "Shopping: milk"}}
+- {port: Files.written, with: {name: "list.txt"}}
+- expect: {in: [Editing, Quiet], data: {name: "list.txt", saved: "Shopping: milk"}}
+- view: Save
+- expect: {in: [Editing]}
+- {view: Edit, with: {text: "Shopping: milk, eggs"}}
+- view: Save
+- expect: {in: [Saving], data: {target: "list.txt"}}
+- {port: Files.written, with: {name: "list.txt"}}
+- expect: {in: [Editing], data: {saved: "Shopping: milk, eggs"}}
+# Save as under another name; Cancel keeps everything
+- view: SaveAs
+- expect: {in: [Naming], data: {draft: "list.txt"}}
+- view: Cancel
+- expect: {in: [Editing], data: {name: "list.txt"}}
+- view: SaveAs
+- {view: SetName, with: {text: "copy.txt"}}
+- view: Save
+- {port: Files.written, with: {name: "copy.txt"}}
+- expect: {in: [Editing], data: {name: "copy.txt"}}

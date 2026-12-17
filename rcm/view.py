@@ -34,11 +34,21 @@ from google.protobuf.descriptor import FieldDescriptor
 from .runtime import ComponentDef, Event, Runtime
 
 # the built-in view components every renderer draws; user-defined ones expand into these
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed"}
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed", "TextField"}
 INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
 # a Button sends `action` when clicked; with `release` as well, `action` when pressed and `release`
 # when let go (a button held down, as on a watch); `key` names a keyboard key that presses it too
 ACTION_KEYS = ("action", "release")
+# A TextField is an opaque leaf (content/17-editor.md): the toolkit's own text input. It shows its
+# `text` binding and sends `action` whenever the user changes the text; in the action's context
+# {"@value": true} stands for the field's whole new text. `textFieldType` "longText" is a
+# multi-line area, "shortText" (the default) one line; `checks` make it read-only.
+TEXT_FIELD_TYPES = ("shortText", "longText")
+
+
+def is_value(v):
+    """{"@value": true}: the text of the TextField that sends the event."""
+    return isinstance(v, dict) and v.get("@value") is True
 
 
 def _children_vm(comp):
@@ -171,6 +181,16 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
             errs.append(f"{cid}: `gap` is a number of pixels on a Row, Column or List")
         if "release" in c and (kind != "Button" or "action" not in c):
             errs.append(f"{cid}: `release` belongs on a Button that also has an `action`")
+        if kind == "TextField":
+            ev = ((c.get("action") or {}).get("event") or {})
+            if not any(is_value(v) for v in (ev.get("context") or {}).values()):
+                errs.append(f"{cid}: a TextField's action passes its text as a context value {{'@value': true}}")
+            if c.get("textFieldType", "shortText") not in TEXT_FIELD_TYPES:
+                errs.append(f"{cid}: textFieldType is one of {', '.join(TEXT_FIELD_TYPES)}")
+            if "release" in c or "child" in c or "children" in c:
+                errs.append(f"{cid}: a TextField has no release, child or children")
+        elif any(is_value(v) for k in ACTION_KEYS for v in (((c.get(k) or {}).get("event") or {}).get("context") or {}).values()):
+            errs.append(f"{cid}: {{'@value': true}} belongs in the action of a TextField")
         if "key" in c and not (kind == "Button" and isinstance(c["key"], str) and re.fullmatch(r"[A-Za-z0-9]", c["key"])):
             errs.append(f"{cid}: `key` is one letter or digit on a Button")
         for p in bindings({k: v for k, v in c.items() if k not in ACTION_KEYS}):
@@ -189,7 +209,7 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
                 errs.append(f"{cid}: action sends '{ev.get('name')}', which the component does not accept")
                 continue
             try:
-                ctx = {k: v for k, v in (ev.get("context") or {}).items()
+                ctx = {k: ("" if is_value(v) else v) for k, v in (ev.get("context") or {}).items()
                        if not (isinstance(v, dict) and "@path" in v)}
                 d.canon_msg(ev["name"], ctx)
             except Exception as e:

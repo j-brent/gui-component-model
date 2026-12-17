@@ -1,0 +1,27 @@
+# The player's modes from the keys alone: both directions held is standing; the screen edge stops
+# the run; a tap of jump is a short jump (vy cut to -40), which turns into falling at the top
+# and into standing on landing.
+- view: Start
+- expect: {in: [Standing], data: {x: 160, vx: 0}}
+- view: RightDown
+- expect: {in: [Running]}
+- view: LeftDown
+- expect: {in: [Standing], data: {left: true, right: true}}
+- advance: 100
+- expect: {data: {x: 160, vx: 0}}
+- view: RightUp
+- expect: {in: [Running]}
+- advance: 400                      # runs left into the edge of the screen
+- expect: {in: [Running], data: {x: 0, vx: -30}}
+- view: LeftUp
+- expect: {in: [Standing]}
+- view: JumpDown
+- expect: {in: [Jumping], data: {vy: -100}}
+- view: JumpUp
+- expect: {in: [Jumping], data: {vy: -40}}
+- advance: 250
+- expect: {in: [Falling], data: {vy: 0}}
+- advance: 250
+- expect: {in: [Standing], data: {y: 2040, vy: 0}}
+- view: JumpUp                      # not jumping: nothing to cut
+- expect: {in: [Standing]}

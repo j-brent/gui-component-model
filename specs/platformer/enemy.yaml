@@ -1,0 +1,28 @@
+# Notation v0.2 — one enemy, replicated by the Platformer once per item of its list `enemies`.
+# Its position is the parent's data (the parent's physics moves every enemy in one pass); the
+# Enemy owns only its modes: walking, stomped (shown flat for 0.6 s), gone.
+component: Enemy
+doc: Walks until it is stomped; then lies flat for 0.6 s and tells the Platformer it is gone.
+
+types: {proto: platformer.proto, package: platformer, record: EnemyData}
+props: EnemyProps               # {x, y, h}: its body in pixels, from the parent's enemyProps
+
+data: {}
+
+events:                         # told by the Platformer
+  Stomp: Empty
+
+outputs:
+  gone: Empty
+
+views:
+  neutral: views/enemy.view.json
+
+root:
+  initial: Walking
+  states:
+    Walking:
+      on: {Stomp: {to: Stomped}}
+    Stomped:
+      after: {ms: 600, do: {output: gone}, to: Gone}
+    Gone: {}

@@ -1,0 +1,20 @@
+# Replicate and the tell to one instance: landing on an enemy from above squashes it. The Game's
+# collision guard (stomping) tells Enemies[g1] Stomp by its key; it lies flat for 0.6 s, then its
+# output gone reaches the Game as Enemies.gone and its item is removed, which stops the instance.
+- view: Start
+- expect: {in: [Ticking, Standing, "Enemies[g1]/Walking", "Enemies[g2]/Walking", "Enemies[g3]/Walking"], data: {lives: 3, score: 0}}
+- advance: 800
+- view: RightDown
+- expect: {in: [Running]}
+- view: JumpDown
+- advance: 150
+- view: JumpUp                      # a short jump: vy cut to -40
+- expect: {in: [Jumping], data: {vy: -40}}
+- advance: 250
+- expect: {in: [Falling]}
+- advance: 350
+- expect: {in: [Jumping, "Enemies[g1]/Stomped", "Enemies[g2]/Walking"], data: {score: 100}}
+- advance: 900
+- expect: {in: [Running, "Enemies[g2]/Walking"], not_in: ["Enemies[g1]/Stomped", "Enemies[g1]/Gone"]}
+- view: RightUp
+- expect: {in: [Standing]}

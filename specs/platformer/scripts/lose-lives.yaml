@@ -1,0 +1,29 @@
+# Losing all three lives: once from the side of an enemy (hurt), twice in the pit (fellOut).
+# Dead stops the clock; after 1.2 s the decision LifeLost respawns the player or ends the game.
+# The held right key is data: it is released and pressed again while the player is dead.
+- view: Start
+- view: RightDown
+- advance: 1500                     # runs into g1 from the side
+- expect: {in: [Dead, "Enemies[g1]/Walking"], not_in: [Ticking], data: {lives: 3}}
+- view: RightUp
+- advance: 1200
+- expect: {in: [Standing], data: {lives: 2, x: 160, y: 2040}}
+- view: RightDown
+- view: JumpDown
+- advance: 150
+- view: JumpUp
+- advance: 1000                     # this time lands on g1
+- expect: {in: ["Enemies[g1]/Stomped"], data: {score: 100}}
+- advance: 2000                     # runs on and falls into the pit
+- expect: {in: [Dead], not_in: ["Enemies[g1]/Stomped"], data: {lives: 2}}
+- advance: 1200                     # right still held: respawned running
+- expect: {in: [Running], data: {lives: 1}}
+- advance: 3000
+- expect: {in: [Dead], data: {lives: 1}}
+- advance: 1200
+- expect: {in: [GameOver], not_in: [Game], data: {lives: 0, score: 100}}
+- view: RightUp
+- view: Pause                       # disabled: nothing to pause
+- expect: {in: [GameOver]}
+- view: Start
+- expect: {in: [Title]}

@@ -34,7 +34,10 @@ from google.protobuf.descriptor import FieldDescriptor
 from .runtime import ComponentDef, Event, Runtime
 
 # the built-in view components every renderer draws; user-defined ones expand into these
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed"}
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed", "Stage"}
+# a Stage is an area of fixed size whose children are not laid out but placed at their own `x`, `y`
+# (pixels from its top-left corner); a List in a Stage is a layer, its items placed the same way, and
+# an Embed in a Stage draws each child view where the root of that view places itself
 INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
 # a Button sends `action` when clicked; with `release` as well, `action` when pressed and `release`
 # when let go (a button held down, as on a watch); `key` names a keyboard key that presses it too
@@ -169,6 +172,12 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
             errs.append(f"{cid}: '{kind}' is not in the catalog {sorted(CATALOG)}")
         if "gap" in c and not (kind in ("Row", "Column", "List") and isinstance(c["gap"], (int, float))):
             errs.append(f"{cid}: `gap` is a number of pixels on a Row, Column or List")
+        if kind == "Stage" and not all(isinstance(c.get(k), (int, float)) for k in ("width", "height")):
+            errs.append(f"{cid}: a Stage needs a `width` and a `height` in pixels")
+        for k in ("x", "y"):
+            if k in c and not (isinstance(c[k], (int, float)) and not isinstance(c[k], bool)
+                               or isinstance(c[k], dict) and "@path" in c[k]):
+                errs.append(f"{cid}: `{k}` is a number of pixels or a binding")
         if "release" in c and (kind != "Button" or "action" not in c):
             errs.append(f"{cid}: `release` belongs on a Button that also has an `action`")
         if "key" in c and not (kind == "Button" and isinstance(c["key"], str) and re.fullmatch(r"[A-Za-z0-9]", c["key"])):

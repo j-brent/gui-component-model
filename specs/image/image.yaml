@@ -87,7 +87,7 @@ functions:
   failureOfLatest:  {kind: guard, in: {d: ImageData, ev: JobFailed}, contract: "the failure is of the newest request", cel: 'ev.id == d.latest'}
   setProgress: {kind: action, in: {ev: Progress}, contract: "progress := ev.percent", cel: '{"progress": ev.percent}'}
   accept:     {kind: action, in: {d: ImageData, ev: Rendered}, contract: "result := {ev.handle, params}; progress := 100",
-               cel: '{"result": Result{handle: ev.handle, params: d.params}, "progress": 100}'}
+               cel: '{"result": Edited{handle: ev.handle, params: d.params}, "progress": 100}'}
   jobError:   {kind: action, in: {ev: JobFailed}, contract: "error := ev.reason", cel: '{"error": ev.reason}'}
   drop:       {kind: action, in: {d: ImageData}, contract: "an answer to an older request: dropped += 1", cel: '{"dropped": d.dropped + 1}'}
 

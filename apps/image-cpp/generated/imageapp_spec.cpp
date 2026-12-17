@@ -116,7 +116,7 @@ void accept(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::imageapp::ImageData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::imageapp::ImageData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::imageapp::Rendered>(c_.ev);
-    const auto& v4 = [&] { ::imageapp::Result m1; const auto& v2 = int64_t(ev.handle()); const auto& v3 = d.params(); m1.set_handle(v2); *m1.mutable_params() = v3; return m1; }();
+    const auto& v4 = [&] { ::imageapp::Edited m1; const auto& v2 = int64_t(ev.handle()); const auto& v3 = d.params(); m1.set_handle(v2); *m1.mutable_params() = v3; return m1; }();
     const auto& v5 = int64_t(100);
     *out.mutable_result() = v4;
     out.set_progress(v5);

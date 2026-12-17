@@ -286,7 +286,7 @@
     "result": {
      "anyOf": [
       {
-       "$ref": "#/$defs/imageapp.Result"
+       "$ref": "#/$defs/imageapp.Edited"
       },
       {
        "type": "null"
@@ -372,7 +372,7 @@
    ],
    "additionalProperties": false
   },
-  "imageapp.Result": {
+  "imageapp.Edited": {
    "type": "object",
    "properties": {
     "handle": {

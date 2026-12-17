@@ -70,8 +70,12 @@
 2. **The watch is cross-checked** against watch-me's own walk: 67 of 68 runs agree; the 68th is the Fig. 32 switch.
 3. **Replicate** (one child component per list item) in the notation and all three engines, with the kitchen timers as its example.
 
+# Done in round thirteen: the remaining programs
+
+1. **The image app** (chapter *Latest wins: an image app*): a worker on a port with in-flight state, cancel and latest wins, before/after compare and export, on all three targets and on the Pages site, with a simulated file dialog, disk and worker. No engine changes were needed.
+
 # Next steps
 
 1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*).
-2. The remaining programs as specs on all targets: text editor, drawing app, image processing, platformer, mail client.
+2. The remaining programs as specs on all targets: text editor, drawing app, platformer, mail client.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APPS = {"mastermind-qml": "mastermind", "mastermind-qml-native": "mastermind",
         "blackjack-qml": "blackjack", "hmi-qml": "hmi", "watch-qml": "watch",
-        "kitchen-qml": "kitchen"}
+        "kitchen-qml": "kitchen", "image-qml": "image"}
 env = {**os.environ, "QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "offscreen")}
 ok = True
 for app, spec in APPS.items():

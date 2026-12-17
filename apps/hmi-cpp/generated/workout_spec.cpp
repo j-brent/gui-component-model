@@ -10,13 +10,13 @@ void trackPeak(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::WorkoutData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::WorkoutData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Telemetry>(c_.ev);
-    const auto& v1 = ((int64_t(ev.force()) > int64_t(d.peak())) ? int64_t(ev.force()) : int64_t(d.peak()));
+    const auto v1 = ((int64_t(ev.force()) > int64_t(d.peak())) ? int64_t(ev.force()) : int64_t(d.peak()));
     out.set_peak(v1);
 }
 void countRep(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::WorkoutData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::WorkoutData>(c_.d);
-    const auto& v1 = (int64_t(d.reps()) + int64_t(1));
+    const auto v1 = (int64_t(d.reps()) + int64_t(1));
     out.set_reps(v1);
 }
 bool setDone(const rcm::Ctx& c_) {
@@ -32,10 +32,10 @@ bool lastSet(const rcm::Ctx& c_) {
 void closeSet(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::WorkoutData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::WorkoutData>(c_.d);
-    const auto& v5 = rcm::mconcat<::hmi::SetLog>(d.log(), std::vector<::hmi::SetLog>{[&] { ::hmi::SetLog m1; const auto& v2 = int64_t(d.set()); const auto& v3 = int64_t(d.reps()); const auto& v4 = int64_t(d.peak()); m1.set_set(v2); m1.set_reps(v3); m1.set_peak(v4); return m1; }()});
-    const auto& v6 = (int64_t(d.set()) + int64_t(1));
-    const auto& v7 = int64_t(0);
-    const auto& v8 = int64_t(0);
+    const auto v5 = rcm::mconcat<::hmi::SetLog>(d.log(), std::vector<::hmi::SetLog>{[&] { ::hmi::SetLog m1; const auto v2 = int64_t(d.set()); const auto v3 = int64_t(d.reps()); const auto v4 = int64_t(d.peak()); m1.set_set(v2); m1.set_reps(v3); m1.set_peak(v4); return m1; }()});
+    const auto v6 = (int64_t(d.set()) + int64_t(1));
+    const auto v7 = int64_t(0);
+    const auto v8 = int64_t(0);
     out.clear_log();
     for (const auto& x : v5) *out.add_log() = x;
     out.set_set(v6);
@@ -45,7 +45,7 @@ void closeSet(rcm::Msg& out_, const rcm::Ctx& c_) {
 QJsonObject finishedPayload(const rcm::Ctx& c_) {
     ::hmi::Finished out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::WorkoutData>(c_.d);
-    const auto& v1 = d.log();
+    const auto v1 = d.log();
     *out.mutable_log() = v1;
     return rcm::toJson(out);
 }

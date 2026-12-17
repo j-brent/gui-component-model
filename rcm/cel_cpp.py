@@ -314,7 +314,9 @@ class Translator:
             else:
                 raise Unsupported(f"cannot assign {t[0]} to field {fname}")
             if v in sets[before]:            # values first: every value reads the inputs before any field is set
-                temps.append(f"    const auto& {v} = {code};")
+                # a copy, not a reference: the value may be part of a temporary, as in
+                # `list.filter(...)[0].text`, which is gone at the end of the statement
+                temps.append(f"    const auto {v} = {code};")
         return temps + sets
 
     def map_entries(self, e, what):

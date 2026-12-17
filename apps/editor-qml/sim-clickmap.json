@@ -1,0 +1,20 @@
+[
+ {
+  "objectName": "sim.work",
+  "event": "Work",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.fail",
+  "event": "Fail",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.hang",
+  "event": "Hang",
+  "context": {},
+  "target": null
+ }
+]

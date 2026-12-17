@@ -155,6 +155,26 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
     }
 }
 
+/// A TextField (an opaque leaf): the toolkit's text input, showing `text`. When the user changes
+/// it, the entry's event is sent with the whole new text; a change that comes from the model is
+/// only shown. Its `checks` make it read-only.
+#[allow(clippy::too_many_arguments)]
+pub fn text_field(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, text: &str, multiline: bool,
+                  width: f32, height: f32, hint: &str, out: &mut Vec<Press>) {
+    let enabled = b.enabled(vm, item);
+    let mut buf = text.to_string();
+    let edit = if multiline {
+        egui::TextEdit::multiline(&mut buf).min_size(Vec2::new(0.0, height))
+    } else {
+        egui::TextEdit::singleline(&mut buf)
+    };
+    let edit = edit.id_salt(b.id).hint_text(hint).desired_width(width).font(egui::FontId::proportional(15.0));
+    let resp = ui.add_enabled(enabled, edit);
+    if resp.changed() && buf != text {
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload_typed(vm, item, &buf) });
+    }
+}
+
 /// A button held down, as on a watch: `press` is sent when the pointer goes down on it (or its
 /// key is pressed), `release` when it is let go. Key auto-repeat is ignored.
 pub fn hold_button(ui: &mut Ui, press: &Button, release: &Button, key: Option<egui::Key>, vm: &Value,

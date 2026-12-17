@@ -9,21 +9,21 @@ namespace sim::fn {
 void storeLoad(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::SimData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::SetLoad>(c_.ev);
-    const auto& v1 = int64_t(ev.kg());
+    const auto v1 = int64_t(ev.kg());
     out.set_kg(v1);
 }
 QJsonObject force(const rcm::Ctx& c_) {
     ::hmi::Telemetry out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::SimData>(c_.d);
-    const auto& v1 = ((int64_t(d.kg()) * int64_t(9)) + (int64_t(13) * int64_t(d.phase())));
+    const auto v1 = ((int64_t(d.kg()) * int64_t(9)) + (int64_t(13) * int64_t(d.phase())));
     out.set_force(v1);
     return rcm::toJson(out);
 }
 void countRep(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.reps()) + int64_t(1));
-    const auto& v2 = ((int64_t(d.phase()) >= int64_t(3)) ? int64_t(0) : (int64_t(d.phase()) + int64_t(1)));
+    const auto v1 = (int64_t(d.reps()) + int64_t(1));
+    const auto v2 = ((int64_t(d.phase()) >= int64_t(3)) ? int64_t(0) : (int64_t(d.phase()) + int64_t(1)));
     out.set_reps(v1);
     out.set_phase(v2);
 }
@@ -31,15 +31,15 @@ void acceptUpload(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::SimData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Upload>(c_.ev);
-    const auto& v1 = (int64_t(d.uploads()) + int64_t(1));
-    const auto& v2 = (int64_t(d.sets_uploaded()) + int64_t((ev.results()).size()));
+    const auto v1 = (int64_t(d.uploads()) + int64_t(1));
+    const auto v2 = (int64_t(d.sets_uploaded()) + int64_t((ev.results()).size()));
     out.set_uploads(v1);
     out.set_sets_uploaded(v2);
 }
 void storeOutbox(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::SimData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Persist>(c_.ev);
-    const auto& v1 = int64_t((ev.outbox()).size());
+    const auto v1 = int64_t((ev.outbox()).size());
     out.set_batches_on_disk(v1);
 }
 }  // namespace sim::fn

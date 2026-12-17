@@ -9,8 +9,8 @@ namespace blackjack::fn {
 void clearTable(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::bj::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::bj::Data>(c_.d);
-    const auto& v2 = int64_t(0);
-    const auto& v4 = int64_t(0);
+    const auto v2 = int64_t(0);
+    const auto v4 = int64_t(0);
     out.clear_deck();
     out.set_next(v2);
     out.clear_hands();
@@ -26,11 +26,11 @@ void setDeck(rcm::Msg& out_, const rcm::Ctx& c_) {
 void deal(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::bj::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::bj::Data>(c_.d);
-    const auto& v3 = std::vector<::bj::Hand>{[&] { ::bj::Hand m1; const auto& v2 = std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(0)), rcm::at(d.deck(), int64_t(2))}; m1.clear_cards();
+    const auto v3 = std::vector<::bj::Hand>{[&] { ::bj::Hand m1; const auto v2 = std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(0)), rcm::at(d.deck(), int64_t(2))}; m1.clear_cards();
     for (const auto& x : v2) *m1.add_cards() = x; return m1; }()};
-    const auto& v4 = std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(1)), rcm::at(d.deck(), int64_t(3))};
-    const auto& v5 = int64_t(4);
-    const auto& v6 = int64_t(0);
+    const auto v4 = std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(1)), rcm::at(d.deck(), int64_t(3))};
+    const auto v5 = int64_t(4);
+    const auto v6 = int64_t(0);
     out.clear_hands();
     for (const auto& x : v3) *out.add_hands() = x;
     out.clear_dealer();
@@ -58,7 +58,7 @@ void hit(rcm::Msg& out_, const rcm::Ctx& c_) {
 void stand(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::bj::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::bj::Data>(c_.d);
-    const auto& v1 = (int64_t(d.active()) + int64_t(1));
+    const auto v1 = (int64_t(d.active()) + int64_t(1));
     out.set_active(v1);
 }
 bool maySplit(const rcm::Ctx& c_) {
@@ -68,11 +68,11 @@ bool maySplit(const rcm::Ctx& c_) {
 void split(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::bj::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::bj::Data>(c_.d);
-    const auto& v5 = std::vector<::bj::Hand>{[&] { ::bj::Hand m1; const auto& v2 = std::vector<::bj::Card>{rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(0)), rcm::at(d.deck(), int64_t(d.next()))}; m1.clear_cards();
-    for (const auto& x : v2) *m1.add_cards() = x; return m1; }(), [&] { ::bj::Hand m3; const auto& v4 = std::vector<::bj::Card>{rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(1)), rcm::at(d.deck(), (int64_t(d.next()) + int64_t(1)))}; m3.clear_cards();
+    const auto v5 = std::vector<::bj::Hand>{[&] { ::bj::Hand m1; const auto v2 = std::vector<::bj::Card>{rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(0)), rcm::at(d.deck(), int64_t(d.next()))}; m1.clear_cards();
+    for (const auto& x : v2) *m1.add_cards() = x; return m1; }(), [&] { ::bj::Hand m3; const auto v4 = std::vector<::bj::Card>{rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(1)), rcm::at(d.deck(), (int64_t(d.next()) + int64_t(1)))}; m3.clear_cards();
     for (const auto& x : v4) *m3.add_cards() = x; return m3; }()};
-    const auto& v6 = (int64_t(d.next()) + int64_t(2));
-    const auto& v7 = ((int64_t(rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(0)).rank()) == int64_t(1)) ? int64_t(2) : int64_t(0));
+    const auto v6 = (int64_t(d.next()) + int64_t(2));
+    const auto v7 = ((int64_t(rcm::at(rcm::at(d.hands(), int64_t(0)).cards(), int64_t(0)).rank()) == int64_t(1)) ? int64_t(2) : int64_t(0));
     out.clear_hands();
     for (const auto& x : v5) *out.add_hands() = x;
     out.set_next(v6);
@@ -85,8 +85,8 @@ bool dealerStands(const rcm::Ctx& c_) {
 void dealerDraw(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::bj::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::bj::Data>(c_.d);
-    const auto& v1 = rcm::mconcat<::bj::Card>(d.dealer(), std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(d.next()))});
-    const auto& v2 = (int64_t(d.next()) + int64_t(1));
+    const auto v1 = rcm::mconcat<::bj::Card>(d.dealer(), std::vector<::bj::Card>{rcm::at(d.deck(), int64_t(d.next()))});
+    const auto v2 = (int64_t(d.next()) + int64_t(1));
     out.clear_dealer();
     for (const auto& x : v1) *out.add_dealer() = x;
     out.set_next(v2);

@@ -118,6 +118,27 @@ bad["components"][0]["visible"] = {"@path": "/state/Playing", "map": ["x"]}
 check("view: a map that is not an object is reported", "a map is an object" in "\n".join(
     validate_view(d, expand(bad, MM / "views", []))))
 
+# 7c. TextField (an opaque leaf): its action must pass its text, and only a TextField may.
+ED = ROOT / "specs" / "editor"
+d = ComponentDef(ED / "editor.yaml")
+src = json.loads((ED / "views" / "neutral.view.json").read_text())
+check("the editor's view is valid", validate_view(d, expand(src, ED / "views", [])) == [])
+bad = json.loads(json.dumps(src))
+for c in bad["components"]:
+    if c["id"] == "area":
+        c["action"]["event"]["context"] = {"text": "fixed"}          # does not pass its text
+    if c["id"] == "query":
+        c["textFieldType"] = "richText"
+    if c["id"] == "bUndo":
+        c["action"]["event"] = {"name": "Edit", "context": {"text": {"@value": True}}}
+    if c["id"] == "fileName":
+        c["action"]["event"]["name"] = "Choose"                     # Pick has no field `text`
+errs = "\n".join(validate_view(d, expand(bad, ED / "views", [])))
+check("TextField: an action without {'@value': true} is reported", "area: a TextField's action passes its text" in errs)
+check("TextField: an unknown textFieldType is reported", "query: textFieldType" in errs)
+check("TextField: {'@value': true} outside a TextField is reported", "bUndo: {'@value': true} belongs in the action of a TextField" in errs)
+check("TextField: the text into a payload without that field is reported", "fileName: action context does not fit the 'Choose' payload" in errs)
+
 # 7b. History: entering through it restores what was left; `clear` forgets it.
 W = ROOT / "specs" / "watch" / "watch.yaml"
 rt = Runtime(W)

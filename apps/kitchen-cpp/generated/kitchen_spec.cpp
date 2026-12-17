@@ -11,8 +11,8 @@ void addTimer(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::kitchen::KitchenData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::kitchen::KitchenData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::kitchen::Add>(c_.ev);
-    const auto& v5 = rcm::mconcat<::kitchen::TimerItem>(d.timers(), std::vector<::kitchen::TimerItem>{[&] { ::kitchen::TimerItem m1; const auto& v2 = int64_t(d.next()); const auto& v3 = ev.label(); const auto& v4 = int64_t(ev.seconds()); m1.set_id(v2); m1.set_label(v3); m1.set_seconds(v4); return m1; }()});
-    const auto& v6 = (int64_t(d.next()) + int64_t(1));
+    const auto v5 = rcm::mconcat<::kitchen::TimerItem>(d.timers(), std::vector<::kitchen::TimerItem>{[&] { ::kitchen::TimerItem m1; const auto v2 = int64_t(d.next()); const auto v3 = ev.label(); const auto v4 = int64_t(ev.seconds()); m1.set_id(v2); m1.set_label(v3); m1.set_seconds(v4); return m1; }()});
+    const auto v6 = (int64_t(d.next()) + int64_t(1));
     out.clear_timers();
     for (const auto& x : v5) *out.add_timers() = x;
     out.set_next(v6);
@@ -21,14 +21,14 @@ void removeTimer(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::kitchen::KitchenData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::kitchen::KitchenData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::kitchen::Remove>(c_.ev);
-    const auto& v3 = [&] { std::vector<::kitchen::TimerItem> acc2; for (const auto& x1 : d.timers()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
+    const auto v3 = [&] { std::vector<::kitchen::TimerItem> acc2; for (const auto& x1 : d.timers()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
     out.clear_timers();
     for (const auto& x : v3) *out.add_timers() = x;
 }
 void countRing(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::kitchen::KitchenData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::kitchen::KitchenData>(c_.d);
-    const auto& v1 = (int64_t(d.rings()) + int64_t(1));
+    const auto v1 = (int64_t(d.rings()) + int64_t(1));
     out.set_rings(v1);
 }
 bool hasTimers(const rcm::Ctx& c_) {

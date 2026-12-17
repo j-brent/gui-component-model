@@ -2,7 +2,7 @@
 of the HMI and of the simulation panel, and compare both traces (the Machine's and the
 simulator's) with the reference loopback (rcm/loopback.py, run by the Python interpreter).
 
-Run: python3 tests/test_live_sim.py [--app hmi|watch] [ref] [qml] [cpp BUILD_DIR] [rust]     (default: hmi, ref qml)
+Run: python3 tests/test_live_sim.py [--app hmi|watch|editor] [ref] [qml] [cpp BUILD_DIR] [rust]     (default: hmi, ref qml)
      cpp: after building apps/<app>-cpp into BUILD_DIR; rust: builds apps/<app>-egui (release).
      The watch plays specs/watch/live/*.yaml against its simulator (specs/watch/sim.yaml).
 Screenshots of the live apps: add --shots (written to docs/screens/hmi-*-live-*.png; the Rust

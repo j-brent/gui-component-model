@@ -1,0 +1,28 @@
+{
+ "$comment": "The simulation panel of the editor: the file store behind the port Files. Not part of the editor.",
+ "component": "Disk",
+ "root": "root",
+ "components": [
+  {"id": "root", "component": "Column", "align": "center", "children": ["title", "works", "fails", "hangs", "health", "busyList", "busyRead", "busyWrite", "filesTitle", "files", "counts"]},
+  {"id": "title", "component": "Text", "variant": "h3", "text": "Simulated file store"},
+  {"id": "works", "component": "Text", "variant": "caption", "text": "Every request is answered after 0.6 s.", "visible": {"@path": "/state/Works"}},
+  {"id": "fails", "component": "Text", "variant": "caption", "color": "#c62828", "text": "Every request fails.", "visible": {"@path": "/state/Fails"}},
+  {"id": "hangs", "component": "Text", "variant": "caption", "color": "#b5651d", "text": "Requests are never answered.", "visible": {"@path": "/state/Hangs"}},
+  {"id": "health", "component": "Row", "children": ["work", "fail", "hang"]},
+  {"id": "work", "component": "Button", "child": "workL", "action": {"event": {"name": "Work"}}, "checks": [{"@path": "/enabled/Work"}]},
+  {"id": "workL", "component": "Text", "text": "Works"},
+  {"id": "fail", "component": "Button", "child": "failL", "action": {"event": {"name": "Fail"}}, "checks": [{"@path": "/enabled/Fail"}]},
+  {"id": "failL", "component": "Text", "text": "Fails"},
+  {"id": "hang", "component": "Button", "child": "hangL", "action": {"event": {"name": "Hang"}}, "checks": [{"@path": "/enabled/Hang"}]},
+  {"id": "hangL", "component": "Text", "text": "Hangs"},
+  {"id": "busyList", "component": "Text", "variant": "caption", "text": "listing the files…", "visible": {"@path": "/state/ListBusy"}},
+  {"id": "busyRead", "component": "Text", "variant": "caption", "formatString": "reading ${/data/reading}…", "visible": {"@path": "/state/ReadBusy"}},
+  {"id": "busyWrite", "component": "Text", "variant": "caption", "formatString": "writing ${/data/writing}…", "visible": {"@path": "/state/WriteBusy"}},
+  {"id": "filesTitle", "component": "Text", "variant": "h3", "text": "Files"},
+  {"id": "files", "component": "List", "placeholder": "No files.", "children": {"path": "/data/docs", "componentId": "doc"}},
+  {"id": "doc", "component": "Box", "border": "#c5d3ce", "radius": 4, "width": 320, "children": ["docName", "docText"]},
+  {"id": "docName", "component": "Text", "formatString": "${name}"},
+  {"id": "docText", "component": "Text", "variant": "caption", "text": {"@path": "text"}},
+  {"id": "counts", "component": "Text", "variant": "caption", "formatString": "Reads answered: ${/data/reads} · writes: ${/data/writes}"}
+ ]
+}

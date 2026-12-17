@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from .runtime import ComponentDef
-from .view import load_views, validate_view
+from .view import is_value, load_views, validate_view
 
 COLOURS = {"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa",
            "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"}
@@ -74,6 +74,8 @@ class QmlGen:
         return base + "".join(f"?.[{_js(k)}]" for k in p.strip("/").split("/") if k)
 
     def value(self, x, item):
+        if is_value(x):               # inside a TextField: its own text
+            return "text"
         if isinstance(x, dict) and "@path" in x:
             v = self.path(x["@path"], item)
             if "map" in x:            # a lookup table: String(value) -> result, else "else" or the value
@@ -170,6 +172,38 @@ class QmlGen:
             body = [f"{pad}    ColumnLayout {{", f"{pad}        id: {bid}", f"{pad}        anchors.centerIn: parent",
                     f"{pad}        spacing: {2 if 'width' in c and 'height' in c else 10}"] + self.children(c, item, ind + 2) + [f"{pad}    }}"]
             qtype = "Rectangle"
+        elif k == "TextField":
+            # an opaque leaf: the toolkit's text input. It shows `model` (the binding) and sends
+            # its action when the text differs from it, so a change that comes from the model
+            # (a file loaded, an undo) is shown but never sent back.
+            multi = c.get("textFieldType") == "longText"
+            qtype = "TextArea" if multi else "TextField"
+            if item is not None:
+                raise ValueError(f"{cid}: a TextField inside a list template is not supported")
+            oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
+            ev = c["action"]["event"]
+            field = next(key for key, v in (ev.get("context") or {}).items() if is_value(v))
+            t = c.get("text", "")
+            model = f"String({self.value(t, item)} ?? \"\")" if isinstance(t, dict) else _js(str(t))
+            oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+            props += [f"objectName: {oexpr}",
+                      f"property string model: {model}",
+                      "Component.onCompleted: text = model",
+                      "onModelChanged: if (text !== model) text = model",
+                      f"onTextChanged: if (text !== model) {self.send_call(ev, item)}",
+                      "selectByMouse: true", "font.pixelSize: 15",
+                      'background: Rectangle { color: parent.enabled ? "#ffffff" : "#efe9f1"; border.color: parent.activeFocus ? "#7b4f9d" : "#c9bccf"; radius: 4 }']
+            if "width" in c:
+                props.append(f"Layout.preferredWidth: {self.value(c['width'], item)}")
+            if multi:
+                props += [f"Layout.preferredHeight: {self.value(c.get('height', 240), item)}", "wrapMode: TextEdit.Wrap"]
+            if "label" in c:
+                props.append(f"placeholderText: {self.value(c['label'], item)}")
+            checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
+            if checks:
+                props.append("enabled: " + " && ".join(checks))
+            self.clickmap.append({"objectName": oname, "event": ev["name"], "context": ev.get("context") or {},
+                                  "target": self.target, "input": field})
         elif k == "Button":
             qtype = "Button"
             oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")

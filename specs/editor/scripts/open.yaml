@@ -1,0 +1,37 @@
+# Opening a file: the Open panel waits for the listing, then the chosen file is loaded. With
+# unsaved changes, "Save changes?" comes first: Cancel keeps the document, Don't save opens.
+- view: Open
+- expect: {in: [Listing]}
+- view: Cancel
+- expect: {in: [Editing]}
+- {port: Files.listed, with: {files: [{name: "late.txt"}]}}
+- expect: {in: [Editing], data: {files: []}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- expect: {in: [Choosing], data: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- view: Cancel
+- expect: {in: [Editing]}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "notes.txt"}}
+- expect: {in: [Loading], data: {pending: "notes.txt"}}
+- {port: Files.loaded, with: {name: "notes.txt", text: "Remember the milk."}}
+- expect: {in: [Editing, Quiet], data: {name: "notes.txt", text: "Remember the milk.", saved: "Remember the milk."}}
+- view: Undo
+- expect: {data: {text: "Remember the milk."}}
+- {view: Edit, with: {text: "Remember the milk!"}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "todo.txt"}}
+- expect: {in: [Confirm], data: {then: OPEN_DOC, pending: "todo.txt"}}
+- view: Cancel
+- expect: {in: [Editing], data: {then: STAY, text: "Remember the milk!"}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "todo.txt"}}
+- view: Discard
+- expect: {in: [Loading]}
+- {port: Files.loaded, with: {name: "todo.txt", text: "1. Write the chapter"}}
+- expect: {in: [Editing], data: {name: "todo.txt", text: "1. Write the chapter", undo: []}}
+- view: Undo
+- expect: {data: {text: "1. Write the chapter"}}

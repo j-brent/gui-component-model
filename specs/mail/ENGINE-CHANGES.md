@@ -42,4 +42,8 @@ Rust host's live mode. No engine (`rcm/runtime.py`, `rcm/hosts/cpp/engine.*`,
 - Regenerated every other app with `gen-cpp` and `gen-egui` (mastermind, blackjack, kitchen, hmi
   with its sim, watch with its sim): **no generated file changed**, so their builds and traces are
   unaffected.
-- The mail app on all three targets (see chapter 21).
+- `cargo test --release` in `rcm/hosts/rust`: all pass.
+- The mail app on all three targets (see chapter 21), including its live script on each
+  (`python3 tests/test_live_sim.py --app mail ref qml cpp BUILD rust`).
+- Not re-run: the HMI's and the watch's Rust live scripts (their apps were not rebuilt here). The
+  Rust host change only adds a branch where those scripts would have failed before.

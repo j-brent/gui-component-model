@@ -48,7 +48,7 @@ ApplicationWindow {
                         Text {
                             visible: Boolean(root.vm?.["derived"]?.["doc"]?.["dirty"])
                             Layout.alignment: Qt.AlignHCenter
-                            text: "\u25cf modified"
+                            text: "\u2022 modified"
                             font.pixelSize: 13
                             font.bold: false
                             color: root.paint("#b5651d")
@@ -126,7 +126,7 @@ ApplicationWindow {
                         spacing: 8
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: "\u26a0 " + String(root.vm?.["data"]?.["error"] ?? "")
+                            text: String(root.vm?.["data"]?.["error"] ?? "")
                             font.pixelSize: 15
                             font.bold: false
                             color: root.paint("#c62828")
@@ -138,7 +138,7 @@ ApplicationWindow {
                             enabled: Boolean(root.vm?.["enabled"]?.["Dismiss"])
                             onClicked: bridge.send("Dismiss", {})
                             flat: true
-                            text: "\u2715"
+                            text: "\u00d7"
                         }
                     }
                     Rectangle {
@@ -183,7 +183,7 @@ ApplicationWindow {
                                     focusPolicy: Qt.NoFocus
                                     onClicked: bridge.send("CloseFind", {})
                                     flat: true
-                                    text: "\u2715"
+                                    text: "\u00d7"
                                 }
                             }
                             RowLayout {
@@ -265,7 +265,7 @@ ApplicationWindow {
                                         focusPolicy: Qt.NoFocus
                                         onClicked: bridge.send("Choose", {"name": it8?.["name"]})
                                         flat: true
-                                        text: "\ud83d\udcc4 " + String(it8?.["name"] ?? "")
+                                        text: String(it8?.["name"] ?? "")
                                     }
                                 }
                                 Text { visible: (root.vm?.["data"]?.["files"] || []).length === 0; text: "The file store is empty."; color: "#8a7a92"; font.italic: true; Layout.alignment: Qt.AlignHCenter }

@@ -9,13 +9,13 @@ namespace timer::fn {
 void load(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::kitchen::TimerData&>(out_);
     [[maybe_unused]] const auto& props = rcm::as<::kitchen::TimerItem>(c_.props);
-    const auto& v1 = int64_t(props.seconds());
+    const auto v1 = int64_t(props.seconds());
     out.set_left(v1);
 }
 void tick(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::kitchen::TimerData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::kitchen::TimerData>(c_.d);
-    const auto& v1 = (int64_t(d.left()) - int64_t(1));
+    const auto v1 = (int64_t(d.left()) - int64_t(1));
     out.set_left(v1);
 }
 bool done(const rcm::Ctx& c_) {
@@ -25,7 +25,7 @@ bool done(const rcm::Ctx& c_) {
 QJsonObject rangWith(const rcm::Ctx& c_) {
     ::kitchen::Rang out;
     [[maybe_unused]] const auto& props = rcm::as<::kitchen::TimerItem>(c_.props);
-    const auto& v1 = props.label();
+    const auto v1 = props.label();
     out.set_label(v1);
     return rcm::toJson(out);
 }

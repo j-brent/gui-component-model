@@ -10,7 +10,7 @@ void setSecret(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mastermind::Drawn>(c_.ev);
-    const auto& v1 = ev.values();
+    const auto v1 = ev.values();
     out.clear_secret();
     for (auto x : rcm::vec(v1)) out.add_secret(static_cast<::mastermind::Colour>(x));
 }
@@ -18,7 +18,7 @@ void place(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mastermind::Place>(c_.ev);
-    const auto& v1 = rcm::concat(rcm::vec(d.draft()), rcm::vec(std::vector<int64_t>{int64_t(ev.colour())}));
+    const auto v1 = rcm::concat(rcm::vec(d.draft()), rcm::vec(std::vector<int64_t>{int64_t(ev.colour())}));
     out.clear_draft();
     for (auto x : rcm::vec(v1)) out.add_draft(static_cast<::mastermind::Colour>(x));
 }
@@ -35,8 +35,8 @@ void submit(rcm::Msg& out_, const rcm::Ctx& c_) {
 void reset(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mastermind::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mastermind::Data>(c_.d);
-    const auto& v1 = std::vector<int64_t>{};
-    const auto& v3 = std::vector<int64_t>{};
+    const auto v1 = std::vector<int64_t>{};
+    const auto v3 = std::vector<int64_t>{};
     out.clear_secret();
     for (auto x : rcm::vec(v1)) out.add_secret(static_cast<::mastermind::Colour>(x));
     out.clear_guesses();

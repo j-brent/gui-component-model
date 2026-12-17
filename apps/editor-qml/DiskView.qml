@@ -125,7 +125,7 @@ Item {
                         spacing: 10
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: "\ud83d\udcc4 " + String(it3?.["name"] ?? "")
+                            text: String(it3?.["name"] ?? "")
                             font.pixelSize: 15
                             font.bold: false
                             color: "#22162a"

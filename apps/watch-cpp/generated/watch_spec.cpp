@@ -8,15 +8,15 @@
 namespace watch::fn {
 void resetClock(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
-    const auto& v1 = int64_t(43200);
-    const auto& v2 = int64_t(1987);
-    const auto& v3 = int64_t(6);
-    const auto& v4 = int64_t(1);
-    const auto& v5 = int64_t(1);
-    const auto& v6 = int64_t(720);
-    const auto& v7 = int64_t(720);
-    const auto& v8 = int64_t(0);
-    const auto& v9 = int64_t(0);
+    const auto v1 = int64_t(43200);
+    const auto v2 = int64_t(1987);
+    const auto v3 = int64_t(6);
+    const auto v4 = int64_t(1);
+    const auto v5 = int64_t(1);
+    const auto v6 = int64_t(720);
+    const auto v7 = int64_t(720);
+    const auto v8 = int64_t(0);
+    const auto v9 = int64_t(0);
     out.set_seconds(v1);
     out.set_year(v2);
     out.set_month(v3);
@@ -29,21 +29,21 @@ void resetClock(rcm::Msg& out_, const rcm::Ctx& c_) {
 }
 void resetMode(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
-    const auto& v1 = false;
+    const auto v1 = false;
     out.set_h24(v1);
 }
 void tick(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
     if ((int64_t(d.seconds()) < int64_t(86399))) {
-        const auto& v1 = (int64_t(d.seconds()) + int64_t(1));
+        const auto v1 = (int64_t(d.seconds()) + int64_t(1));
         out.set_seconds(v1);
     } else {
-        const auto& v2 = int64_t(0);
-        const auto& v3 = (rcm::mod(int64_t(d.weekday()), int64_t(7)) + int64_t(1));
-        const auto& v4 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? (int64_t(d.day()) + int64_t(1)) : int64_t(1));
-        const auto& v5 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? int64_t(d.month()) : (rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)));
-        const auto& v6 = (((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) || (int64_t(d.month()) < int64_t(12))) ? int64_t(d.year()) : (int64_t(d.year()) + int64_t(1)));
+        const auto v2 = int64_t(0);
+        const auto v3 = (rcm::mod(int64_t(d.weekday()), int64_t(7)) + int64_t(1));
+        const auto v4 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? (int64_t(d.day()) + int64_t(1)) : int64_t(1));
+        const auto v5 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? int64_t(d.month()) : (rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)));
+        const auto v6 = (((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) || (int64_t(d.month()) < int64_t(12))) ? int64_t(d.year()) : (int64_t(d.year()) + int64_t(1)));
         out.set_seconds(v2);
         out.set_weekday(v3);
         out.set_day(v4);
@@ -54,114 +54,114 @@ void tick(rcm::Msg& out_, const rcm::Ctx& c_) {
 void incSec(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (int64_t(d.seconds()) - rcm::mod(int64_t(d.seconds()), int64_t(60)));
+    const auto v1 = (int64_t(d.seconds()) - rcm::mod(int64_t(d.seconds()), int64_t(60)));
     out.set_seconds(v1);
 }
 void inc1Min(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.seconds()) - (rcm::mod(rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60)), int64_t(10)) * int64_t(60))) + (rcm::mod((rcm::mod(rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(10)) * int64_t(60)));
+    const auto v1 = ((int64_t(d.seconds()) - (rcm::mod(rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60)), int64_t(10)) * int64_t(60))) + (rcm::mod((rcm::mod(rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(10)) * int64_t(60)));
     out.set_seconds(v1);
 }
 void inc10Min(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.seconds()) - (rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6)) * int64_t(600))) + (rcm::mod((rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6)) + int64_t(1)), int64_t(6)) * int64_t(600)));
+    const auto v1 = ((int64_t(d.seconds()) - (rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6)) * int64_t(600))) + (rcm::mod((rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6)) + int64_t(1)), int64_t(6)) * int64_t(600)));
     out.set_seconds(v1);
 }
 void incHr(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = rcm::mod((int64_t(d.seconds()) + int64_t(3600)), int64_t(86400));
+    const auto v1 = rcm::mod((int64_t(d.seconds()) + int64_t(3600)), int64_t(86400));
     out.set_seconds(v1);
 }
 void incMon(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1));
-    const auto& v2 = ((int64_t(d.day()) <= int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, ((rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)) - int64_t(1))))) ? int64_t(d.day()) : int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, ((rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)) - int64_t(1)))));
+    const auto v1 = (rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1));
+    const auto v2 = ((int64_t(d.day()) <= int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, ((rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)) - int64_t(1))))) ? int64_t(d.day()) : int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, ((rcm::mod(int64_t(d.month()), int64_t(12)) + int64_t(1)) - int64_t(1)))));
     out.set_month(v1);
     out.set_day(v2);
 }
 void incDate(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? (int64_t(d.day()) + int64_t(1)) : int64_t(1));
+    const auto v1 = ((int64_t(d.day()) < int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(int64_t(d.year()), int64_t(4)) == int64_t(0)) && (rcm::mod(int64_t(d.year()), int64_t(100)) != int64_t(0))) || (rcm::mod(int64_t(d.year()), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? (int64_t(d.day()) + int64_t(1)) : int64_t(1));
     out.set_day(v1);
 }
 void incDay(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (rcm::mod(int64_t(d.weekday()), int64_t(7)) + int64_t(1));
+    const auto v1 = (rcm::mod(int64_t(d.weekday()), int64_t(7)) + int64_t(1));
     out.set_weekday(v1);
 }
 void incYear(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980));
-    const auto& v2 = ((int64_t(d.day()) <= int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(4)) == int64_t(0)) && (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(100)) != int64_t(0))) || (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? int64_t(d.day()) : int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(4)) == int64_t(0)) && (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(100)) != int64_t(0))) || (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1)))));
+    const auto v1 = ((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980));
+    const auto v2 = ((int64_t(d.day()) <= int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(4)) == int64_t(0)) && (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(100)) != int64_t(0))) || (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1))))) ? int64_t(d.day()) : int64_t(rcm::at(std::vector<int64_t>{int64_t(31), ((((rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(4)) == int64_t(0)) && (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(100)) != int64_t(0))) || (rcm::mod(((int64_t(d.year()) < int64_t(2099)) ? (int64_t(d.year()) + int64_t(1)) : int64_t(1980)), int64_t(400)) == int64_t(0))) ? int64_t(29) : int64_t(28)), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31), int64_t(31), int64_t(30), int64_t(31), int64_t(30), int64_t(31)}, (int64_t(d.month()) - int64_t(1)))));
     out.set_year(v1);
     out.set_day(v2);
 }
 void toggle24(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (!d.h24());
+    const auto v1 = (!d.h24());
     out.set_h24(v1);
 }
 void incT1Hr(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = rcm::mod((int64_t(d.t1()) + int64_t(60)), int64_t(1440));
+    const auto v1 = rcm::mod((int64_t(d.t1()) + int64_t(60)), int64_t(1440));
     out.set_t1(v1);
 }
 void incT1TenMin(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.t1()) - (rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10)) * int64_t(10))) + (rcm::mod((rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(6)) * int64_t(10)));
+    const auto v1 = ((int64_t(d.t1()) - (rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10)) * int64_t(10))) + (rcm::mod((rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(6)) * int64_t(10)));
     out.set_t1(v1);
 }
 void incT1Min(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.t1()) - rcm::mod(int64_t(d.t1()), int64_t(10))) + rcm::mod((rcm::mod(int64_t(d.t1()), int64_t(10)) + int64_t(1)), int64_t(10)));
+    const auto v1 = ((int64_t(d.t1()) - rcm::mod(int64_t(d.t1()), int64_t(10))) + rcm::mod((rcm::mod(int64_t(d.t1()), int64_t(10)) + int64_t(1)), int64_t(10)));
     out.set_t1(v1);
 }
 void incT2Hr(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = rcm::mod((int64_t(d.t2()) + int64_t(60)), int64_t(1440));
+    const auto v1 = rcm::mod((int64_t(d.t2()) + int64_t(60)), int64_t(1440));
     out.set_t2(v1);
 }
 void incT2TenMin(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.t2()) - (rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10)) * int64_t(10))) + (rcm::mod((rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(6)) * int64_t(10)));
+    const auto v1 = ((int64_t(d.t2()) - (rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10)) * int64_t(10))) + (rcm::mod((rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10)) + int64_t(1)), int64_t(6)) * int64_t(10)));
     out.set_t2(v1);
 }
 void incT2Min(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.t2()) - rcm::mod(int64_t(d.t2()), int64_t(10))) + rcm::mod((rcm::mod(int64_t(d.t2()), int64_t(10)) + int64_t(1)), int64_t(10)));
+    const auto v1 = ((int64_t(d.t2()) - rcm::mod(int64_t(d.t2()), int64_t(10))) + rcm::mod((rcm::mod(int64_t(d.t2()), int64_t(10)) + int64_t(1)), int64_t(10)));
     out.set_t2(v1);
 }
 void swTick(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (int64_t(d.sw()) + int64_t(1));
+    const auto v1 = (int64_t(d.sw()) + int64_t(1));
     out.set_sw(v1);
 }
 void swLap(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = int64_t(d.sw());
+    const auto v1 = int64_t(d.sw());
     out.set_lap(v1);
 }
 void swReset(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = int64_t(0);
-    const auto& v2 = int64_t(0);
+    const auto v1 = int64_t(0);
+    const auto v2 = int64_t(0);
     out.set_sw(v1);
     out.set_lap(v2);
 }
@@ -188,25 +188,25 @@ bool valid(const rcm::Ctx& c_) {
 QJsonObject lcd(const rcm::Ctx& c_) {
     ::watch::Lcd out;
     [[maybe_unused]] const auto& d = rcm::as<::watch::Data>(c_.d);
-    const auto& v1 = (d.h24() ? rcm::div(int64_t(d.seconds()), int64_t(3600)) : ((rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(3600)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(3600)), int64_t(12))));
-    const auto& v2 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60));
-    const auto& v3 = rcm::mod(int64_t(d.seconds()), int64_t(60));
-    const auto& v4 = ((!d.h24()) && (int64_t(d.seconds()) >= int64_t(43200)));
-    const auto& v5 = (d.h24() ? rcm::div(int64_t(d.t1()), int64_t(60)) : ((rcm::mod(rcm::div(int64_t(d.t1()), int64_t(60)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.t1()), int64_t(60)), int64_t(12))));
-    const auto& v6 = rcm::mod(int64_t(d.t1()), int64_t(60));
-    const auto& v7 = ((!d.h24()) && (int64_t(d.t1()) >= int64_t(720)));
-    const auto& v8 = (d.h24() ? rcm::div(int64_t(d.t2()), int64_t(60)) : ((rcm::mod(rcm::div(int64_t(d.t2()), int64_t(60)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.t2()), int64_t(60)), int64_t(12))));
-    const auto& v9 = rcm::mod(int64_t(d.t2()), int64_t(60));
-    const auto& v10 = ((!d.h24()) && (int64_t(d.t2()) >= int64_t(720)));
-    const auto& v11 = rcm::mod(rcm::div((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(6000)), int64_t(60));
-    const auto& v12 = rcm::mod(rcm::div((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(100)), int64_t(60));
-    const auto& v13 = rcm::mod((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(100));
-    const auto& v14 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6));
-    const auto& v15 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(10));
-    const auto& v16 = rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10));
-    const auto& v17 = rcm::mod(int64_t(d.t1()), int64_t(10));
-    const auto& v18 = rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10));
-    const auto& v19 = rcm::mod(int64_t(d.t2()), int64_t(10));
+    const auto v1 = (d.h24() ? rcm::div(int64_t(d.seconds()), int64_t(3600)) : ((rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(3600)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(3600)), int64_t(12))));
+    const auto v2 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(60));
+    const auto v3 = rcm::mod(int64_t(d.seconds()), int64_t(60));
+    const auto v4 = ((!d.h24()) && (int64_t(d.seconds()) >= int64_t(43200)));
+    const auto v5 = (d.h24() ? rcm::div(int64_t(d.t1()), int64_t(60)) : ((rcm::mod(rcm::div(int64_t(d.t1()), int64_t(60)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.t1()), int64_t(60)), int64_t(12))));
+    const auto v6 = rcm::mod(int64_t(d.t1()), int64_t(60));
+    const auto v7 = ((!d.h24()) && (int64_t(d.t1()) >= int64_t(720)));
+    const auto v8 = (d.h24() ? rcm::div(int64_t(d.t2()), int64_t(60)) : ((rcm::mod(rcm::div(int64_t(d.t2()), int64_t(60)), int64_t(12)) == int64_t(0)) ? int64_t(12) : rcm::mod(rcm::div(int64_t(d.t2()), int64_t(60)), int64_t(12))));
+    const auto v9 = rcm::mod(int64_t(d.t2()), int64_t(60));
+    const auto v10 = ((!d.h24()) && (int64_t(d.t2()) >= int64_t(720)));
+    const auto v11 = rcm::mod(rcm::div((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(6000)), int64_t(60));
+    const auto v12 = rcm::mod(rcm::div((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(100)), int64_t(60));
+    const auto v13 = rcm::mod((c_.state("SwLap") ? int64_t(d.lap()) : int64_t(d.sw())), int64_t(100));
+    const auto v14 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(600)), int64_t(6));
+    const auto v15 = rcm::mod(rcm::div(int64_t(d.seconds()), int64_t(60)), int64_t(10));
+    const auto v16 = rcm::div(rcm::mod(int64_t(d.t1()), int64_t(60)), int64_t(10));
+    const auto v17 = rcm::mod(int64_t(d.t1()), int64_t(10));
+    const auto v18 = rcm::div(rcm::mod(int64_t(d.t2()), int64_t(60)), int64_t(10));
+    const auto v19 = rcm::mod(int64_t(d.t2()), int64_t(10));
     out.set_hour(v1);
     out.set_minute(v2);
     out.set_second(v3);

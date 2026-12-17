@@ -21,7 +21,7 @@
   {"id": "filesTitle", "component": "Text", "variant": "h3", "text": "Files"},
   {"id": "files", "component": "List", "placeholder": "No files.", "children": {"path": "/data/docs", "componentId": "doc"}},
   {"id": "doc", "component": "Box", "border": "#c5d3ce", "radius": 4, "width": 320, "children": ["docName", "docText"]},
-  {"id": "docName", "component": "Text", "formatString": "📄 ${name}"},
+  {"id": "docName", "component": "Text", "formatString": "${name}"},
   {"id": "docText", "component": "Text", "variant": "caption", "text": {"@path": "text"}},
   {"id": "counts", "component": "Text", "variant": "caption", "formatString": "Reads answered: ${/data/reads} · writes: ${/data/writes}"}
  ]

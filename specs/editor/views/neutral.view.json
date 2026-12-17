@@ -8,7 +8,7 @@
   {"id": "titleRow", "component": "Row", "children": ["title", "untitled", "modified"]},
   {"id": "title", "component": "Text", "variant": "h3", "text": {"@path": "/data/name"}, "visible": {"@path": "/data/name"}},
   {"id": "untitled", "component": "Text", "variant": "h3", "text": "Untitled", "visible": {"@path": "/derived/doc/untitled"}},
-  {"id": "modified", "component": "Text", "variant": "caption", "text": "● modified", "color": "#b5651d", "visible": {"@path": "/derived/doc/dirty"}},
+  {"id": "modified", "component": "Text", "variant": "caption", "text": "• modified", "color": "#b5651d", "visible": {"@path": "/derived/doc/dirty"}},
 
   {"id": "toolbar", "component": "Row", "gap": 4, "visible": {"@path": "/state/Editing"}, "children": ["bNew", "bOpen", "bSave", "bSaveAs"]},
   {"id": "toolbar2", "component": "Row", "gap": 4, "visible": {"@path": "/state/Editing"}, "children": ["bUndo", "bRedo", "bFind"]},
@@ -28,9 +28,9 @@
   {"id": "bFindL", "component": "Text", "text": "Find"},
 
   {"id": "errorRow", "component": "Row", "visible": {"@path": "/data/error"}, "children": ["errorText", "bDismiss"]},
-  {"id": "errorText", "component": "Text", "color": "#c62828", "formatString": "⚠ ${/data/error}"},
+  {"id": "errorText", "component": "Text", "color": "#c62828", "formatString": "${/data/error}"},
   {"id": "bDismiss", "component": "Button", "variant": "borderless", "child": "bDismissL", "action": {"event": {"name": "Dismiss"}}, "checks": [{"@path": "/enabled/Dismiss"}]},
-  {"id": "bDismissL", "component": "Text", "text": "✕"},
+  {"id": "bDismissL", "component": "Text", "text": "×"},
 
   {"id": "findBar", "component": "Box", "border": "#c9bccf", "radius": 6, "visible": {"@path": "/state/FindOpen"}, "children": ["findRow", "replaceRow"]},
   {"id": "findRow", "component": "Row", "children": ["query", "hits", "bCloseFind"]},
@@ -38,7 +38,7 @@
    "action": {"event": {"name": "SetQuery", "context": {"text": {"@value": true}}}}},
   {"id": "hits", "component": "Text", "variant": "caption", "formatString": "${/derived/info/hits} found"},
   {"id": "bCloseFind", "component": "Button", "variant": "borderless", "child": "bCloseFindL", "action": {"event": {"name": "CloseFind"}}},
-  {"id": "bCloseFindL", "component": "Text", "text": "✕"},
+  {"id": "bCloseFindL", "component": "Text", "text": "×"},
   {"id": "replaceRow", "component": "Row", "children": ["replacement", "bReplaceAll"]},
   {"id": "replacement", "component": "TextField", "label": "Replace with", "width": 190, "text": {"@path": "/data/replacement"},
    "action": {"event": {"name": "SetReplacement", "context": {"text": {"@value": true}}}}},
@@ -54,7 +54,7 @@
   {"id": "chooseTitle", "component": "Text", "variant": "h3", "text": "Open a file"},
   {"id": "fileList", "component": "List", "placeholder": "The file store is empty.", "children": {"path": "/data/files", "componentId": "fileButton"}},
   {"id": "fileButton", "component": "Button", "variant": "borderless", "child": "fileButtonL", "action": {"event": {"name": "Choose", "context": {"name": {"@path": "name"}}}}},
-  {"id": "fileButtonL", "component": "Text", "formatString": "📄 ${name}"},
+  {"id": "fileButtonL", "component": "Text", "formatString": "${name}"},
   {"id": "bCancelOpen", "component": "Button", "child": "bCancelOpenL", "action": {"event": {"name": "Cancel"}}},
   {"id": "bCancelOpenL", "component": "Text", "text": "Cancel"},
 

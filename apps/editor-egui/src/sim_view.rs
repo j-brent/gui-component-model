@@ -69,7 +69,7 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                 ui.push_id(i, |ui| {
                     let item = Some(it);
                     ui::boxed(ui, Some("doc"), None, Some(paint("#c5d3ce")), 4.0f32, None, |ui| {  // doc
-                        ui::text(ui, &format("\u{1f4c4} ${name}", vm, item), "");
+                        ui::text(ui, &format("${name}", vm, item), "");
                         ui::text(ui, &show(resolve("text", vm, item)), "caption");
                     });
                 });

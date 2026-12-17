@@ -10,34 +10,34 @@ namespace machine::fn {
 QJsonObject loginReq(const rcm::Ctx& c_) {
     ::hmi::SignIn out;
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::SignIn>(c_.ev);
-    const auto& v1 = ev.token();
+    const auto v1 = ev.token();
     out.set_token(v1);
     return rcm::toJson(out);
 }
 void setUser(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::LoggedIn>(c_.ev);
-    const auto& v1 = ev.user();
+    const auto v1 = ev.user();
     *out.mutable_user() = v1;
 }
 void setProgram(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Choose>(c_.ev);
-    const auto& v1 = ev.program();
+    const auto v1 = ev.program();
     *out.mutable_program() = v1;
 }
 QJsonObject loadCmd(const rcm::Ctx& c_) {
     ::hmi::SetLoad out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = int64_t(d.program().kg());
+    const auto v1 = int64_t(d.program().kg());
     out.set_kg(v1);
     return rcm::toJson(out);
 }
 QJsonObject workoutProps(const rcm::Ctx& c_) {
     ::hmi::WorkoutProps out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.program();
-    const auto& v2 = c_.state("Normal");
+    const auto v1 = d.program();
+    const auto v2 = c_.state("Normal");
     *out.mutable_program() = v1;
     out.set_safe(v2);
     return rcm::toJson(out);
@@ -45,27 +45,27 @@ QJsonObject workoutProps(const rcm::Ctx& c_) {
 void storeResults(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Finished>(c_.ev);
-    const auto& v1 = ev.log();
+    const auto v1 = ev.log();
     *out.mutable_results() = v1;
 }
 QJsonObject uploadReq(const rcm::Ctx& c_) {
     ::hmi::Upload out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.results();
+    const auto v1 = d.results();
     *out.mutable_results() = v1;
     return rcm::toJson(out);
 }
 void queueResults(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v3 = rcm::mconcat<::hmi::Batch>(d.outbox(), std::vector<::hmi::Batch>{[&] { ::hmi::Batch m1; const auto& v2 = d.results(); *m1.mutable_sets() = v2; return m1; }()});
+    const auto v3 = rcm::mconcat<::hmi::Batch>(d.outbox(), std::vector<::hmi::Batch>{[&] { ::hmi::Batch m1; const auto v2 = d.results(); *m1.mutable_sets() = v2; return m1; }()});
     out.clear_outbox();
     for (const auto& x : v3) *out.add_outbox() = x;
 }
 QJsonObject outboxReq(const rcm::Ctx& c_) {
     ::hmi::Persist out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.outbox();
+    const auto v1 = d.outbox();
     *out.mutable_outbox() = v1;
     return rcm::toJson(out);
 }

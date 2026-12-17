@@ -65,7 +65,7 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                 ui::text(ui, "Untitled", "h3");
             }
             if truthy(resolve("/derived/doc/dirty", vm, item)) {
-                ui::text_coloured(ui, "\u{25cf} modified", "caption", paint("#b5651d"));
+                ui::text_coloured(ui, "\u{2022} modified", "caption", paint("#b5651d"));
             }
         });
         if truthy(resolve("/state/Editing", vm, item)) {
@@ -87,8 +87,8 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
         }
         if truthy(resolve("/data/error", vm, item)) {
             ui::centered_row(ui, "errorRow", |ui| {  // errorRow
-                ui::text_coloured(ui, &format("\u{26a0} ${/data/error}", vm, item), "", paint("#c62828"));
-                ui::button(ui, &BUTTONS[7], vm, item, Content::Label("\u{2715}"), "borderless", out);  // bDismiss
+                ui::text_coloured(ui, &format("${/data/error}", vm, item), "", paint("#c62828"));
+                ui::button(ui, &BUTTONS[7], vm, item, Content::Label("\u{d7}"), "borderless", out);  // bDismiss
             });
         }
         if truthy(resolve("/state/FindOpen", vm, item)) {
@@ -96,7 +96,7 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                 ui.horizontal(|ui| {  // findRow
                     ui::text_field(ui, &BUTTONS[8], vm, item, &show(resolve("/data/query", vm, item)), false, 190.0f32, 240.0f32, "Find", out);  // query
                     ui::text(ui, &format("${/derived/info/hits} found", vm, item), "caption");
-                    ui::button(ui, &BUTTONS[9], vm, item, Content::Label("\u{2715}"), "borderless", out);  // bCloseFind
+                    ui::button(ui, &BUTTONS[9], vm, item, Content::Label("\u{d7}"), "borderless", out);  // bCloseFind
                 });
                 ui.horizontal(|ui| {  // replaceRow
                     ui::text_field(ui, &BUTTONS[10], vm, item, &show(resolve("/data/replacement", vm, item)), false, 190.0f32, 240.0f32, "Replace with", out);  // replacement
@@ -118,7 +118,7 @@ pub fn view(ui: &mut Ui, vm: &Value, out: &mut Vec<Press>) {
                     for (i, it) in items.iter().enumerate() {
                         ui.push_id(i, |ui| {
                             let item = Some(it);
-                            ui::button(ui, &BUTTONS[13], vm, item, Content::Label(&format("\u{1f4c4} ${name}", vm, item)), "borderless", out);  // fileButton
+                            ui::button(ui, &BUTTONS[13], vm, item, Content::Label(&format("${name}", vm, item)), "borderless", out);  // fileButton
                         });
                     }
                     if items.is_empty() { ui::placeholder(ui, "The file store is empty."); }

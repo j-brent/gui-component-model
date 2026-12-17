@@ -57,7 +57,7 @@ as `60` in JSON). No existing app sends floats from QML, and their traces are un
 | `python3 tests/test_rules.py` | all ok |
 | `QT_QPA_PLATFORM=offscreen python3 tests/test_qml_replays.py` | 30/30 ok (every other app, Python host changed) |
 | drawing QML replays (`apps/drawing-qml/main.py --replay`) | 6/6 |
-| `tests/test_cpp_target.py` for drawing, kitchen, watch, mastermind, blackjack, hmi (all rebuilt: `host.cpp` changed) | see the final report |
+| `tests/test_cpp_target.py` for drawing, kitchen, watch, mastermind, blackjack, hmi (all rebuilt: `host.cpp` changed) | all ok: 6 + 1 + 10 + 2 + 9 + 6 scripts |
 | `tests/test_rust_target.py drawing` | 6/6 |
 | Other Rust apps | not rebuilt: `ui.rs` only gained items, and their generated `view.rs` is unchanged |
 | `cargo test --release` in `rcm/hosts/rust` | not needed: the engine is unchanged; `ui.rs` is behind the `egui` feature |

@@ -6,7 +6,7 @@
 
 *Python + QML replays of the golden scripts: an ellipse being dragged out (grey outline: the draft); the ellipse being moved (blue outline: selected; the buttons wait while the pointer is down); the selected ellipse lies under the rectangle after To back. Last: the Rust + egui app at the same step of `z-order`.*
 
-The sixth app is a small Inkscape: rectangles and ellipses on a canvas. You choose a tool, drag out a shape, click a shape to select it, drag it to move it, recolour it, delete it, put it on top or at the bottom, and undo or redo every change. `specs/drawing/drawing.yaml` is the spec. The sketch in `content/examples/drawing.json` said it "fits well", because tools as modes is the textbook use of statecharts. It does fit. The work was in the view: no view component could draw shapes or report the pointer.
+This app is a small Inkscape: rectangles and ellipses on a canvas. You choose a tool, drag out a shape, click a shape to select it, drag it to move it, recolour it, delete it, put it on top or at the bottom, and undo or redo every change. `specs/drawing/drawing.yaml` is the spec. The sketch in `content/examples/drawing.json` said it "fits well", because tools as modes is the textbook use of statecharts. It does fit. The work was in the view: no view component could draw shapes or report the pointer.
 
 ## The statechart
 

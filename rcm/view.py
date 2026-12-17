@@ -202,8 +202,8 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
                         d.canon_msg(ev["name"], {"x": 0, "y": 0})
                     except Exception as e:
                         errs.append(f"{cid}: {key}: the '{ev['name']}' payload has no int fields x and y: {e}")
-        elif any(k in c for k in CANVAS_KEYS + ("shapes",)):
-            errs.append(f"{cid}: `shapes`, `press`, `move` and `release` belong on a Canvas")
+        elif any(k in c for k in ("shapes", "press", "move")):
+            errs.append(f"{cid}: `shapes`, `press` and `move` belong on a Canvas")
         for p in bindings({k: v for k, v in c.items() if k not in ACTION_KEYS + CANVAS_KEYS + ("shapes",)}):
             if _resolve(p, root, scope) is None:
                 errs.append(f"{cid}: path '{p}' does not exist in the view-model")

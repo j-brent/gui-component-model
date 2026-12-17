@@ -1,0 +1,217 @@
+# Notation v0.2 — a small text editor: one plain-text document, opened from and saved to a file
+# store behind the port Files. Types: editor.proto. Realises content/examples/texteditor.json.
+#
+# The text area is an OPAQUE LEAF (content/04-coverage.md): a toolkit widget, the built-in view
+# component TextField, that reports the whole new text as Edit{text}. Cursor, selection, input
+# methods and line wrapping stay inside the widget; the statechart never sees a keystroke.
+component: Editor
+doc: >
+  Type, undo and redo, find and replace all; New, Open and Save (as) through the file store, with
+  "save changes?" before unsaved work is dropped, and a state for each file operation in flight,
+  each with its failure path.
+
+types: {proto: editor.proto, package: editor, record: EditorData}
+
+data: {text: "", name: "", saved: "", undo: [], redo: [], seq: 1, query: "", replacement: "",
+       files: [], pending: "", target: "", draft: "", then: STAY, error: ""}
+
+events:
+  Edit:           Text        # from the text area: the whole new text
+  Undo:           Empty
+  Redo:           Empty
+  New:            Empty
+  Open:           Empty
+  Save:           Empty       # the toolbar, the question and the Save-as panel all mean "save now"
+  SaveAs:         Empty
+  Choose:         Pick        # a file in the Open panel
+  Discard:        Empty
+  Cancel:         Empty
+  SetName:        Text        # from the name field of the Save-as panel
+  Dismiss:        Empty       # hide the error line
+  OpenFind:       Empty
+  CloseFind:      Empty
+  SetQuery:       Text        # from the find field
+  SetReplacement: Text        # from the replace field
+  ReplaceAll:     Empty
+
+ports:
+  Files:
+    commands: {list: Empty, read: Read, write: Write}
+    events:   {listed: Listing, listFailed: Failed, loaded: Loaded, readFailed: Failed,
+               written: Written, writeFailed: Failed}
+
+functions:
+  # editing and undo: the undo stack holds the text before each burst of typing
+  pushEdit:   {kind: action, in: {d: EditorData, ev: Text},
+               contract: "a new burst of typing: undo += {seq, text}; redo := []; seq += 1; text := ev.text",
+               cel: '{"undo": d.undo + [Snapshot{n: d.seq, text: d.text}], "redo": [], "seq": d.seq + 1, "text": ev.text}'}
+  setText:    {kind: action, in: {d: EditorData, ev: Text}, contract: "text := ev.text (same burst: no new snapshot)",
+               cel: '{"text": ev.text}'}
+  snapshot:   {kind: action, in: {d: EditorData}, contract: "undo += {seq, text}; redo := []; seq += 1",
+               cel: '{"undo": d.undo + [Snapshot{n: d.seq, text: d.text}], "redo": [], "seq": d.seq + 1}'}
+  undo:       {kind: action, in: {d: EditorData},
+               contract: "text := top of undo, which is removed; redo += {seq, the text before}; seq += 1",
+               cel: '{"text": d.undo[size(d.undo) - 1].text, "undo": d.undo.filter(s, s.n != d.undo[size(d.undo) - 1].n),
+                      "redo": d.redo + [Snapshot{n: d.seq, text: d.text}], "seq": d.seq + 1}'}
+  redo:       {kind: action, in: {d: EditorData},
+               contract: "text := top of redo, which is removed; undo += {seq, the text before}; seq += 1",
+               cel: '{"text": d.redo[size(d.redo) - 1].text, "redo": d.redo.filter(s, s.n != d.redo[size(d.redo) - 1].n),
+                      "undo": d.undo + [Snapshot{n: d.seq, text: d.text}], "seq": d.seq + 1}'}
+  canUndo:    {kind: guard, in: {d: EditorData}, contract: "undo is not empty", cel: 'size(d.undo) > 0'}
+  canRedo:    {kind: guard, in: {d: EditorData}, contract: "redo is not empty", cel: 'size(d.redo) > 0'}
+  dirty:      {kind: guard, in: {d: EditorData}, contract: "the text differs from the last loaded or saved text",
+               cel: 'd.text != d.saved'}
+  newDoc:     {kind: action, in: {d: EditorData}, contract: "an empty, untitled document with no history",
+               cel: '{"text": "", "saved": "", "name": "", "undo": [], "redo": [], "then": 0, "error": ""}'}
+  clearError: {kind: action, in: {d: EditorData}, contract: "error := \"\"", cel: '{"error": ""}'}
+
+  # find and replace
+  setQuery:   {kind: action, in: {d: EditorData, ev: Text}, contract: "query := ev.text", cel: '{"query": ev.text}'}
+  setReplacement: {kind: action, in: {d: EditorData, ev: Text}, contract: "replacement := ev.text",
+                   cel: '{"replacement": ev.text}'}
+  hasQuery:   {kind: guard, in: {d: EditorData}, contract: "query is not empty", cel: 'd.query != ""'}
+  replaceAll: {kind: action, in: {d: EditorData},
+               contract: "text := text with every occurrence of query, left to right and not overlapping, replaced by replacement"}
+               # native: core CEL has no string search (specs/editor/editor.py, native/editor.cpp, native/editor.rs)
+
+  # files
+  storeListing: {kind: action, in: {d: EditorData, ev: Listing}, contract: "files := ev.files", cel: '{"files": ev.files}'}
+  pick:       {kind: action, in: {d: EditorData, ev: Pick}, contract: "pending := ev.name", cel: '{"pending": ev.name}'}
+  thenNew:    {kind: action, in: {d: EditorData}, contract: "then := NEW_DOC", cel: '{"then": 1}'}
+  thenOpen:   {kind: action, in: {d: EditorData}, contract: "then := OPEN_DOC", cel: '{"then": 2}'}
+  stay:       {kind: action, in: {d: EditorData}, contract: "then := STAY (the question is dropped)", cel: '{"then": 0}'}
+  isThenNew:  {kind: guard, in: {d: EditorData}, contract: "then = NEW_DOC", cel: 'd.then == 1'}
+  isThenOpen: {kind: guard, in: {d: EditorData}, contract: "then = OPEN_DOC", cel: 'd.then == 2'}
+  named:      {kind: guard, in: {d: EditorData}, contract: "the document has a file name", cel: 'd.name != ""'}
+  aimAtName:  {kind: action, in: {d: EditorData}, contract: "target := name", cel: '{"target": d.name}'}
+  startNaming: {kind: action, in: {d: EditorData}, contract: "draft := name (the field starts with the current name)",
+                cel: '{"draft": d.name}'}
+  setDraft:   {kind: action, in: {d: EditorData, ev: Text}, contract: "draft := ev.text", cel: '{"draft": ev.text}'}
+  draftOk:    {kind: guard, in: {d: EditorData}, contract: "the typed name is not empty", cel: 'd.draft != ""'}
+  aimAtDraft: {kind: action, in: {d: EditorData}, contract: "target := draft", cel: '{"target": d.draft}'}
+  writeReq:   {kind: payload, in: {d: EditorData}, out: Write, contract: "-> {target, text}",
+               cel: '{"name": d.target, "text": d.text}'}
+  readReq:    {kind: payload, in: {d: EditorData}, out: Read, contract: "-> {pending}", cel: '{"name": d.pending}'}
+  markSaved:  {kind: action, in: {d: EditorData, ev: Written},
+               contract: "name := ev.name; saved := ev.text (what the store holds, so dirty stays true for edits made since); error := \"\"",
+               cel: '{"name": ev.name, "saved": ev.text, "error": ""}'}
+  forTarget:  {kind: guard, in: {d: EditorData, ev: Written}, contract: "the answer is for the file being saved: ev.name = target",
+               cel: 'ev.name == d.target'}
+  failedTarget: {kind: guard, in: {d: EditorData, ev: Failed}, contract: "ev.name = target", cel: 'ev.name == d.target'}
+  forPending: {kind: guard, in: {d: EditorData, ev: Loaded}, contract: "the answer is for the file being opened: ev.name = pending",
+               cel: 'ev.name == d.pending'}
+  failedPending: {kind: guard, in: {d: EditorData, ev: Failed}, contract: "ev.name = pending", cel: 'ev.name == d.pending'}
+  timedOut:   {kind: action, in: {d: EditorData}, contract: "error := the store did not answer; then := STAY",
+               cel: '{"error": "The file store did not answer.", "then": 0}'}
+  load:       {kind: action, in: {d: EditorData, ev: Loaded},
+               contract: "the loaded file becomes the document: text, saved := ev.text; name := ev.name; no history; then := STAY",
+               cel: '{"text": ev.text, "saved": ev.text, "name": ev.name, "undo": [], "redo": [], "then": 0, "error": "", "pending": ""}'}
+  failed:     {kind: action, in: {d: EditorData, ev: Failed}, contract: "error := ev.reason; then := STAY (what was to follow is dropped)",
+               cel: '{"error": ev.reason, "then": 0}'}
+
+  # for the view, never stored
+  docInfo:    {kind: payload, in: {d: EditorData}, out: DocInfo, contract: "-> {dirty: text != saved, untitled: name = \"\"}",
+               cel: '{"dirty": d.text != d.saved, "untitled": d.name == ""}'}
+  textInfo:   {kind: payload, in: {d: EditorData}, out: TextInfo,
+               contract: "-> {hits: occurrences of query in text (as replaceAll counts them; 0 for an empty query), lines, chars (code points)}"}
+               # native, as replaceAll
+
+  # invariants
+  thenIsStay: {kind: guard, in: {d: EditorData}, contract: "then = STAY", cel: 'd.then == 0'}
+  hasTarget:  {kind: guard, in: {d: EditorData}, contract: "target is not empty", cel: 'd.target != ""'}
+  hasPending: {kind: guard, in: {d: EditorData}, contract: "pending is not empty", cel: 'd.pending != ""'}
+
+implementation: {python: editor.py}   # native bodies: replaceAll, textInfo
+
+derived:
+  doc:  docInfo
+  info: textInfo
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:
+  editingHasNoQuestion: {implies: [{in: Editing}, thenIsStay]}     # nothing waits behind the editor
+  askOnlyWhenDirty:     {implies: [{in: Confirm}, dirty]}
+  savingHasTarget:      {implies: [{in: Saving}, hasTarget]}
+  loadingHasFile:       {implies: [{in: Loading}, hasPending]}
+
+root:
+  parallel: true
+  states:
+    Document:
+      initial: Editing
+      states:
+        Editing:                       # the only state that accepts typing
+          initial: Quiet
+          on:
+            Undo:       {if: canUndo, do: undo, to: Quiet}
+            Redo:       {if: canRedo, do: redo, to: Quiet}
+            ReplaceAll: {if: {all: [{in: FindOpen}, hasQuery]}, do: [snapshot, replaceAll], to: Quiet}
+            New:
+              - {if: dirty, do: thenNew, to: Confirm}
+              - {do: newDoc, to: Quiet}
+            Open:       {to: Listing}
+            Save:
+              - {if: {all: [dirty, named]}, do: aimAtName, to: Saving}
+              - {if: dirty, do: startNaming, to: Naming}
+            SaveAs:     {do: startNaming, to: Naming}
+            Dismiss:    {do: clearError}
+          states:
+            Quiet:                     # the next edit starts a new undo step
+              on: {Edit: {do: pushEdit, to: Typing}}
+            Typing:                    # a burst of typing: one undo step until 1 s without an edit
+              after: {ms: 1000, to: Quiet}
+              on: {Edit: {do: setText, to: Typing}}
+        Listing:                       # in flight: the Open panel waits for the list of files
+          entry: {emit: Files.list}
+          after: {ms: 5000, do: timedOut, to: Editing}
+          on:
+            Files.listed:     {do: storeListing, to: Choosing}
+            Files.listFailed: {do: failed, to: Editing}
+            Cancel:           {to: Editing}  # a late listing is then simply not accepted
+        Choosing:                      # the Open panel
+          on:
+            Choose:
+              - {if: dirty, do: [pick, thenOpen], to: Confirm}
+              - {do: pick, to: Loading}
+            Cancel: {to: Editing}
+        Confirm:                       # "Save changes?" before the document is dropped
+          on:
+            Save:
+              - {if: named, do: aimAtName, to: Saving}
+              - {do: startNaming, to: Naming}
+            Discard: {to: Proceed}
+            Cancel:  {do: stay, to: Editing}
+        Naming:                        # the Save-as panel: a name field
+          on:
+            SetName: {do: setDraft}
+            Save:    {if: draftOk, do: aimAtDraft, to: Saving}
+            Cancel:  {do: stay, to: Editing}
+        Saving:                        # in flight: the text area is read-only
+          entry: {emit: Files.write, with: writeReq}
+          after: {ms: 5000, do: timedOut, to: Editing}
+          on:                          # answers for another file are late ones: not accepted
+            Files.written:     {if: forTarget, do: markSaved, to: Proceed}
+            Files.writeFailed: {if: failedTarget, do: failed, to: Editing}
+        Proceed:                       # settles at once: what the question was for
+          always:
+            - {if: isThenNew, do: newDoc, to: Editing}
+            - {if: isThenOpen, to: Loading}
+            - {to: Editing}
+        Loading:                       # in flight: the document is replaced only on success
+          entry: {emit: Files.read, with: readReq}
+          after: {ms: 5000, do: timedOut, to: Editing}
+          on:
+            Files.loaded:     {if: forPending, do: load, to: Editing}
+            Files.readFailed: {if: failedPending, do: failed, to: Editing}
+    Find:                              # the find bar, open or closed beside everything else
+      initial: FindClosed
+      states:
+        FindClosed:
+          on: {OpenFind: {to: FindOpen}}
+        FindOpen:
+          on:
+            CloseFind:      {to: FindClosed}
+            SetQuery:       {do: setQuery}
+            SetReplacement: {do: setReplacement}

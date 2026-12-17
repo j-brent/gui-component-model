@@ -7,7 +7,9 @@
 #include <QMetaObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QUrl>
@@ -138,7 +140,18 @@ static QJsonDocument readJson(const QString& path) {
 // Press a generated button: a click, or for a button held down (clickmap phase "press" /
 // "release") the signal its handler listens to. Qt >= 6.8 has an invokable click(); older
 // versions only the clicked() signal.
-static void activate(QObject* btn, const QJsonObject& hit) {
+// A Canvas (clickmap context "pointer") gets the pointer through its `poke` property.
+static void activate(QObject* btn, const QJsonObject& hit, const QJsonObject& ctx = {}) {
+    if (hit.contains("input")) {                // a TextField: type the step's text into it
+        btn->setProperty("text", ctx[hit["input"].toString()].toString());
+        return;
+    }
+    if (hit.contains("pointer")) {
+        static int n = 0;                      // a new value every time, so the change is always seen
+        btn->setProperty("poke", QVariantMap{{"phase", hit["pointer"].toString()}, {"x", ctx["x"].toInt()},
+                                             {"y", ctx["y"].toInt()}, {"n", ++n}});
+        return;
+    }
     QString phase = hit["phase"].toString("click");
     if (phase == "press") QMetaObject::invokeMethod(btn, "pressed");
     else if (phase == "release") QMetaObject::invokeMethod(btn, "released");
@@ -146,21 +159,70 @@ static void activate(QObject* btn, const QJsonObject& hit) {
     else QMetaObject::invokeMethod(btn, "clicked");
 }
 
-// Live script: press the visible, enabled button that sends ev with ctx.
-static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& ev, const QJsonObject& ctx, int i) {
+// The object called name: a QObject child, or (items a Repeater made, whose QObject parent is not
+// the window) an item anywhere in the visual tree.
+static QObject* findObject(QQuickWindow* win, const QString& name) {
+    if (auto* o = win->findChild<QObject*>(name)) return o;
+    QList<QQuickItem*> stack{win->contentItem()};
+    while (!stack.isEmpty()) {
+        QQuickItem* it = stack.takeLast();
+        if (it->objectName() == name) return it;
+        stack.append(it->childItems());
+    }
+    return nullptr;
+}
+
+// The clickmap entry of the button that sends ev with ctx (to target), and its objectName. A
+// button of a replicated child has the target pattern "Board[*]" ("Board[3]" at run time); one in
+// a list template has context "bound" and the values it sends in its objectName.
+static bool findHit(const QJsonArray& clickmap, const QString& ev, const QJsonObject& ctx, const QJsonValue& target,
+                    QJsonObject& hit, QString& name) {
     for (auto c : clickmap) {
         auto o = c.toObject();
-        if (o["event"].toString() != ev || o["context"].toObject() != ctx) continue;
-        QObject* btn = win->findChild<QObject*>(o["objectName"].toString());
-        if (!btn || !btn->property("visible").toBool() || !btn->property("enabled").toBool()) {
-            std::cerr << "script step " << i << ": button " << o["objectName"].toString().toStdString() << " is hidden or disabled\n";
-            return false;
+        if (o["event"].toString() != ev) continue;
+        QString t = o["target"].toString();
+        name = o["objectName"].toString();
+        if (target.isString() && t != target.toString()) {
+            if (!t.contains("[*]")) continue;
+            QString re = QRegularExpression::escape(t).replace("\\[\\*\\]", "\\[[^\\]]+\\]");
+            if (!QRegularExpression("^" + re + "$").match(target.toString()).hasMatch()) continue;
+            name.replace(name.indexOf(t), t.size(), target.toString());
         }
-        activate(btn, o);
+        if (o.contains("input")) {
+            // a TextField: the step's context gives its new text in the field o["input"]
+            QJsonObject rest = ctx, lit = o["context"].toObject();
+            rest.remove(o["input"].toString());
+            lit.remove(o["input"].toString());
+            if (!ctx.contains(o["input"].toString()) || rest != lit) continue;
+        } else if (o["context"].isString() && o["context"].toString() == "pointer") {
+            // a Canvas: the step gives the pointer position
+        } else if (o["context"].isString() && o["context"].toString() == "bound") {
+            name += QString::fromUtf8(QJsonDocument(ctx).toJson(QJsonDocument::Compact));
+        } else if (o["context"].toObject() != ctx) {
+            continue;
+        }
+        hit = o;
         return true;
     }
-    std::cerr << "script step " << i << ": no button sends " << ev.toStdString() << "\n";
     return false;
+}
+
+// Live script: press the visible, enabled button that sends ev with ctx.
+static bool press(QQuickWindow* win, const QJsonArray& clickmap, const QString& ev, const QJsonObject& ctx, int i,
+                  const QJsonValue& target = QJsonValue()) {
+    QJsonObject hit;
+    QString name;
+    if (!findHit(clickmap, ev, ctx, target, hit, name)) {
+        std::cerr << "script step " << i << ": no button sends " << ev.toStdString() << "\n";
+        return false;
+    }
+    QObject* btn = findObject(win, name);
+    if (!btn || !btn->property("visible").toBool() || !btn->property("enabled").toBool()) {
+        std::cerr << "script step " << i << ": button " << name.toStdString() << " is hidden or disabled\n";
+        return false;
+    }
+    activate(btn, hit, ctx);
+    return true;
 }
 
 static void writeTrace(const QString& path, const Engine& e) {
@@ -212,7 +274,7 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
                 app.processEvents();
                 if (shots.contains(i)) win->grabWindow().save(shots[i]);
                 QJsonObject st = script[i].toObject();
-                if (st.contains("view")) problems += !press(win, clickmap, st["view"].toString(), st["with"].toObject(), i);
+                if (st.contains("view")) problems += !press(win, clickmap, st["view"].toString(), st["with"].toObject(), i, st["target"]);
                 else if (st.contains("sim")) problems += !press(win, simClickmap, st["sim"].toString(), st["with"].toObject(), i);
                 else if (st.contains("advance")) w->advance(st["advance"].toInt());
                 w->collect();
@@ -262,19 +324,15 @@ int runApp(int argc, char** argv, Spec spec, std::map<std::string, Adapter> adap
             QObject* btn = nullptr;
             QJsonValue target;                         // null: the top component's view
             QJsonObject hit;
-            bool found = false;
-            for (auto c : clickmap) {                  // the first button that sends this event, as the Python host
-                auto o = c.toObject();
-                if (o["event"].toString() == ev && o["context"].toObject() == ctx) {
-                    btn = win->findChild<QObject*>(o["objectName"].toString());
-                    target = o["target"];
-                    hit = o;
-                    found = true;
-                    break;
-                }
+            QString oname;
+            // the first button that sends this event (to the step's target), as the Python host
+            bool found = findHit(clickmap, ev, ctx, st["target"], hit, oname);
+            if (found) {
+                btn = findObject(win, oname);
+                target = st["target"].isString() ? st["target"] : hit["target"];
             }
             if (btn && btn->property("enabled").toBool()) {
-                activate(btn, hit);
+                activate(btn, hit, ctx);
             } else {
                 // no button, or a disabled one: send directly to keep the trace aligned. A disabled
                 // button must mean the event does nothing, so check that nothing fired.

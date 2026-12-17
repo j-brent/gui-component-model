@@ -1,0 +1,68 @@
+// Types for the text editor (notation v0.2): one plain-text document, opened from and saved to a
+// file store behind the port Files. The text area is an opaque leaf: it reports the whole new
+// text as Edit{text}; the model never sees single keystrokes, the cursor or the selection.
+syntax = "proto3";
+package editor;
+
+message Empty {}
+
+// One entry of the undo or redo stack: the text before an edit. `n` is unique, so the top entry
+// can be removed with a filter (core CEL has no list slicing).
+message Snapshot {
+  int32  n    = 1;
+  string text = 2;
+}
+
+// What to do once the "save changes?" question is settled.
+enum Then {
+  STAY     = 0;    // nothing: back to editing
+  NEW_DOC  = 1;    // start an empty, untitled document
+  OPEN_DOC = 2;    // load the file named in `pending`
+}
+
+message Entry { string name = 1; }
+
+message EditorData {
+  string text   = 1;               // the buffer, as the text area last reported it
+  string name   = 2;               // the file it belongs to; "" while untitled
+  string saved  = 3;               // the text as last loaded or saved (dirty = text != saved, derived)
+  repeated Snapshot undo = 4;
+  repeated Snapshot redo = 5;
+  int32  seq    = 6;               // the number the next snapshot gets
+  string query       = 7;          // find
+  string replacement = 8;          // replace with
+  repeated Entry files = 9;        // the names in the file store, from the last listing
+  string pending = 10;             // the file chosen in the Open panel
+  string target  = 11;             // the name a save writes to
+  string draft   = 12;             // the name typed in the Save-as field
+  Then   then    = 13;             // what follows the question (or the save it led to)
+  string error   = 14;             // the last failure, shown until the next file operation succeeds
+}
+
+// view events
+message Text { string text = 1; }       // the whole new text of a text field
+message Pick { string name = 1; }       // a file chosen in the Open panel
+
+// port Files: commands
+message Read  { string name = 1; }
+message Write { string name = 1; string text = 2; }
+// port Files: events
+message Listing { repeated Entry files = 1; }
+message Loaded  { string name = 1; string text = 2; }
+message Written { string name = 1; string text = 2; }   // the text the store now holds
+message Failed  { string name = 1; string reason = 2; }
+
+// view-model /derived: never stored
+message DocInfo  { bool dirty = 1; bool untitled = 2; }
+message TextInfo { int32 hits = 1; int32 lines = 2; int32 chars = 3; }
+
+// The simulated file store (sim.yaml)
+message Doc { string name = 1; string text = 2; }
+message DiskData {
+  repeated Doc docs = 1;
+  string reading = 2;              // the name of the read in flight
+  string writing = 3;              // the name of the write in flight
+  string body    = 4;              // and its text
+  int32  reads   = 5;              // answered requests, for the panel
+  int32  writes  = 6;
+}

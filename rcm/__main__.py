@@ -19,7 +19,7 @@
   python -m rcm contract SPEC.yaml [OUT_DIR]        write each component's view contract (JSON Schema)
   python -m rcm expand SPEC.yaml VIEW OUT.json      the view with user-defined view components expanded
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
-                                                    nest a flat statechart (content/16-flat-to-nested.md) and
+                                                    nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
 """
 import json
@@ -45,7 +45,7 @@ def run(spec, script):
     fails = []
     for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
         if "view" in step:
-            rt.send(step["view"], step.get("with"), "view")
+            rt.send(step["view"], step.get("with"), "view", step.get("target"))
         elif "port" in step:
             rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
         elif "advance" in step:

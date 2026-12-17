@@ -1,0 +1,49 @@
+# Folders and reading. The app starts offline with an empty cache; the network comes up, the
+# first sync fills the cache. Opening a message marks it read, and the next sync keeps it read
+# although the server still says unread. Archive and delete move the message here at once and
+# tell the server, with no new sync (the server has the move). A message the server removed while
+# it was being read closes itself.
+- expect: {in: [Offline, Folder], data: {req: 0}}
+- {port: Net.up}
+- expect: {in: [Online, Syncing, Idle], data: {req: 1}}
+- port: Server.fetched
+  with: {req: 1, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
+    {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true},
+    {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}]}
+- expect: {in: [Fresh, Folder]}
+- {view: Open, with: {id: 2}}
+- expect: {in: [Reading], data: {open: 2}}
+- view: Back
+- {view: Pick, with: {folder: archive}}
+- expect: {in: [Folder], data: {folder: archive}}
+- {view: Pick, with: {folder: inbox}}
+- {view: Open, with: {id: 1}}
+- view: Archive                                  # moved here and Server.move sent
+- expect: {in: [Folder, Fresh], data: {req: 1}}
+- view: Refresh
+- port: Server.fetched                           # the server has the move; 2 stays read here
+  with: {req: 2, messages: [
+    {id: 1, folder: archive, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?", read: true},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
+    {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true},
+    {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}]}
+- expect: {in: [Fresh]}
+- {view: Open, with: {id: 3}}
+- view: Delete
+- expect: {in: [Folder, Fresh]}
+- {view: Pick, with: {folder: trash}}
+- {view: Open, with: {id: 3}}
+- {view: Delete, idle: true}                     # already in the trash: ignored
+- {view: Pick, with: {folder: archive}}
+- {view: Open, with: {id: 4}}
+- {view: Archive, idle: true}                    # already archived: ignored
+- view: Refresh
+- expect: {in: [Reading, Syncing], data: {req: 3}}
+- port: Server.fetched                           # 4 was deleted on another device
+  with: {req: 3, messages: [
+    {id: 1, folder: archive, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?", read: true},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
+    {id: 3, folder: trash, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true}]}
+- expect: {in: [Folder, Fresh], not_in: [Reading]}

@@ -1,0 +1,399 @@
+{
+ "$comment": "Neutral view of the platformer. The level is drawn in a Stage, whose children are placed at their own x and y (pixels, from /derived/scene) instead of being laid out; a List in a Stage is a layer of such children, and the Embed of the replicating state Enemies draws one Enemy view per instance, each placing itself by its props. The buttons left, jump and right are held (press and release), also by the keys A, W and D.",
+ "component": "Platformer",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "hud",
+    "stage",
+    "modes",
+    "pad",
+    "game",
+    "keysHelp"
+   ]
+  },
+  {
+   "id": "hud",
+   "component": "Row",
+   "gap": 18,
+   "children": [
+    "score",
+    "coinsGot",
+    "lives"
+   ]
+  },
+  {
+   "id": "score",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "Score ${/data/score}"
+  },
+  {
+   "id": "coinsGot",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "Coins ${/data/collected}"
+  },
+  {
+   "id": "lives",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "Lives ${/data/lives}"
+  },
+  {
+   "id": "stage",
+   "component": "Stage",
+   "width": 400,
+   "height": 240,
+   "fill": "#a9d8f0",
+   "children": [
+    "platforms",
+    "pole",
+    "cloth",
+    "coins",
+    "enemies",
+    "player",
+    "banner"
+   ]
+  },
+  {
+   "id": "platforms",
+   "component": "List",
+   "children": {
+    "path": "/derived/scene/platforms",
+    "componentId": "platform"
+   }
+  },
+  {
+   "id": "platform",
+   "component": "Box",
+   "x": {
+    "@path": "x"
+   },
+   "y": {
+    "@path": "y"
+   },
+   "width": {
+    "@path": "w"
+   },
+   "height": {
+    "@path": "h"
+   },
+   "fill": "#9a6a44",
+   "border": "#5f8f3a"
+  },
+  {
+   "id": "pole",
+   "component": "Box",
+   "x": {
+    "@path": "/derived/scene/flag"
+   },
+   "y": 110,
+   "width": 3,
+   "height": 110,
+   "fill": "#4a4a4a"
+  },
+  {
+   "id": "cloth",
+   "component": "Box",
+   "x": {
+    "@path": "/derived/scene/flag"
+   },
+   "y": 110,
+   "width": 18,
+   "height": 12,
+   "fill": "#3dbb6b"
+  },
+  {
+   "id": "coins",
+   "component": "List",
+   "children": {
+    "path": "/derived/scene/coins",
+    "componentId": "coin"
+   }
+  },
+  {
+   "id": "coin",
+   "component": "Box",
+   "x": {
+    "@path": "x"
+   },
+   "y": {
+    "@path": "y"
+   },
+   "width": 8,
+   "height": 8,
+   "radius": 4,
+   "fill": "#f5c84c",
+   "border": "#c08a1e"
+  },
+  {
+   "id": "enemies",
+   "component": "Embed",
+   "state": "Enemies",
+   "view": "neutral"
+  },
+  {
+   "id": "player",
+   "component": "Box",
+   "x": {
+    "@path": "/derived/scene/px"
+   },
+   "y": {
+    "@path": "/derived/scene/py"
+   },
+   "width": 12,
+   "height": 16,
+   "radius": 3,
+   "fill": {
+    "@path": "/state/Dead",
+    "map": {
+     "true": "#8a8a8a"
+    },
+    "else": "#e5484d"
+   },
+   "border": "#7a1f22"
+  },
+  {
+   "id": "banner",
+   "component": "Box",
+   "x": 0,
+   "y": 60,
+   "width": 400,
+   "height": 40,
+   "children": [
+    "title",
+    "paused",
+    "over",
+    "won"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Press Start",
+   "visible": {
+    "@path": "/state/Title"
+   }
+  },
+  {
+   "id": "paused",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Paused",
+   "visible": {
+    "@path": "/state/Paused"
+   }
+  },
+  {
+   "id": "over",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Game over",
+   "color": "#a3262a",
+   "visible": {
+    "@path": "/state/GameOver"
+   }
+  },
+  {
+   "id": "won",
+   "component": "Text",
+   "variant": "h2",
+   "text": "You win!",
+   "color": "#1f7a43",
+   "visible": {
+    "@path": "/state/Won"
+   }
+  },
+  {
+   "id": "modes",
+   "component": "Row",
+   "children": [
+    "standing",
+    "running",
+    "jumping",
+    "falling",
+    "dead"
+   ]
+  },
+  {
+   "id": "standing",
+   "component": "Text",
+   "variant": "caption",
+   "text": "standing",
+   "visible": {
+    "@path": "/state/Standing"
+   }
+  },
+  {
+   "id": "running",
+   "component": "Text",
+   "variant": "caption",
+   "text": "running",
+   "visible": {
+    "@path": "/state/Running"
+   }
+  },
+  {
+   "id": "jumping",
+   "component": "Text",
+   "variant": "caption",
+   "text": "jumping",
+   "visible": {
+    "@path": "/state/Jumping"
+   }
+  },
+  {
+   "id": "falling",
+   "component": "Text",
+   "variant": "caption",
+   "text": "falling",
+   "visible": {
+    "@path": "/state/Falling"
+   }
+  },
+  {
+   "id": "dead",
+   "component": "Text",
+   "variant": "caption",
+   "text": "ouch",
+   "visible": {
+    "@path": "/state/Dead"
+   }
+  },
+  {
+   "id": "pad",
+   "component": "Row",
+   "gap": 10,
+   "children": [
+    "left",
+    "jump",
+    "right"
+   ]
+  },
+  {
+   "id": "game",
+   "component": "Row",
+   "gap": 10,
+   "children": [
+    "start",
+    "pause"
+   ]
+  },
+  {
+   "id": "left",
+   "component": "Button",
+   "key": "A",
+   "child": "leftLabel",
+   "action": {
+    "event": {
+     "name": "LeftDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "LeftUp"
+    }
+   }
+  },
+  {
+   "id": "leftLabel",
+   "component": "Text",
+   "text": "◀"
+  },
+  {
+   "id": "jump",
+   "component": "Button",
+   "key": "W",
+   "child": "jumpLabel",
+   "action": {
+    "event": {
+     "name": "JumpDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "JumpUp"
+    }
+   }
+  },
+  {
+   "id": "jumpLabel",
+   "component": "Text",
+   "text": "Jump"
+  },
+  {
+   "id": "right",
+   "component": "Button",
+   "key": "D",
+   "child": "rightLabel",
+   "action": {
+    "event": {
+     "name": "RightDown"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "RightUp"
+    }
+   }
+  },
+  {
+   "id": "rightLabel",
+   "component": "Text",
+   "text": "▶"
+  },
+  {
+   "id": "start",
+   "component": "Button",
+   "variant": "primary",
+   "child": "startLabel",
+   "action": {
+    "event": {
+     "name": "Start"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Start"
+    }
+   ]
+  },
+  {
+   "id": "startLabel",
+   "component": "Text",
+   "text": "Start"
+  },
+  {
+   "id": "pause",
+   "component": "Button",
+   "child": "pauseLabel",
+   "action": {
+    "event": {
+     "name": "Pause"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pause"
+    }
+   ]
+  },
+  {
+   "id": "pauseLabel",
+   "component": "Text",
+   "text": "Pause"
+  },
+  {
+   "id": "keysHelp",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Hold A and D to run, W to jump (a short tap is a short jump)."
+  }
+ ]
+}

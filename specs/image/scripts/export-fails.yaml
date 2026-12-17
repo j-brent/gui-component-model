@@ -1,0 +1,22 @@
+# Export fails (disk full), then works; while an export is under way the parameters may change,
+# and Export waits until the after image is up to date again.
+- view: Open
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- {view: Choose, with: {filter: BLUR}}
+- {port: Worker.done, with: {id: 1, handle: 2}}
+- view: Export
+- expect: {in: [Saving]}
+- {port: Files.saveFailed, with: {reason: disk full}}
+- expect: {in: [SaveFailed], data: {save_error: disk full}}
+- view: Export
+- expect: {in: [Saving]}
+- view: Less
+- expect: {in: [Saving, Busy], data: {params: {filter: BLUR, radius: 1, amount: 100, level: 128}}}
+- {port: Files.saved, with: {name: photo-edited.png}}
+- expect: {in: [Saved, Busy], data: {saved_as: photo-edited.png, save_error: ""}}
+- {port: Worker.done, with: {id: 2, handle: 3}}
+- expect: {in: [Done, Saved]}
+- view: Export
+- expect: {in: [Saving]}
+- {port: Files.saved, with: {name: photo-edited-2.png}}
+- expect: {in: [Saved], data: {saved_as: photo-edited-2.png}}

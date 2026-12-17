@@ -1,7 +1,7 @@
 # Builds every generated app for the web and publishes them on GitHub Pages together with the
 # explainer (index.html and the files it fetches): the C++/QML apps through Qt for WebAssembly,
 # the Rust + egui apps through wasm-bindgen.
-# APPS lists them as name:extra-generator-arguments. The HMI and the watch are generated with --sim:
+# APPS lists them as name:extra-generator-arguments. The HMI, the watch, the image app, the editor and the mail client are generated with --sim:
 # each runs its simulated environment (specs/<app>/sim.yaml) next to it, so it can be played without hardware.
 # Site layout: the repository files at the root, each app under /<name>-cpp/ and /<name>-egui/
 # (the C++ page is /<name>-cpp/<name>_app.html).
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APPS: "mastermind: hmi:--sim=specs/hmi/sim.yaml blackjack: watch:--sim=specs/watch/sim.yaml"
+  APPS: "mastermind: hmi:--sim=specs/hmi/sim.yaml blackjack: watch:--sim=specs/watch/sim.yaml kitchen: image:--sim=specs/image/sim.yaml editor:--sim=specs/editor/sim.yaml drawing: mail:--sim=specs/mail/sim.yaml platformer:"
   QT_VERSION: 6.8.3        # Qt for WebAssembly release
   EMSDK_VERSION: 3.1.56    # the Emscripten version Qt 6.8 is built with
   # protoc comes from Ubuntu 24.04 (3.21.12); the CMake project builds libprotobuf v21.12 (= 3.21.12) for wasm.

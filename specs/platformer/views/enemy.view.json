@@ -1,0 +1,12 @@
+{
+ "$comment": "Neutral view of one Enemy: drawn once per instance inside the Platformer's Stage, where its root places itself at its props x and y. Walking it has eyes; stomped it is flat (its props say 5 px high) and dark.",
+ "component": "Enemy",
+ "root": "body",
+ "components": [
+  {"id": "body", "component": "Box", "x": {"@path": "/props/x"}, "y": {"@path": "/props/y"}, "width": 14, "height": {"@path": "/props/h"},
+   "radius": 4, "fill": {"@path": "/state/Stomped", "map": {"true": "#5b3a22"}, "else": "#a0522d"}, "children": ["eyes"]},
+  {"id": "eyes", "component": "Row", "gap": 3, "visible": {"@path": "/state/Walking"}, "children": ["eyeL", "eyeR"]},
+  {"id": "eyeL", "component": "Box", "width": 3, "height": 4, "fill": "#ffffff"},
+  {"id": "eyeR", "component": "Box", "width": 3, "height": 4, "fill": "#ffffff"}
+ ]
+}

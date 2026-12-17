@@ -19,7 +19,7 @@ A component is one YAML file. Structure is portable and is shared by every imple
 | `invariants` | Conditions that must hold after every step |
 | `root` | The statechart |
 
-A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}`, `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component.
+A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}`, `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component, or `replicate: {component, over, key, props?}` for one child per item of a list (chapter *Replicate: kitchen timers*).
 
 A **branch** is `{if: condition, do: actions, to: Target}`, where every part is optional. A branch without `to` is an internal transition. Branches listed under one event are tried in order. With `history: true` the branch enters its target through the target's history: the states that were active in it when it was last left (only its child for `shallow`, every atomic state inside it for `deep`), or its initial states if it has no history yet.
 
@@ -31,7 +31,7 @@ An **action** is one of these:
 - `{emit: Port.command, with: …}`;
 - `{raise: Event}`;
 - `{output: Name, with: …}`;
-- `{tell: ChildState, event: E}`;
+- `{tell: ChildState, event: E}`; for a replicating state, `key: fn` picks one instance, and without it every instance gets the event;
 - `{clear: State}`, which forgets the history of that state and of every state inside it (Harel's `clh`).
 
 `with` is either a function returning the payload or a literal.
@@ -99,7 +99,7 @@ python3 -m rcm check SPEC     # validate and print the state tree
 python3 tests/test_rules.py   # timers, stale timers, write conflict, validator
 ```
 
-26 scripts (2 for Mastermind, 5 for the HMI, 9 for Blackjack, 10 for the watch) and the rule checks in `tests/test_rules.py` all pass. A target is conforming when it reproduces the same 26 traces; the C++ and Rust targets do.
+28 scripts (2 for Mastermind, 6 for the HMI, 9 for Blackjack, 10 for the watch, 1 for the kitchen timers) and the rule checks in `tests/test_rules.py` all pass. A target is conforming when it reproduces the same 28 traces; the C++ and Rust targets do.
 
 ## What building it taught us
 
@@ -109,7 +109,6 @@ python3 tests/test_rules.py   # timers, stale timers, write conflict, validator
 
 ## Limits of v0
 
-- Replicate is not implemented yet, so the platformer and mail client cannot be written in v0.
 - Invariants are checked only on the top component.
 - Port events go to every active component that declares them. View intents go to every active component that accepts them. A later version should route an intent to the component that owns the view element it came from.
 - The HMI spec does not yet use protobuf types and CEL bodies.

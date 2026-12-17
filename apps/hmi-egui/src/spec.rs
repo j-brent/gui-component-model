@@ -167,7 +167,7 @@ pub mod machine {
         let mut states = Vec::new();
         // 0: Machine
         let mut s = e::State::new("Machine", None, 0, 0, e::Kind::And);
-        s.children = vec![1, 11, 17, 20];
+        s.children = vec![1, 11, 17, 23];
         states.push(s);
         // 1: Session
         let mut s = e::State::new("Session", Some(0), 1, 1, e::Kind::Xor);
@@ -210,13 +210,13 @@ pub mod machine {
         // 9: Workout
         let mut s = e::State::new("Workout", Some(1), 2, 9, e::Kind::Atomic);
         s.on.insert("Workout.finished", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Fn(fns::storeResults)], target: Some(10), ms: 0, history: false }]);
-        s.on.insert("safety.stopped", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Tell { state: 9, event: "Pause", with: e::With::Default }], target: None, ms: 0, history: false }]);
-        s.nest = Some(e::Nest { component: "Workout", make: super::workout::make, props: Some(fns::workoutProps) });
+        s.on.insert("safety.stopped", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Tell { state: 9, event: "Pause", with: e::With::Default, key: None }], target: None, ms: 0, history: false }]);
+        s.nest = Some(e::Nest { component: "Workout", make: super::workout::make, props: Some(fns::workoutProps), replicate: None });
         states.push(s);
         // 10: Summary
         let mut s = e::State::new("Summary", Some(1), 2, 10, e::Kind::Atomic);
         s.after = vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Raise { event: "Done", with: e::With::Default }], target: None, ms: 120000, history: false }];
-        s.on.insert("Done", vec![e::Branch { cond: e::Cond::In(21), actions: vec![e::Action::Emit { port: "Backend", cmd: "upload", with: e::With::Fn(fns::uploadReq) }, e::Action::Fn(fns::clearSession)], target: Some(2), ms: 0, history: false }, e::Branch { cond: e::Cond::True, actions: vec![e::Action::Fn(fns::queueResults), e::Action::Emit { port: "Storage", cmd: "persist", with: e::With::Fn(fns::outboxReq) }, e::Action::Fn(fns::clearSession)], target: Some(2), ms: 0, history: false }]);
+        s.on.insert("Done", vec![e::Branch { cond: e::Cond::In(24), actions: vec![e::Action::Emit { port: "Backend", cmd: "upload", with: e::With::Fn(fns::uploadReq) }, e::Action::Fn(fns::clearSession)], target: Some(2), ms: 0, history: false }, e::Branch { cond: e::Cond::True, actions: vec![e::Action::Fn(fns::queueResults), e::Action::Emit { port: "Storage", cmd: "persist", with: e::With::Fn(fns::outboxReq) }, e::Action::Fn(fns::clearSession)], target: Some(2), ms: 0, history: false }]);
         states.push(s);
         // 11: DeviceLink
         let mut s = e::State::new("DeviceLink", Some(0), 1, 11, e::Kind::Xor);
@@ -232,7 +232,7 @@ pub mod machine {
         let mut s = e::State::new("Connected", Some(11), 2, 13, e::Kind::Xor);
         s.initial = Some(14);
         s.children = vec![14, 15];
-        s.on.insert("Device.disconnected", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Raise { event: "safety.stop", with: e::With::Default }], target: Some(12), ms: 0, history: false }]);
+        s.on.insert("Device.disconnected", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Raise { event: "safety.linkLost", with: e::With::Default }], target: Some(12), ms: 0, history: false }]);
         s.on.insert("Device.fault", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(16), ms: 0, history: false }]);
         states.push(s);
         // 14: Ready
@@ -245,7 +245,7 @@ pub mod machine {
         states.push(s);
         // 16: Fault
         let mut s = e::State::new("Fault", Some(11), 2, 16, e::Kind::Atomic);
-        s.entry = vec![e::Action::Raise { event: "safety.stop", with: e::With::Default }];
+        s.entry = vec![e::Action::Raise { event: "safety.fault", with: e::With::Default }];
         s.on.insert("Device.cleared", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(13), ms: 0, history: false }]);
         states.push(s);
         // 17: Safety
@@ -255,27 +255,42 @@ pub mod machine {
         states.push(s);
         // 18: Normal
         let mut s = e::State::new("Normal", Some(17), 2, 18, e::Kind::Atomic);
-        s.on.insert("Device.estop", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(19), ms: 0, history: false }]);
-        s.on.insert("safety.stop", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(19), ms: 0, history: false }]);
+        s.on.insert("Device.estop", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(20), ms: 0, history: false }]);
+        s.on.insert("safety.linkLost", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(21), ms: 0, history: false }]);
+        s.on.insert("safety.fault", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(22), ms: 0, history: false }]);
         states.push(s);
         // 19: Stopped
-        let mut s = e::State::new("Stopped", Some(17), 2, 19, e::Kind::Atomic);
+        let mut s = e::State::new("Stopped", Some(17), 2, 19, e::Kind::Xor);
+        s.initial = Some(20);
+        s.children = vec![20, 21, 22];
         s.entry = vec![e::Action::Emit { port: "Device", cmd: "release", with: e::With::Default }, e::Action::Raise { event: "safety.stopped", with: e::With::Default }];
-        s.on.insert("Device.estopReleased", vec![e::Branch { cond: e::Cond::Not(Box::new(e::Cond::In(16))), actions: vec![], target: Some(18), ms: 0, history: false }]);
+        states.push(s);
+        // 20: EStop
+        let mut s = e::State::new("EStop", Some(19), 3, 20, e::Kind::Atomic);
+        s.on.insert("Device.estopReleased", vec![e::Branch { cond: e::Cond::In(16), actions: vec![], target: Some(22), ms: 0, history: false }, e::Branch { cond: e::Cond::In(12), actions: vec![], target: Some(21), ms: 0, history: false }, e::Branch { cond: e::Cond::True, actions: vec![], target: Some(18), ms: 0, history: false }]);
+        states.push(s);
+        // 21: LinkLost
+        let mut s = e::State::new("LinkLost", Some(19), 3, 21, e::Kind::Atomic);
+        s.on.insert("Device.connected", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(18), ms: 0, history: false }]);
+        s.on.insert("Device.estop", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(20), ms: 0, history: false }]);
+        states.push(s);
+        // 22: FaultStop
+        let mut s = e::State::new("FaultStop", Some(19), 3, 22, e::Kind::Atomic);
         s.on.insert("Device.cleared", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(18), ms: 0, history: false }]);
+        s.on.insert("Device.estop", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(20), ms: 0, history: false }]);
         states.push(s);
-        // 20: Link
-        let mut s = e::State::new("Link", Some(0), 1, 20, e::Kind::Xor);
-        s.initial = Some(21);
-        s.children = vec![21, 22];
+        // 23: Link
+        let mut s = e::State::new("Link", Some(0), 1, 23, e::Kind::Xor);
+        s.initial = Some(24);
+        s.children = vec![24, 25];
         states.push(s);
-        // 21: Online
-        let mut s = e::State::new("Online", Some(20), 2, 21, e::Kind::Atomic);
-        s.on.insert("Net.offline", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(22), ms: 0, history: false }]);
+        // 24: Online
+        let mut s = e::State::new("Online", Some(23), 2, 24, e::Kind::Atomic);
+        s.on.insert("Net.offline", vec![e::Branch { cond: e::Cond::True, actions: vec![], target: Some(25), ms: 0, history: false }]);
         states.push(s);
-        // 22: Offline
-        let mut s = e::State::new("Offline", Some(20), 2, 22, e::Kind::Atomic);
-        s.on.insert("Net.online", vec![e::Branch { cond: e::Cond::Fn(fns::hasOutbox), actions: vec![e::Action::Emit { port: "Backend", cmd: "upload", with: e::With::Fn(fns::outboxUpload) }, e::Action::Fn(fns::clearOutbox)], target: Some(21), ms: 0, history: false }, e::Branch { cond: e::Cond::True, actions: vec![], target: Some(21), ms: 0, history: false }]);
+        // 25: Offline
+        let mut s = e::State::new("Offline", Some(23), 2, 25, e::Kind::Atomic);
+        s.on.insert("Net.online", vec![e::Branch { cond: e::Cond::Fn(fns::hasOutbox), actions: vec![e::Action::Emit { port: "Backend", cmd: "upload", with: e::With::Fn(fns::outboxUpload) }, e::Action::Fn(fns::clearOutbox), e::Action::Emit { port: "Storage", cmd: "persist", with: e::With::Fn(fns::outboxReq) }], target: Some(24), ms: 0, history: false }, e::Branch { cond: e::Cond::True, actions: vec![], target: Some(24), ms: 0, history: false }]);
         states.push(s);
         e::Spec {
             component: "Machine",

@@ -1,0 +1,22 @@
+# Pause in mid-air: the clock stops (Ticking is left), so nothing moves; the keys still count as
+# data. Resuming enters the Player region through its history, back in Jumping, and the jump goes on.
+- view: Start
+- view: RightDown
+- advance: 300
+- view: JumpDown
+- advance: 200
+- expect: {in: [Jumping, Ticking], data: {x: 460, y: 1720, vy: -68}}
+- view: Pause
+- expect: {in: [Paused], not_in: [Ticking, Jumping]}
+- advance: 1000
+- expect: {in: [Paused], data: {x: 460, y: 1720, vy: -68}}
+- view: RightUp                     # data even while paused
+- view: JumpUp                      # not accepted while paused: the jump stays a full one
+- expect: {data: {right: false, vy: -68}}
+- view: Pause
+- expect: {in: [Jumping, Ticking], not_in: [Paused]}
+- advance: 2000
+- expect: {in: [Standing]}
+- view: Pause
+- view: Pause
+- expect: {in: [Standing, Ticking]}

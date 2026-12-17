@@ -1,6 +1,6 @@
 # The display cycle of Harel's watch (specs/watch/watch.yaml) written flat: one exclusive root, eleven
 # leaves, no parallel regions, no history. Every leaf but Time returns to Time after 2 minutes, with
-# its own timer. Input for `python3 -m rcm nest` (content/16-flat-to-nested.md, tests/test_rules.py).
+# its own timer. Input for `python3 -m rcm nest` (content/22-flat-to-nested.md, tests/test_rules.py).
 component: FlatWatch
 data:
   sec: {type: int, init: 0}

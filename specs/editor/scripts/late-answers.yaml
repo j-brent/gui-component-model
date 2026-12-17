@@ -1,0 +1,40 @@
+# The file store may not answer. Each in-flight state gives up after 5 s; an answer that comes
+# later, or one for another file, is not accepted, so it cannot change the document.
+- {view: Edit, with: {text: "A"}}
+- view: SaveAs
+- {view: SetName, with: {text: "a.txt"}}
+- view: Save
+- expect: {in: [Saving]}
+- advance: 4999
+- expect: {in: [Saving]}
+- advance: 1
+- expect: {in: [Editing], data: {error: "The file store did not answer.", name: "", saved: ""}}
+- {port: Files.written, with: {name: "a.txt", text: "A"}}
+- expect: {in: [Editing], data: {name: "", saved: ""}}
+- {view: Edit, with: {text: "AB"}}
+- view: SaveAs
+- {view: SetName, with: {text: "b.txt"}}
+- view: Save
+- {port: Files.written, with: {name: "a.txt", text: "A"}}
+- {port: Files.writeFailed, with: {name: "a.txt", reason: "too late"}}
+- expect: {in: [Saving], data: {name: ""}}
+- {port: Files.written, with: {name: "b.txt", text: "AB"}}
+- expect: {in: [Editing], data: {name: "b.txt", saved: "AB", error: ""}}
+# opening: a timed-out read, then a late answer for it while another file loads
+- view: Open
+- {port: Files.listed, with: {files: [{name: "b.txt"}, {name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "notes.txt"}}
+- advance: 5000
+- expect: {in: [Editing], data: {text: "AB", error: "The file store did not answer."}}
+- view: Open
+- {port: Files.listed, with: {files: [{name: "b.txt"}, {name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "todo.txt"}}
+- {port: Files.loaded, with: {name: "notes.txt", text: "Remember the milk."}}
+- {port: Files.readFailed, with: {name: "notes.txt", reason: "too late"}}
+- expect: {in: [Loading], data: {text: "AB"}}
+- {port: Files.loaded, with: {name: "todo.txt", text: "1. Write the chapter"}}
+- expect: {in: [Editing], data: {name: "todo.txt", text: "1. Write the chapter", error: ""}}
+# the listing too
+- view: Open
+- advance: 5000
+- expect: {in: [Editing], data: {error: "The file store did not answer."}}

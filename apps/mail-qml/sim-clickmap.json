@@ -1,0 +1,32 @@
+[
+ {
+  "objectName": "sim.goOff",
+  "event": "GoOffline",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.goOn",
+  "event": "GoOnline",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.deliver",
+  "event": "Deliver",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.fail",
+  "event": "FailSends",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.accept",
+  "event": "AcceptSends",
+  "context": {},
+  "target": null
+ }
+]

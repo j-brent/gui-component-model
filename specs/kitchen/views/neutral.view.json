@@ -1,0 +1,27 @@
+{
+ "$comment": "Neutral view of the kitchen timers. The Embed of the replicating state Board draws one Timer view per instance, in list order; each one sends its buttons to its own instance. The list of /data/timers beside it carries the Restart and Remove buttons, which belong to the Kitchen.",
+ "component": "Kitchen",
+ "root": "root",
+ "components": [
+  {"id": "root", "component": "Column", "align": "center", "children": ["title", "adds", "empty", "timers", "removes", "rings", "hushAll"]},
+  {"id": "title", "component": "Text", "variant": "h2", "text": "Kitchen timers"},
+  {"id": "adds", "component": "Row", "children": ["addEgg", "addTea", "addPasta"]},
+  {"id": "addEgg", "component": "Button", "child": "addEggLabel", "action": {"event": {"name": "Add", "context": {"label": "Egg", "seconds": 5}}}},
+  {"id": "addEggLabel", "component": "Text", "text": "+ Egg 5 s"},
+  {"id": "addTea", "component": "Button", "child": "addTeaLabel", "action": {"event": {"name": "Add", "context": {"label": "Tea", "seconds": 8}}}},
+  {"id": "addTeaLabel", "component": "Text", "text": "+ Tea 8 s"},
+  {"id": "addPasta", "component": "Button", "child": "addPastaLabel", "action": {"event": {"name": "Add", "context": {"label": "Pasta", "seconds": 12}}}},
+  {"id": "addPastaLabel", "component": "Text", "text": "+ Pasta 12 s"},
+  {"id": "empty", "component": "Text", "variant": "caption", "text": "No timers yet: add one.", "visible": {"@path": "/state/Empty"}},
+  {"id": "timers", "component": "Embed", "state": "Board", "view": "neutral"},
+  {"id": "removes", "component": "List", "children": {"path": "/data/timers", "componentId": "itemRow"}},
+  {"id": "itemRow", "component": "Row", "children": ["restartRow", "removeRow"]},
+  {"id": "restartRow", "component": "Button", "child": "restartLabel", "action": {"event": {"name": "Restart", "context": {"id": {"@path": "id"}}}}},
+  {"id": "restartLabel", "component": "Text", "formatString": "Restart ${label}"},
+  {"id": "removeRow", "component": "Button", "child": "removeLabel", "action": {"event": {"name": "Remove", "context": {"id": {"@path": "id"}}}}},
+  {"id": "removeLabel", "component": "Text", "formatString": "Remove ${label} (#${id})"},
+  {"id": "rings", "component": "Text", "variant": "caption", "formatString": "Timers rung so far: ${/data/rings}"},
+  {"id": "hushAll", "component": "Button", "child": "hushAllLabel", "action": {"event": {"name": "HushAll"}}, "checks": [{"@path": "/enabled/HushAll"}]},
+  {"id": "hushAllLabel", "component": "Text", "text": "Hush all"}
+ ]
+}

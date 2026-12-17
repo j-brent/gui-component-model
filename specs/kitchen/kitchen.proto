@@ -1,0 +1,27 @@
+// Types for the kitchen-timers example (notation v0.2): the smallest program that needs
+// Replicate. Kitchen keeps a list of timers; each one is a Timer component of its own.
+syntax = "proto3";
+package kitchen;
+
+message Empty {}
+
+// One timer on the board. The list `timers` is the Kitchen's data; `id` keys the Timer instance.
+message TimerItem {
+  int32  id      = 1;
+  string label   = 2;
+  int32  seconds = 3;
+}
+
+message KitchenData {
+  repeated TimerItem timers = 1;
+  int32 next  = 2;     // the id the next timer gets
+  int32 rings = 3;     // how often a timer has rung
+}
+
+message Add    { string label = 1; int32 seconds = 2; }
+message Remove { int32 id = 1; }
+message Pick   { int32 id = 1; }
+
+// The Timer component: its props are the TimerItem it shows.
+message TimerData { int32 left = 1; }
+message Rang      { string label = 1; }

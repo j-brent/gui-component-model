@@ -1,0 +1,25 @@
+# The cable is pulled mid-set: the workout pauses; plugging it in again ends the safety stop
+# (it stayed stopped before this was fixed). Pulled again, then an e-stop pressed and released
+# while the cable is out: still stopped for the cable, until the device connects again.
+- port: Device.connected
+- view: Touch
+- {view: SignIn, with: {token: demo}}
+- {port: Backend.loggedIn, with: {user: {name: Sam}}}
+- {view: Choose, with: {program: {name: Leg press, sets: 1, reps: 5, kg: 80}}}
+- view: Start
+- advance: 3000
+- {port: Device.repDone}
+- port: Device.disconnected
+- expect: {in: [Disconnected, LinkLost, Workout/Paused]}
+- port: Device.connected
+- expect: {in: [Ready, Normal, Workout/Paused]}
+- view: Resume
+- advance: 3000
+- expect: {in: [Workout/Set], data: {Workout/reps: 1}}
+- port: Device.disconnected
+- port: Device.estop
+- expect: {in: [EStop]}
+- port: Device.estopReleased
+- expect: {in: [LinkLost]}
+- port: Device.connected
+- expect: {in: [Normal, Workout/Paused]}

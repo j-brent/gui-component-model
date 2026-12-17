@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from .runtime import ComponentDef
-from .view import load_views, validate_view
+from .view import is_value, load_views, validate_view
 
 COLOURS = {"red": "#e5484d", "green": "#3dbb6b", "blue": "#3e7bfa",
            "yellow": "#f5c84c", "white": "#ffffff", "black": "#1a1a1a"}
@@ -43,7 +43,15 @@ class QmlGen:
         payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
         if self.target is None:
             return f"{self.bridge}.send({_js(ev['name'])}, {payload})"
-        return f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})"
+        return f"{self.bridge}.sendTo({self.target_js()}, {_js(ev['name'])}, {payload})"
+
+    def dynamic(self):
+        """Inside a replicated child the path is known only at run time ("Board[3]"): the view file
+        gets it in its `target` property, and its target here is the pattern "Board[*]"."""
+        return self.target is not None and "[*]" in self.target
+
+    def target_js(self):
+        return "root.target" if self.dynamic() else _js(self.target)
 
     def keys_item(self, ind):
         """A focused item that turns key presses into the events of the buttons with a `key`
@@ -66,6 +74,8 @@ class QmlGen:
         return base + "".join(f"?.[{_js(k)}]" for k in p.strip("/").split("/") if k)
 
     def value(self, x, item):
+        if is_value(x):               # inside a TextField: its own text
+            return "text"
         if isinstance(x, dict) and "@path" in x:
             v = self.path(x["@path"], item)
             if "map" in x:            # a lookup table: String(value) -> result, else "else" or the value
@@ -85,15 +95,19 @@ class QmlGen:
         out.append(_js(rest))
         return " + ".join(x for x in out if x != '""') or '""'
 
-    def node(self, cid, item, ind, layout=True):
+    def node(self, cid, item, ind, layout=True, staged=False):
+        """staged: a child of a Stage (or an item of a List in one): placed at its x, y, not laid out."""
         c = self.comps[cid]
         k = c["component"]
         pad = "    " * ind
         props = []
         if "visible" in c:
             props.append(f"visible: Boolean({self.value(c['visible'], item)})")
-        if layout:
+        if layout and not staged:
             props.append("Layout.alignment: Qt.AlignHCenter")
+        for xy in ("x", "y"):         # counts in a Stage, and at the root of a view embedded in one
+            if xy in c:
+                props.append(f"{xy}: {self.value(c[xy], item)} ?? 0")
         body = []
         if k in self.native:
             # a user-defined view component drawn by a hand-written QML type: each input becomes a
@@ -109,8 +123,20 @@ class QmlGen:
                 ctx = ev.get("context") or {}
                 payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
                 call = (f"{self.bridge}.send({_js(ev['name'])}, {payload})" if self.target is None else
-                        f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})")
+                        f"{self.bridge}.sendTo({self.target_js()}, {_js(ev['name'])}, {payload})")
                 props.append(f"on{e[0].upper()}{e[1:]}: {call}")
+        elif k == "Stage":
+            # an area of fixed size: its children are placed at their own x, y (pixels)
+            self.uses_paint = True
+            fill = f"root.paint({self.value(c['fill'], item)})" if "fill" in c else '"transparent"'
+            props += [f"color: {fill}", "clip: true",
+                      f"implicitWidth: {self.value(c['width'], item)}", f"implicitHeight: {self.value(c['height'], item)}"]
+            body = self.children(c, item, ind + 1, staged=True)
+            qtype = "Rectangle"
+        elif k == "List" and staged:
+            # a layer of the Stage: each item placed at its own x, y
+            qtype = "Item"
+            body = self.children(c, item, ind + 1, staged=True)
         elif k in ("Column", "List", "Row"):
             qtype = "RowLayout" if k == "Row" else "ColumnLayout"
             props.append(f"spacing: {c.get('gap', 8 if k == 'Row' else 10)}")
@@ -132,11 +158,29 @@ class QmlGen:
             cd = self.d.children_defs[node.component]
             from .view import load_views
             tname = f"{cd.name}View"
-            path = c["state"] if self.target is None else f"{self.target}/{c['state']}"
+            here = c["state"] + ("[*]" if node.replicate else "")
+            path = here if self.target is None else f"{self.target}/{here}"
             child = QmlGen(load_views(cd)[c["view"]], cd, target=path)
             self.embeds.append((tname, child))
-            qtype = tname
-            props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
+            if node.replicate and staged:
+                # in a Stage: one view per instance, each placed where its root says
+                qtype = "Item"
+                body = [f"{pad}    Repeater {{",
+                        f'{pad}        model: root.vm?.["children"]?.[{_js(c["state"])}] ?? []',
+                        f"{pad}        delegate: {tname} {{ vm: modelData.vm; target: modelData.path }}",
+                        f"{pad}    }}"]
+            elif node.replicate:
+                # one view per instance, in list order; each sends to its own instance
+                qtype = "ColumnLayout"
+                props.append("spacing: 8")
+                body = [f"{pad}    Repeater {{",
+                        f'{pad}        model: root.vm?.["children"]?.[{_js(c["state"])}] ?? []',
+                        f"{pad}        delegate: {tname} {{ vm: modelData.vm; target: modelData.path; Layout.fillWidth: true }}",
+                        f"{pad}    }}"]
+            else:
+                qtype = tname
+                props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
+                props.append(f"target: {('root.target + ' + _js('/' + c['state'])) if self.dynamic() else _js(path)}")
         elif k == "Box":
             # generic rectangle container: optional fill, border, radius, width, height (all
             # bindable); its children are laid out like a Column's
@@ -151,10 +195,53 @@ class QmlGen:
             body = [f"{pad}    ColumnLayout {{", f"{pad}        id: {bid}", f"{pad}        anchors.centerIn: parent",
                     f"{pad}        spacing: {2 if 'width' in c and 'height' in c else 10}"] + self.children(c, item, ind + 2) + [f"{pad}    }}"]
             qtype = "Rectangle"
+        elif k == "TextField":
+            # an opaque leaf: the toolkit's text input. It shows `model` (the binding) and sends
+            # its action when the text differs from it, so a change that comes from the model
+            # (a file loaded, an undo) is shown but never sent back.
+            multi = c.get("textFieldType") == "longText"
+            qtype = "TextArea" if multi else "TextField"
+            if item is not None:
+                raise ValueError(f"{cid}: a TextField inside a list template is not supported")
+            oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
+            ev = c["action"]["event"]
+            field = next(key for key, v in (ev.get("context") or {}).items() if is_value(v))
+            t = c.get("text", "")
+            model = f"String({self.value(t, item)} ?? \"\")" if isinstance(t, dict) else _js(str(t))
+            oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+            props += [f"objectName: {oexpr}",
+                      f"property string model: {model}",
+                      "Component.onCompleted: text = model",
+                      "onModelChanged: if (text !== model) text = model",
+                      f"onTextChanged: if (text !== model) {self.send_call(ev, item)}",
+                      "selectByMouse: true", "font.pixelSize: 15",
+                      'background: Rectangle { color: parent.enabled ? "#ffffff" : "#efe9f1"; border.color: parent.activeFocus ? "#7b4f9d" : "#c9bccf"; radius: 4 }']
+            if "width" in c:
+                props.append(f"Layout.preferredWidth: {self.value(c['width'], item)}")
+            if multi:
+                props += [f"Layout.preferredHeight: {self.value(c.get('height', 240), item)}", "wrapMode: TextEdit.Wrap"]
+            if "label" in c:
+                props.append(f"placeholderText: {self.value(c['label'], item)}")
+            checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
+            if checks:
+                props.append("enabled: " + " && ".join(checks))
+            self.clickmap.append({"objectName": oname, "event": ev["name"], "context": ev.get("context") or {},
+                                  "target": self.target, "input": field})
+        elif k == "Canvas":
+            qtype, props, body = self.canvas(cid, c, item, ind, props)
         elif k == "Button":
             qtype = "Button"
             oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
-            props.append(f"objectName: {_js(oname)}")
+            # a button of a replicated child: its objectName carries the instance ("Board[3].start");
+            # a button in a list template: the values it sends, in key order ('removeRow{"id":3}'), so a
+            # replay finds the one for an item
+            ev0 = (c.get("action") or {}).get("event") or {}
+            bound = item is not None and ev0.get("context")
+            oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+            if bound:
+                ctx = ev0["context"]
+                oexpr += " + JSON.stringify({" + ", ".join(f"{_js(k)}: {self.value(ctx[k], item)}" for k in sorted(ctx)) + "})"
+            props.append(f"objectName: {oexpr}")
             props.append("focusPolicy: Qt.NoFocus")       # keys stay with the window (see keys_item)
             checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
             if checks:
@@ -171,6 +258,9 @@ class QmlGen:
                     if item is None:
                         self.clickmap.append({"objectName": oname, "event": e["name"], "context": e.get("context") or {},
                                               "target": self.target, **({"phase": phase} if rel else {})})
+                    elif bound and not rel:
+                        self.clickmap.append({"objectName": oname, "event": e["name"], "context": "bound",
+                                              "target": self.target})
                     if c.get("key") and item is None and self.target is None:
                         self.keys.append((c["key"].upper(), phase, call))
             if c.get("variant") == "primary":
@@ -180,6 +270,11 @@ class QmlGen:
             child = self.comps.get(c.get("child"))
             if child and child["component"] == "Text" and "text" in child and not isinstance(child["text"], dict):
                 props.append(f"text: {_js(child['text'])}")
+            elif child and child["component"] == "Text" and "color" not in child:
+                # a bound or formatted label: the button's own text, so the button sizes to it
+                t = child.get("text", "")
+                props.append("text: " + (self.fmt(child["formatString"], item) if "formatString" in child
+                                         else f"String({self.value(t, item)} ?? \"\")"))
             elif child:
                 inner = self.node(c["child"], item, ind + 2, layout=False).replace(
                     "{", "{\n" + "    " * (ind + 3) + "anchors.centerIn: parent", 1)
@@ -193,16 +288,81 @@ class QmlGen:
         lines = [f"{pad}{qtype} {{"] + [f"{pad}    {p}" for p in props] + body + [f"{pad}}}"]
         return "\n".join(lines)
 
-    def children(self, c, item, ind):
+    def canvas(self, cid, c, item, ind, props):
+        """Canvas: positioned rectangles and ellipses from a list, bottom to top, and the pointer as
+        events. pointer(phase, x, y) sends press / move / release with {x, y}; the mouse calls it,
+        and a replay calls it by setting `poke` (clickmap context "pointer")."""
+        self.uses_paint = True
+        pad = "    " * ind
+        sh = c["shapes"]
+        var = f"it{ind}"
+        v = lambda key, dflt: self.value(sh[key], var) if key in sh else _js(dflt)  # noqa: E731
+        oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
+        oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+        calls = []
+        for phase in ("press", "move", "release"):
+            ev = (c.get(phase) or {}).get("event")
+            if not ev:
+                continue
+            call = self.send_call({"name": ev["name"], "context": {}}, item).replace(
+                "{}", '{"x": Math.round(x), "y": Math.round(y)}')
+            calls.append(f'if (phase === {_js(phase)}) {call}')
+            if item is None:
+                self.clickmap.append({"objectName": oname, "event": ev["name"], "context": "pointer",
+                                      "pointer": phase, "target": self.target})
+        bg = f"root.paint({self.value(c['background'], item)})" if "background" in c else '"white"'
+        props += [f"objectName: {oexpr}",
+                  f"implicitWidth: {self.value(c.get('width', 400), item)}",
+                  f"implicitHeight: {self.value(c.get('height', 300), item)}",
+                  f"color: {bg}", 'border.color: "#d9cfe0"', "border.width: 1", "clip: true",
+                  "property var poke: null        // set by a replay: {phase, x, y, n}",
+                  "onPokeChanged: if (poke) pointer(poke.phase, poke.x, poke.y)",
+                  "function pointer(phase, x, y) { " + "; else ".join(calls) + " }"]
+        # each shape: an outer shape in the stroke colour and an inner one in the fill colour, inset
+        # by the stroke width; an ellipse is a circle of the box's width, stretched to its height
+        shape = lambda name, inset, colour: [  # noqa: E731
+            f"{pad}            Rectangle {{  // {name}",
+            f"{pad}                id: {name}_{re.sub(r'\W', '_', cid)}",
+            f"{pad}                x: {inset}; y: {inset}",
+            f"{pad}                width: Math.max(0, parent.width - 2 * {inset})",
+            f"{pad}                readonly property real h: Math.max(0, parent.height - 2 * {inset})",
+            f"{pad}                height: parent.round ? width : h",
+            f"{pad}                radius: parent.round ? width / 2 : 0",
+            f"{pad}                color: {colour}",
+            f"{pad}                transform: Scale {{ yScale: {name}_{re.sub(r'\W', '_', cid)}.parent.round && "
+            f"{name}_{re.sub(r'\W', '_', cid)}.width > 0 ? {name}_{re.sub(r'\W', '_', cid)}.h / {name}_{re.sub(r'\W', '_', cid)}.width : 1 }}",
+            f"{pad}            }}"]
+        body = [f"{pad}    Repeater {{",
+                f"{pad}        model: {self.path(sh['path'], item)} || []",
+                f"{pad}        delegate: Item {{",
+                f"{pad}            required property var modelData",
+                f"{pad}            readonly property var {var}: modelData",
+                f"{pad}            readonly property bool round: String({v('kind', 'rect')}) === \"ellipse\"",
+                f"{pad}            readonly property real line: Number({v('strokeWidth', 1)})",
+                f"{pad}            x: {v('x', 0)}; y: {v('y', 0)}; width: {v('w', 0)}; height: {v('h', 0)}"]
+        body += shape("stroke", "0", f"root.paint({v('stroke', '#1a1a1a')})")
+        body += shape("fill", "parent.line", f"root.paint({v('fill', '#ffffff')})")
+        body += [f"{pad}        }}", f"{pad}    }}",
+                 f"{pad}    MouseArea {{",
+                 f"{pad}        anchors.fill: parent",
+                 f"{pad}        preventStealing: true          // a drag is the canvas's, not the scroll view's",
+                 f"{pad}        onPressed: (m) => parent.pointer(\"press\", m.x, m.y)",
+                 f"{pad}        onPositionChanged: (m) => parent.pointer(\"move\", m.x, m.y)   // only while pressed",
+                 f"{pad}        onReleased: (m) => parent.pointer(\"release\", m.x, m.y)",
+                 f"{pad}        onCanceled: parent.pointer(\"release\", mouseX, mouseY)   // a lost grab ends the gesture too",
+                 f"{pad}    }}"]
+        return "Rectangle", props, body
+
+    def children(self, c, item, ind, staged=False):
         ch = c.get("children")
         pad = "    " * ind
         if isinstance(ch, list):
-            return [self.node(x, item, ind) for x in ch]
+            return [self.node(x, item, ind, staged=staged) for x in ch]
         if isinstance(ch, dict):
             model = self.path(ch["path"], item)
             var = f"it{ind}"          # unique name per nesting level
             out = [f"{pad}Repeater {{", f"{pad}    model: {model} || []",
-                   f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1).lstrip()
+                   f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1, staged=staged).lstrip()
                    .replace("{", f"{{\n{pad}        required property var modelData\n{pad}        readonly property var {var}: modelData", 1),
                    f"{pad}}}"]
             if c.get("placeholder"):
@@ -232,6 +392,7 @@ import QtQuick.Layouts
 Item {{
     id: root
     property var vm: null
+    property string target: ""          // this component's path, for sendTo ("Workout", "Board[3]")
 {extra}    implicitWidth: body.implicitWidth
     implicitHeight: body.implicitHeight{self.paint_fn()}
 {body}

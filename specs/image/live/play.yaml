@@ -1,0 +1,63 @@
+# A live session against the simulated files and worker (specs/image/sim.yaml), the way a person
+# plays it: `view` presses a button of the app, `sim` a button of the simulation panel, and
+# `advance` lets time pass. The worker cannot stop a job under way, so a quick second change makes
+# the first result arrive late, and the app drops it.
+# Run: python3 -m rcm live specs/image/image.yaml specs/image/sim.yaml specs/image/live/play.yaml
+- expect: {in: [Empty], sim_in: [Closed, Idle, Space, Reliable]}
+- view: Open
+- expect: {in: [Opening], sim_in: [Asking]}
+- sim: PickBroken
+- expect: {in: [OpenFailed]}
+- view: Open
+- sim: CancelPick
+- expect: {in: [Empty]}
+- view: Open
+- sim: PickPhoto
+- expect: {in: [Editing, Idle], data: {source: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}}
+# blur: four quarters of 250 ms
+- {view: Choose, with: {filter: BLUR}}
+- advance: 500
+- expect: {in: [Busy], data: {progress: 50}, sim_in: [Working]}
+- advance: 500
+- expect: {in: [Done], data: {result: {handle: 2, params: {filter: BLUR, radius: 2, amount: 100, level: 128}}}, sim_in: [Idle]}
+# two quick steps: job 2 is under way and cannot be stopped; its result is dropped
+- view: More
+- advance: 300
+- view: More
+- advance: 750
+- expect: {in: [Busy], data: {dropped: 1}}
+- advance: 1000
+- expect: {in: [Done], data: {dropped: 1, result: {handle: 4, params: {filter: BLUR, radius: 4, amount: 100, level: 128}}}}
+# a job that fails, then a retry
+- sim: FailNext
+- {view: Choose, with: {filter: THRESHOLD}}
+- advance: 1000
+- expect: {in: [Failed], data: {error: out of memory}, sim_in: [Reliable]}
+- view: Retry
+- advance: 1000
+- expect: {in: [Done]}
+# cancel a job: the worker had started it, so it finishes and the app drops it
+- view: Less
+- advance: 250
+- view: Cancel
+- expect: {in: [Cancelled]}
+- advance: 1000
+- expect: {in: [Cancelled], data: {dropped: 2}}
+- view: Retry
+- advance: 1000
+- expect: {in: [Done]}
+# compare and export: the disk is full once
+- view: Single
+- view: HoldBefore
+- expect: {in: [Before]}
+- view: LetGo
+- sim: FillDisk
+- view: Export
+- advance: 500
+- expect: {in: [SaveFailed], data: {save_error: disk full}}
+- sim: FreeDisk
+- view: Export
+- advance: 500
+- expect: {in: [Saved], data: {saved_as: photo-edited.png}, sim_data: {saves: 1}}
+- view: Close
+- expect: {in: [Empty]}

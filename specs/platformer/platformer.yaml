@@ -1,0 +1,226 @@
+# Notation v0.2 — a tiny Mario-like platformer on one screen. Types: platformer.proto.
+# The example for continuous time (the hybrid-automaton reading of content/02-formalism.md): the
+# Clock region ticks every 50 ms and its action is the physics; the player's modes are states whose
+# eventless transitions are the landings, take-offs and collisions. Enemies are Replicate: one Enemy
+# component per item of `enemies`. All arithmetic is on integers, in tenths of a pixel.
+component: Platformer
+doc: >
+  Run (A, D) and jump (W) through one screen: collect the coins, stomp the enemies by landing on
+  them, do not touch them from the side or fall into the pit, and reach the flag. Three lives.
+
+types: {proto: platformer.proto, package: platformer, record: Data}
+
+data:
+  level:
+    platforms:                                   # sub-pixels: 10 = 1 px; the screen is 4000 x 2400
+      - {x: 0,    y: 2200, w: 1700, h: 200}      # ground, left of the pit
+      - {x: 2100, y: 2200, w: 1900, h: 200}      # ground, right of the pit
+      - {x: 600,  y: 1700, w: 800,  h: 80}       # low ledge, left
+      - {x: 1500, y: 1200, w: 800,  h: 80}       # high ledge, over the pit
+      - {x: 2600, y: 1700, w: 800,  h: 80}       # low ledge, right
+    coins: [{x: 960, y: 1500}, {x: 1820, y: 1000}, {x: 1980, y: 1000}, {x: 1860, y: 1900}, {x: 2960, y: 1500}]
+    enemies:
+      - {id: g1, x: 1000, y: 2060, vx: -10, lo: 600,  hi: 1560}
+      - {id: g2, x: 3000, y: 2060, vx: -10, lo: 2200, hi: 3400}
+      - {id: g3, x: 2800, y: 1560, vx: 10,  lo: 2600, hi: 3260}
+    spawn: {x: 160, y: 2040}
+    flag: 3760
+  x: 160
+  y: 2040
+  lives: 3
+
+events:                        # Start and Pause are taps; the other six are held keys
+  Start:     Empty
+  Pause:     Empty
+  LeftDown:  Empty
+  LeftUp:    Empty
+  RightDown: Empty
+  RightUp:   Empty
+  JumpDown:  Empty
+  JumpUp:    Empty
+
+components:
+  Enemy: enemy.yaml
+
+# Sizes used below (sub-pixels): player 120 x 160, enemy 140 x 140, coin 80 x 80.
+# Speeds (sub-pixels per tick): run 30, jump -100 (cut to -40 on release), gravity +8, fall at most 100.
+functions:
+  newGame:      {kind: action, in: {d: Data}, contract: "the level's coins and enemies in play; the player at the spawn point; score 0, 3 lives",
+                 cel: '{"x": d.level.spawn.x, "y": d.level.spawn.y, "vx": 0, "vy": 0, "coins": d.level.coins, "enemies": d.level.enemies, "score": 0, "collected": 0, "lives": 3}'}
+  respawn:      {kind: action, in: {d: Data}, contract: "the player back at the spawn point, at rest",
+                 cel: '{"x": d.level.spawn.x, "y": d.level.spawn.y, "vx": 0, "vy": 0}'}
+  loseLife:     {kind: action, in: {d: Data}, contract: "lives -= 1", cel: '{"lives": d.lives - 1}'}
+  outOfLives:   {kind: guard, in: {d: Data}, contract: "lives = 0", cel: 'd.lives <= 0'}
+  holdLeft:     {kind: action, in: {}, contract: "left := true",   cel: '{"left": true}'}
+  dropLeft:     {kind: action, in: {}, contract: "left := false",  cel: '{"left": false}'}
+  holdRight:    {kind: action, in: {}, contract: "right := true",  cel: '{"right": true}'}
+  dropRight:    {kind: action, in: {}, contract: "right := false", cel: '{"right": false}'}
+  moving:       {kind: guard, in: {d: Data}, contract: "exactly one of left and right is held", cel: 'd.left != d.right'}
+  jump:         {kind: action, in: {}, contract: "vy := -100 (up)", cel: '{"vy": -100}'}
+  cutJump:      {kind: action, in: {d: Data}, contract: "a short jump: vy := max(vy, -40)", cel: '{"vy": d.vy < -40 ? -40 : d.vy}'}
+  rising:       {kind: guard, in: {d: Data}, contract: "vy < 0", cel: 'd.vy < 0'}
+
+  # --- one tick of physics, in this order (each action sees the record the previous one left)
+  steer:        {kind: action, in: {d: Data}, contract: "vx := 30 * (right - left)",
+                 cel: '{"vx": (d.right ? 30 : 0) - (d.left ? 30 : 0)}'}
+  walk:         {kind: action, in: {d: Data}, contract: "x += vx, kept on the screen (0 .. 3880)",
+                 cel: '{"x": d.x + d.vx < 0 ? 0 : (d.x + d.vx > 3880 ? 3880 : d.x + d.vx)}'}
+  fall:         {kind: action, in: {d: Data}, contract: "vy += 8, at most 100", cel: '{"vy": d.vy + 8 > 100 ? 100 : d.vy + 8}'}
+  land:
+    kind: action
+    in: {d: Data}
+    contract: >
+      y += vy; but if the feet cross the top of a platform below them while falling, stop on it
+      (y := top - 160, vy := 0). Platforms are solid only from above.
+    cel: >-
+      d.level.platforms.exists(p, d.vy >= 0 && d.x + 120 > p.x && d.x < p.x + p.w
+                                  && d.y + 160 <= p.y && d.y + 160 + d.vy >= p.y)
+      ? {"y": d.level.platforms.filter(p, d.vy >= 0 && d.x + 120 > p.x && d.x < p.x + p.w
+                                          && d.y + 160 <= p.y && d.y + 160 + d.vy >= p.y)[0].y - 160,
+         "vy": 0}
+      : {"y": d.y + d.vy}
+  patrol:
+    kind: action
+    in: {d: Data}
+    contract: "every enemy that is not squashed moves by vx and turns round at lo and hi"
+    cel: >-
+      {"enemies": d.enemies.map(e, e.squashed ? e : EnemyItem{id: e.id, x: e.x + e.vx, y: e.y,
+          vx: e.x + e.vx <= e.lo || e.x + e.vx >= e.hi ? 0 - e.vx : e.vx, lo: e.lo, hi: e.hi})}
+  collect:
+    kind: action
+    in: {d: Data}
+    contract: "the coins the player touches are taken: collected += their number"
+    cel: >-
+      {"coins": d.coins.filter(c, !(d.x < c.x + 80 && c.x < d.x + 120 && d.y < c.y + 80 && c.y < d.y + 160)),
+       "collected": d.collected + size(d.coins.filter(c, d.x < c.x + 80 && c.x < d.x + 120 && d.y < c.y + 80 && c.y < d.y + 160))}
+
+  # --- the player's modes: guards on the record after the tick
+  onGround:
+    kind: guard
+    in: {d: Data}
+    contract: "the feet rest on the top of a platform"
+    cel: 'd.level.platforms.exists(p, d.x + 120 > p.x && d.x < p.x + p.w && d.y + 160 == p.y)'
+  stomping:
+    kind: guard
+    in: {d: Data}
+    contract: "falling, the feet in the top 100 of a walking enemy the player overlaps"
+    cel: >-
+      d.enemies.exists(e, !e.squashed && d.vy > 0 && d.y + 160 <= e.y + 100
+                          && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)
+  stomped:
+    kind: key
+    in: {d: Data}
+    contract: "the id of the first enemy being stomped (see stomping)"
+    cel: >-
+      d.enemies.filter(e, !e.squashed && d.vy > 0 && d.y + 160 <= e.y + 100
+                          && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)[0].id
+  stomp:
+    kind: action
+    in: {d: Data}
+    contract: "that enemy is squashed (it stops); the player bounces up (vy := -60); score += 100"
+    cel: >-
+      {"enemies": d.enemies.map(e, e.id == d.enemies.filter(f, !f.squashed && d.vy > 0 && d.y + 160 <= f.y + 100
+                          && d.x < f.x + 140 && f.x < d.x + 120 && d.y < f.y + 140 && f.y < d.y + 160)[0].id
+                    ? EnemyItem{id: e.id, x: e.x, y: e.y, squashed: true} : e),
+       "vy": -60, "score": d.score + 100}
+  hurt:
+    kind: guard
+    in: {d: Data}
+    contract: "the player overlaps a walking enemy other than by stomping it"
+    cel: >-
+      d.enemies.exists(e, !e.squashed && !(d.vy > 0 && d.y + 160 <= e.y + 100)
+                          && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)
+  fellOut:      {kind: guard, in: {d: Data}, contract: "below the bottom of the screen", cel: 'd.y > 2400'}
+  atFlag:       {kind: guard, in: {d: Data}, contract: "the player reaches the flag pole", cel: 'd.x + 120 >= d.level.flag'}
+  removeEnemy:  {kind: action, in: {d: Data, key: string}, contract: "enemies := enemies without the one with id key",
+                 cel: '{"enemies": d.enemies.filter(e, e.id != key)}'}
+
+  # --- for the view
+  enemyProps:
+    kind: payload
+    in: {item: EnemyItem}
+    out: EnemyProps
+    contract: "the enemy's body in pixels; a squashed one is 5 px high, on the same floor"
+    cel: '{"x": item.x / 10, "y": item.squashed ? item.y / 10 + 9 : item.y / 10, "h": item.squashed ? 5 : 14}'
+  sceneOf:
+    kind: payload
+    in: {d: Data}
+    out: Scene
+    contract: "player, coins, platforms and flag in whole pixels"
+    cel: >-
+      {"px": d.x / 10, "py": d.y / 10, "flag": d.level.flag / 10,
+       "coins": d.coins.map(c, Spot{x: c.x / 10, y: c.y / 10}),
+       "platforms": d.level.platforms.map(p, Rect{x: p.x / 10, y: p.y / 10, w: p.w / 10, h: p.h / 10})}
+
+derived:
+  scene: sceneOf
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:
+  groundedOnGround: {implies: [{any: [{in: Standing}, {in: Running}]}, onGround]}
+  livesInGame:      {implies: [{in: Game}, {not: outOfLives}]}
+
+root:
+  initial: Title
+  on:                                            # held keys are data, whatever the mode
+    LeftDown:  {do: holdLeft}
+    LeftUp:    {do: dropLeft}
+    RightDown: {do: holdRight}
+    RightUp:   {do: dropRight}
+  states:
+    Title:
+      on:
+        Start: {do: newGame, to: Game}
+    Game:
+      parallel: true
+      states:
+        Run:
+          initial: Playing
+          states:
+            Playing:
+              parallel: true
+              on:
+                Pause: {to: Paused}
+              always:                            # collisions, after every tick
+                - {if: stomping, do: [{tell: Enemies, key: stomped, event: Stomp}, stomp]}
+                - {if: {any: [hurt, fellOut]}, to: Dead}
+                - {if: atFlag, to: Won}
+              states:
+                Clock:
+                  states:
+                    Ticking:                     # the frame clock: re-entered every 50 ms
+                      after: {ms: 50, do: [steer, walk, fall, land, patrol, collect], to: Ticking}
+                Player:
+                  history: shallow               # Pause keeps the mode
+                  initial: Standing
+                  states:
+                    Standing:
+                      always: [{if: {not: onGround}, to: Falling}, {if: moving, to: Running}]
+                      on: {JumpDown: {do: jump, to: Jumping}}
+                    Running:
+                      always: [{if: {not: onGround}, to: Falling}, {if: {not: moving}, to: Standing}]
+                      on: {JumpDown: {do: jump, to: Jumping}}
+                    Jumping:
+                      always: [{if: {not: rising}, to: Falling}]
+                      on: {JumpUp: {do: cutJump}}
+                    Falling:
+                      always: [{if: onGround, to: Standing}, {if: rising, to: Jumping}]
+            Paused:
+              on:
+                Pause: {to: Player, history: true}
+            Dead:                                # the clock is stopped: everything freezes
+              after: {ms: 1200, do: loseLife, to: LifeLost}
+            LifeLost:                            # a decision, left at once
+              always: [{if: outOfLives, to: GameOver}, {do: respawn, to: Playing}]
+        Enemies:
+          replicate: {component: Enemy, over: enemies, key: id, props: enemyProps}
+          on:
+            Enemies.gone: {do: removeEnemy}
+    GameOver:
+      on:
+        Start: {to: Title}
+    Won:
+      on:
+        Start: {to: Title}

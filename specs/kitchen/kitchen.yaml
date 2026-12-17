@@ -1,0 +1,52 @@
+# Notation v0.2 — kitchen timers: a board of timers that run on their own. Types: kitchen.proto.
+# The example for Replicate: the board state holds one Timer component per item of `timers`.
+component: Kitchen
+doc: >
+  Add timers with a label and a duration, start, pause and reset each one on its own; a timer that
+  reaches zero rings for 10 s. Hush all silences every ringing timer at once; removing an item
+  removes its timer.
+
+types: {proto: kitchen.proto, package: kitchen, record: KitchenData}
+
+data: {timers: [], next: 1, rings: 0}
+
+events:
+  Add:     Add
+  Remove:  Remove
+  HushAll: Empty
+  Restart: Pick
+
+components:
+  Timer: timer.yaml
+
+functions:
+  addTimer:    {kind: action, in: {d: KitchenData, ev: Add}, contract: "timers += {next, label, seconds}; next += 1",
+                cel: '{"timers": d.timers + [TimerItem{id: d.next, label: ev.label, seconds: ev.seconds}], "next": d.next + 1}'}
+  removeTimer: {kind: action, in: {d: KitchenData, ev: Remove}, contract: "timers := timers without the item with ev.id",
+                cel: '{"timers": d.timers.filter(t, t.id != ev.id)}'}
+  countRing:   {kind: action, in: {d: KitchenData}, contract: "rings += 1", cel: '{"rings": d.rings + 1}'}
+  hasTimers:   {kind: guard, in: {d: KitchenData}, contract: "timers is not empty", cel: 'size(d.timers) > 0'}
+  pickedId:    {kind: key, in: {ev: Pick}, contract: "the key of the picked timer: ev.id", cel: 'ev.id'}
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:
+  boardHasTimers: {implies: [{in: Board}, hasTimers]}
+
+root:
+  initial: Empty
+  states:
+    Empty:
+      always: [{if: hasTimers, to: Board}]
+      on:
+        Add: {do: addTimer}
+    Board:
+      replicate: {component: Timer, over: timers, key: id}   # one Timer per item, keyed by id
+      always: [{if: {not: hasTimers}, to: Empty}]
+      on:
+        Add:        {do: addTimer}
+        Remove:     {do: removeTimer}
+        Board.rang: {do: countRing}
+        HushAll:    {do: {tell: Board, event: Hush}}                    # every Timer
+        Restart:    {do: [{tell: Board, key: pickedId, event: Reset}, {tell: Board, key: pickedId, event: Start}]}

@@ -62,6 +62,7 @@ class Node:
     component: str | None = None
     props: str | None = None
     history: str | None = None      # shallow | deep: remembered when left, used by `history: true` entries
+    replicate: dict | None = None   # {component, over, key, props?}: one child per item of a list in data
 
     def ancestors(self):
         n = self.parent
@@ -163,6 +164,9 @@ class ComponentDef:
         n.component = d.get("component")
         n.props = d.get("props")
         n.history = d.get("history")
+        n.replicate = d.get("replicate")
+        if n.replicate:
+            n.component = n.replicate.get("component")
         for cname, cd in kids.items():
             n.children.append(self._build(cname, cd, n, depth + 1))
         if n.kind == "xor" and not n.initial:
@@ -177,6 +181,8 @@ class ComponentDef:
                 errs.append(f"{n.name}: initial '{n.initial}' is not a child")
             if n.history is not None and (n.history not in ("shallow", "deep") or n.kind != "xor"):
                 errs.append(f"{n.name}: history must be shallow or deep, on a state with exclusive children")
+            if n.replicate:
+                errs += self._check_replicate(n)
             if n.component:
                 cd = self.children_defs.get(n.component)
                 if not cd:
@@ -202,6 +208,26 @@ class ComponentDef:
                 errs.append(f"derived {name}: '{f}' must be a payload function with `out`")
         if errs:
             raise SpecError(f"{self.name}:\n  " + "\n  ".join(errs))
+
+    def _check_replicate(self, n):
+        r, errs = n.replicate, []
+        if not isinstance(r, dict) or not {"component", "over", "key"} <= set(r) or set(r) - {"component", "over", "key", "props"}:
+            return [f"{n.name}: replicate takes component, over, key and optionally props"]
+        if n.props or n.children:
+            errs.append(f"{n.name}: a replicating state has no `props` of its own and no child states")
+        if self.types and self.record:
+            fld = self.types.cls(self.record).DESCRIPTOR.fields_by_name.get(r["over"])
+            if fld is None or fld.type != fld.TYPE_MESSAGE or not fld.is_repeated:
+                errs.append(f"{n.name}: replicate over '{r['over']}': not a repeated message field of {self.record}")
+            elif r["key"] not in fld.message_type.fields_by_name:
+                errs.append(f"{n.name}: replicate key '{r['key']}' is not a field of {fld.message_type.name}")
+        if "props" in r:
+            errs += self._check_fn(f"{n.name} props", r["props"])
+        return errs
+
+    def item_type(self, n):
+        """The message type of the items a replicating state repeats over."""
+        return self.types.cls(self.record).DESCRIPTOR.fields_by_name[n.replicate["over"]].message_type.name
 
     def _check_branch(self, n, b):
         errs = []
@@ -229,9 +255,10 @@ class ComponentDef:
             ins = f.get("in") or {}
             vals = {}
             for var in ins:
-                if var not in ("d", "ev", "props", "state"):
-                    raise RunError(f"{self.name}.{name}: unknown input '{var}' (use d, ev, props or state)")
+                if var not in ("d", "ev", "props", "state", "item", "key"):
+                    raise RunError(f"{self.name}.{name}: unknown input '{var}' (use d, ev, props, state, item or key)")
                 vals[var] = (data if var == "d" else ctx.ev if var == "ev" else ctx.props if var == "props"
+                             else ctx.item if var == "item" else ctx.key if var == "key"
                              else {n: n in ctx._c.active for n in self.nodes})
             r = self.types.eval(self.compiled[name], ins, vals)
         else:
@@ -278,6 +305,10 @@ class ComponentDef:
             errs.append(f"{n.name}: output '{a['output']}' is not declared")
         if "clear" in a and a["clear"] not in self.nodes:
             errs.append(f"{n.name}: clear '{a['clear']}' names no state")
+        if "key" in a and not ("tell" in a and a["tell"] in self.nodes and self.nodes[a["tell"]].replicate):
+            errs.append(f"{n.name}: `key` belongs to a tell to a replicating state")
+        if "key" in a:
+            errs += self._check_fn(f"{n.name} tell key", a["key"])
         if "tell" in a and (a["tell"] not in self.nodes or not self.nodes[a["tell"]].component):
             errs.append(f"{n.name}: tell '{a['tell']}' is not a state holding a component")
         w = a.get("with")
@@ -294,12 +325,21 @@ class Event:
     payload: dict
     source: str
     timer: tuple | None = None      # (state, index, generation)
+    key: str | None = None          # an output of a replicated child: the child's key
+
+
+def _key(v):
+    """The key of a replicated child, as text: "3", "e1", "true"."""
+    return "true" if v is True else "false" if v is False else str(v)
 
 
 class Ctx:
-    def __init__(self, comp, ev):
+    def __init__(self, comp, ev, item=None):
         self.ev = ev.payload if ev else {}
         self.props = comp.props
+        self.item = item
+        # the key of the replicated child an event came from (`key` input of its handlers)
+        self.key = ev.key if ev is not None and getattr(ev, "key", None) is not None else ""
         self._c = comp
 
     def in_(self, state):
@@ -318,6 +358,7 @@ class Comp:
         self.queue: list[Event] = []
         self.alive = True
         self.hist: dict[str, list[str]] = {}    # state with history -> what was active in it when left
+        self.rep = None                          # (state, key) for a child made by `replicate`
 
     # -- conditions and actions
     def cond(self, c, ev):
@@ -336,11 +377,11 @@ class Comp:
             return (not self.cond(v[0], ev)) or self.cond(v[1], ev)
         raise RunError(k)
 
-    def payload(self, w, ev):
+    def payload(self, w, ev, item=None):
         if w is None:
             return {}
         if isinstance(w, str):
-            return self.d.call(w, self.data, Ctx(self, ev), "payload")
+            return self.d.call(w, self.data, Ctx(self, ev, item), "payload")
         return copy.deepcopy(w)
 
     def act(self, a, ev, writes):
@@ -360,7 +401,9 @@ class Comp:
             self.queue.append(Event(a["raise"], self.payload(a.get("with"), ev), "internal"))
         elif "output" in a:
             p = self.payload(a.get("with"), ev)
-            if self.parent:
+            if self.parent and self.rep:          # a replicated child: "<State>.<output>", with its key
+                self.parent.queue.append(Event(f"{self.rep[0]}.{a['output']}", p, f"child:{self.at}", key=self.rep[1]))
+            elif self.parent:
                 self.parent.queue.append(Event(f"{self.at}.{a['output']}", p, f"child:{self.at}"))
             else:
                 rt.step["outputs"].append({"name": a["output"], "payload": p})
@@ -369,9 +412,17 @@ class Comp:
             for name in [k for k in self.hist if self.d.nodes[k] is top or self.d.nodes[k].is_desc_of(top)]:
                 del self.hist[name]
         elif "tell" in a:
-            ch = self.children.get(a["tell"])
-            if ch:
-                ch.queue.append(Event(a["event"], self.payload(a.get("with"), ev), f"parent:{self.path or self.d.name}"))
+            msg = lambda: Event(a["event"], self.payload(a.get("with"), ev), f"parent:{self.path or self.d.name}")  # noqa: E731
+            if self.d.nodes[a["tell"]].replicate:
+                # one instance (`key`), or every instance in list order
+                key = _key(self.d.call(a["key"], self.data, Ctx(self, ev), "payload")) if "key" in a else None
+                for name, ch in self.children.items():
+                    if ch.rep and ch.rep[0] == a["tell"] and (key is None or ch.rep[1] == key):
+                        ch.queue.append(msg())
+            else:
+                ch = self.children.get(a["tell"])
+                if ch:
+                    ch.queue.append(msg())
         else:
             raise RunError(f"unknown action {a}")
 
@@ -384,20 +435,58 @@ class Comp:
             self.act(a, ev, writes)
         for i, b in enumerate(n.after):
             self.rt.schedule(self, n.name, i, b["ms"], self.gen[n.name])
-        if n.component:
+        if n.replicate:
+            self.reconcile(n)
+        elif n.component:
             props = self.payload(n.props, ev) if n.props else {}
             ch = Comp(self.d.children_defs[n.component], self.rt, self, n.name, props)
             self.children[n.name] = ch
             ch.start()
 
     def exit(self, n: Node, ev):
-        if n.component and n.name in self.children:
+        if n.replicate:
+            for name in [x for x, ch in self.children.items() if ch.rep and ch.rep[0] == n.name]:
+                self.children.pop(name).stop()
+        elif n.component and n.name in self.children:
             self.children.pop(n.name).stop()
         writes = set()
         for a in n.exit:
             self.act(a, ev, writes)
         self.active.discard(n.name)
         self.gen[n.name] = self.gen.get(n.name, 0) + 1     # invalidates its timers
+
+    def reconcile(self, n: Node):
+        """Replicate: one child per item of the list, keyed by the item's key field, in list order.
+        A new key starts a child, a key that is gone stops one, the others get new props."""
+        r = n.replicate
+        want, seen = [], set()
+        for it in self.data.get(r["over"]) or []:
+            k = _key(it.get(r["key"]))
+            if k in seen:
+                raise RunError(f"{self.d.name}.{n.name}: two items with key {k!r} in {r['over']}")
+            seen.add(k)
+            want.append((k, it))
+        mine = {ch.rep[1]: name for name, ch in self.children.items() if ch.rep and ch.rep[0] == n.name}
+        for k, name in mine.items():
+            if k not in seen:
+                self.children.pop(name).stop()
+        cd = self.d.children_defs[n.component]
+        others = {name: ch for name, ch in self.children.items() if not (ch.rep and ch.rep[0] == n.name)}
+        new, started = {}, []
+        for k, it in want:
+            props = self.payload(r["props"], None, item=it) if "props" in r else copy.deepcopy(it)
+            name = f"{n.name}[{k}]"
+            ch = self.children.get(name)
+            if ch is None:
+                ch = Comp(cd, self.rt, self, name, props)
+                ch.rep = (n.name, k)
+                started.append(ch)
+            else:
+                ch.props = props
+            new[name] = ch
+        self.children = {**others, **new}
+        for ch in started:
+            ch.start()
 
     def record_history(self, exits):
         """Before leaving: each state with history remembers its active child (shallow) or its
@@ -547,10 +636,14 @@ class Comp:
         if ch:
             self.execute(ch, ev)
         self.settle()
-        for name, child in self.children.items():
-            n = self.d.nodes[name]
-            if n.props:
-                child.props = self.payload(n.props, None)
+        for name, child in list(self.children.items()):
+            if child.rep is None:
+                n = self.d.nodes[name]
+                if n.props:
+                    child.props = self.payload(n.props, None)
+        for n in self.d.nodes.values():
+            if n.replicate and n.name in self.active:
+                self.reconcile(n)
 
     def accepts(self, name):
         return name in self.d.events or name in self.d.port_events

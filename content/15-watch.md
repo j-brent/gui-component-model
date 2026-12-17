@@ -23,6 +23,9 @@ The view uses four user-defined view components: `WatchButton` (press and releas
 
 ## Conformance
 
+**Checked against your watch-me.** `tests/xcheck_watchme.py` reads the 68 runs of watch-me's own conformance walk (`tools/verify.py`: one per row T-01 … T-83, plus four scenarios) straight from a watch-me checkout. It plays each run against our watch, and checks the same three things watch-me checks in its event log: the transitions that must fire, the states that must be active at the end, and the ones that must not fire. **67 of 68 agree.** The one left is the known difference: scenario S-4 switches Fig. 32 off, and our watch has no switch for it (decision 5 below). To see that the harness really checks something, I removed the Fig. 32 transitions on purpose, and T-82 and T-83 failed.
+
+
 | | Python + QML | C++ + QML | Rust + egui |
 |---|---|---|---|
 | 10 golden scripts, 1,337 steps | 10/10 | 10/10 | 10/10 |
@@ -46,7 +49,7 @@ These are my choices where your watch-me, the paper or our model left room. Each
 6. **Names.** Button events are `aDown`, `aUp`, … because a dot means a port in our notation. The battery arrives through the port `Battery`. The half-second beep is the command `Beeper.short`. Continuous beeping is visible as states.
 7. **No blinking.** The field being set is drawn in orange instead of blinking, a weak battery shows `BATT`, and a sounding alarm shows `♪`. Blinking is presentation-only state, which view components do not have yet.
 8. **No time controls in the panel.** watch-me can speed up the clock and jump to just before an alarm. Here you set an alarm a minute ahead.
-9. **Not yet cross-checked against watch-me's own walk** (`tools/verify.py`, 68 runs). That would map its script steps onto ours and compare the fired rows, as was done for Blackjack.
+
 
 ## Try it
 

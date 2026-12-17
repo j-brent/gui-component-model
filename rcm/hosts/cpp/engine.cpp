@@ -45,6 +45,7 @@ struct Engine::Event {
     std::unique_ptr<Msg> msg;          // typed payload, or null
     std::string source;
     int timerState = -1, timerIndex = -1;
+    std::string key;                   // an output of a replicated child: the child's key
 };
 
 using Chosen = std::vector<std::pair<int, const Branch*>>;
@@ -62,11 +63,15 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
     std::deque<std::unique_ptr<Event>> queue;
     bool alive = true;
     std::map<int, std::vector<int>> hist;   // state with history -> what was active in it when it was left
+    bool rep = false;                  // made by Replicate
+    std::string repKey;                // its key
 
-    Comp(Engine& rt_, const Spec& spec_, Comp* parent_, int at_, const QJsonObject& propsJson)
+    Comp(Engine& rt_, const Spec& spec_, Comp* parent_, int at_, const QJsonObject& propsJson,
+         const std::string* key = nullptr)
         : rt(rt_), spec(spec_), parent(parent_), at(at_) {
+        if (key) { rep = true; repKey = *key; }
         if (parent) {
-            const std::string& name = parent->spec.states[at].name;
+            const std::string name = label();
             path = parent->path.empty() ? name : parent->path + "/" + name;
         }
         data.reset(spec.record->New());
@@ -75,6 +80,8 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
     }
 
     const std::string& atName() const { return parent->spec.states[at].name; }
+    // its name in paths: the parent's state, with the key for a replicated child ("Board[3]")
+    std::string label() const { return rep ? atName() + "[" + repKey + "]" : atName(); }
     std::string who() const { return path.empty() ? spec.component : path; }
 
     void setProps(const QJsonObject& p) {
@@ -88,6 +95,7 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         c.d = data.get();
         c.ev = ev ? ev->msg.get() : nullptr;
         c.props = props.get();
+        if (ev) c.key = ev->key;
         c.spec = &spec;
         c.active = &active;
         return c;
@@ -124,7 +132,7 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         }
         std::string head = ref.substr(0, slash);
         for (auto& [s, c] : children)
-            if (spec.states[s].name == head) return c->isIn(ref.substr(slash + 1));
+            if (c->label() == head) return c->isIn(ref.substr(slash + 1));
         return false;
     }
 
@@ -181,7 +189,9 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         case Action::Output: {
             QJsonObject p = payload(a, ev);
             if (parent) {
-                parent->queue.push_back(parent->event(atName() + "." + a.event, p, "child:" + atName()));
+                auto e = parent->event(atName() + "." + a.event, p, "child:" + label());
+                if (rep) e->key = repKey;
+                parent->queue.push_back(std::move(e));
             } else {
                 QJsonArray outs = rt.step_.value("outputs").toArray();
                 outs.append(QJsonObject{{"name", QString::fromStdString(a.event)}, {"payload", p}});
@@ -194,8 +204,17 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
                 it = (it->first == a.state || isDesc(it->first, a.state)) ? hist.erase(it) : std::next(it);
             break;
         case Action::Tell:
-            if (auto ch = child(a.state))
+            if (spec.states[a.state].replicate) {
+                // one instance (`key`), or every instance in list order
+                std::optional<std::string> k;
+                if (a.key) k = a.key(ctx(ev));
+                auto kids = children;
+                for (auto& [s, ch] : kids)
+                    if (s == a.state && (!k || ch->repKey == *k))
+                        ch->queue.push_back(ch->event(a.event, payload(a, ev), "parent:" + who()));
+            } else if (auto ch = child(a.state)) {
                 ch->queue.push_back(ch->event(a.event, payload(a, ev), "parent:" + who()));
+            }
             break;
         }
     }
@@ -209,7 +228,9 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         for (auto& a : st.entry) act(a, ev, w);
         for (int i = 0; i < (int)st.after.size(); ++i)
             rt.timers_.push_back({rt.now_ + st.after[i].ms, ++rt.seq_, weak_from_this(), s, i, gen[s]});
-        if (st.component) {
+        if (st.replicate) {
+            reconcile(s);
+        } else if (st.component) {
             QJsonObject p = st.props ? st.props(ctx(ev)) : QJsonObject{};
             auto ch = std::make_shared<Comp>(rt, *st.component, this, s, p);
             children.push_back({s, ch});
@@ -218,13 +239,15 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
     }
 
     void exitState(int s, const Event* ev) {
-        for (auto it = children.begin(); it != children.end(); ++it)
+        for (auto it = children.begin(); it != children.end();) {
             if (it->first == s) {
                 auto ch = it->second;
-                children.erase(it);
+                it = children.erase(it);
                 ch->stop();
-                break;
+            } else {
+                ++it;
             }
+        }
         std::set<std::string> w;
         for (auto& a : spec.states[s].exit) act(a, ev, w);
         active.erase(s);
@@ -424,7 +447,68 @@ struct Engine::Comp : std::enable_shared_from_this<Engine::Comp> {
         if (!ch.empty()) execute(ch, ev);
         settle();
         for (auto& [s, c] : children)
-            if (spec.states[s].props) c->setProps(spec.states[s].props(ctx(nullptr)));
+            if (!c->rep && spec.states[s].props) c->setProps(spec.states[s].props(ctx(nullptr)));
+        for (int s = 0; s < (int)spec.states.size(); ++s)
+            if (spec.states[s].replicate && active.count(s)) reconcile(s);
+    }
+
+    // Replicate: one child per item of the list, keyed by the item's key field, in list order.
+    // A new key starts a child, a key that is gone stops one, the others get new props.
+    void reconcile(int s) {
+        const State& st = spec.states[s];
+        const auto* f = data->GetDescriptor()->FindFieldByName(st.over);
+        const auto* refl = data->GetReflection();
+        std::vector<std::pair<std::string, const Msg*>> want;
+        std::set<std::string> seen;
+        for (int i = 0; i < refl->FieldSize(*data, f); ++i) {
+            const Msg& it = refl->GetRepeatedMessage(*data, f, i);
+            const auto* kf = it.GetDescriptor()->FindFieldByName(st.keyField);
+            const auto* ir = it.GetReflection();
+            std::string k;
+            using FD = google::protobuf::FieldDescriptor;
+            switch (kf->cpp_type()) {
+            case FD::CPPTYPE_STRING: k = ir->GetString(it, kf); break;
+            case FD::CPPTYPE_INT32: k = std::to_string(ir->GetInt32(it, kf)); break;
+            case FD::CPPTYPE_INT64: k = std::to_string(ir->GetInt64(it, kf)); break;
+            case FD::CPPTYPE_UINT32: k = std::to_string(ir->GetUInt32(it, kf)); break;
+            case FD::CPPTYPE_UINT64: k = std::to_string(ir->GetUInt64(it, kf)); break;
+            case FD::CPPTYPE_BOOL: k = ir->GetBool(it, kf) ? "true" : "false"; break;
+            default: throw std::runtime_error(spec.component + "." + st.name + ": key field of unsupported type");
+            }
+            if (!seen.insert(k).second)
+                throw std::runtime_error(spec.component + "." + st.name + ": two items with key '" + k + "' in " + st.over);
+            want.push_back({k, &it});
+        }
+        std::vector<std::shared_ptr<Comp>> gone;
+        std::vector<std::pair<int, std::shared_ptr<Comp>>> others;
+        std::map<std::string, std::shared_ptr<Comp>> mine;
+        for (auto& [cs, c] : children) {
+            if (cs == s && c->rep) {
+                if (seen.count(c->repKey)) mine[c->repKey] = c;
+                else gone.push_back(c);
+            } else {
+                others.push_back({cs, c});
+            }
+        }
+        children = others;                 // removed ones leave first, in their order
+        for (auto& c : gone) c->stop();
+        std::vector<std::shared_ptr<Comp>> started;
+        for (auto& [k, it] : want) {
+            QJsonObject p;
+            if (st.itemProps) { Ctx c = ctx(nullptr); c.item = it; p = st.itemProps(c); }
+            else p = toJson(*it);
+            auto m = mine.find(k);
+            std::shared_ptr<Comp> ch;
+            if (m == mine.end()) {
+                ch = std::make_shared<Comp>(rt, *st.component, this, s, p, &k);
+                started.push_back(ch);
+            } else {
+                ch = m->second;
+                ch->setProps(p);
+            }
+            children.push_back({s, ch});
+        }
+        for (auto& c : started) c->start();
     }
 
     QJsonArray config() const {
@@ -553,7 +637,20 @@ QJsonObject Engine::vmOf(Comp& c) {
         } catch (const std::exception&) {}
         enabled.insert(QString::fromStdString(e), on);
     }
-    for (auto& [s, ch] : c.children) children.insert(QString::fromStdString(c.spec.states[s].name), vmOf(*ch));
+    for (auto& [s, ch] : c.children) {
+        QString name = QString::fromStdString(c.spec.states[s].name);
+        if (ch->rep) {                         // a replicating state: [{key, path, vm}] in list order
+            QJsonArray a = children.value(name).toArray();
+            a.append(QJsonObject{{"key", QString::fromStdString(ch->repKey)}, {"path", QString::fromStdString(ch->path)},
+                                 {"vm", vmOf(*ch)}});
+            children.insert(name, a);
+        } else {
+            children.insert(name, vmOf(*ch));
+        }
+    }
+    for (int s : c.active)
+        if (c.spec.states[s].replicate && !children.contains(QString::fromStdString(c.spec.states[s].name)))
+            children.insert(QString::fromStdString(c.spec.states[s].name), QJsonArray{});
     QJsonObject vm{{"data", toJson(*c.data)}, {"props", c.props ? toJson(*c.props) : QJsonObject{}},
                    {"state", state}, {"enabled", enabled}, {"children", children}};
     if (!c.spec.derived.empty()) {

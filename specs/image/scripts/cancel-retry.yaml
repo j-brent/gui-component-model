@@ -1,0 +1,24 @@
+# Cancel and retry, and a job that fails: the after image stays the last good one.
+- view: Open
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- {view: Choose, with: {filter: THRESHOLD}}
+- {port: Worker.done, with: {id: 1, handle: 2}}
+- expect: {in: [Done]}
+- view: More
+- expect: {in: [Busy], data: {latest: 2}}
+- view: Cancel
+- expect: {in: [Cancelled], data: {result: {handle: 2, params: {filter: THRESHOLD, radius: 2, amount: 100, level: 128}}}}
+# the worker could not stop in time: its result is dropped
+- {port: Worker.done, with: {id: 2, handle: 3}}
+- expect: {in: [Cancelled], data: {dropped: 1}}
+- view: Retry
+- expect: {in: [Busy], data: {latest: 3}}
+- {port: Worker.failed, with: {id: 3, reason: out of memory}}
+- expect: {in: [Failed], data: {error: out of memory}}
+- view: Retry
+- expect: {in: [Busy], data: {latest: 4}}
+- {port: Worker.done, with: {id: 4, handle: 5}}
+- expect: {in: [Done], data: {result: {handle: 5, params: {filter: THRESHOLD, radius: 2, amount: 100, level: 144}}}}
+# a failure of a request that was replaced long ago is dropped as well
+- {port: Worker.failed, with: {id: 2, reason: out of memory}}
+- expect: {in: [Done], data: {dropped: 2}}

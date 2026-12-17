@@ -1,4 +1,4 @@
-"""From a flat statechart to a nested one. The rules and the criteria are in content/16-flat-to-nested.md.
+"""From a flat statechart to a nested one. The rules and the criteria are in content/22-flat-to-nested.md.
 
 A flat component has a root with exclusive children only, and none of them has children of its own.
 `nest` puts groups of those leaves into new compound states and moves what the members share up to
@@ -546,7 +546,7 @@ def main(args):
         return 1
     flat = Flat(spec)
     lines = report(spec, out, rec, rejected, dropped, flat.order)
-    header = (f"# Nested from {src.name} by `python3 -m rcm nest` (content/16-flat-to-nested.md).\n"
+    header = (f"# Nested from {src.name} by `python3 -m rcm nest` (content/22-flat-to-nested.md).\n"
               + "".join(f"#   {ln}\n" for ln in lines))
     dst = Path(out_path) if out_path else src.with_name(src.stem + ".nested.yaml")
     dst.write_text(dump(out, src.read_text(), header))

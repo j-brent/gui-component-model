@@ -1,0 +1,32 @@
+# Z-order is list order. Where shapes overlap a click picks the top one; To back and To front move
+# the selected shape to the start or the end of the list. An ellipse is hit only inside its curve:
+# a click in the corner of its box picks the shape below.
+- {view: DrawTool, with: {kind: rect}}
+- {view: Press, with: {x: 100, y: 80}}
+- {view: Release, with: {x: 260, y: 200}}
+- {view: Paint, with: {fill: "#3e7bfa"}}
+- {view: DrawTool, with: {kind: ellipse}}
+- {view: Press, with: {x: 180, y: 140}}
+- {view: Release, with: {x: 340, y: 280}}
+- {view: Paint, with: {fill: "#f5c84c"}}
+- view: SelectTool
+- {view: Press, with: {x: 220, y: 180}}
+- {view: Release, with: {x: 220, y: 180}}
+- expect: {data: {selected: 2}}
+- view: Lower
+- {view: Press, with: {x: 220, y: 180}}
+- {view: Release, with: {x: 220, y: 180}}
+- expect: {data: {selected: 1}}
+- {view: Press, with: {x: 330, y: 270}}
+- {view: Release, with: {x: 330, y: 270}}
+- expect: {data: {selected: 0}}
+- {view: Press, with: {x: 190, y: 150}}
+- {view: Release, with: {x: 190, y: 150}}
+- expect: {data: {selected: 1}}
+- {view: Press, with: {x: 300, y: 250}}
+- {view: Release, with: {x: 300, y: 250}}
+- expect: {data: {selected: 2}}
+- view: Raise
+- {view: Press, with: {x: 220, y: 180}}
+- {view: Release, with: {x: 220, y: 180}}
+- expect: {data: {selected: 2}}

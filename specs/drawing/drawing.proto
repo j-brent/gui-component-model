@@ -1,0 +1,63 @@
+// Types for the drawing app (notation v0.2): an Inkscape-like editor of rectangles and ellipses.
+// The scene is a list in the record; list order is z-order (the last shape is on top).
+syntax = "proto3";
+package drawing;
+
+message Empty {}
+
+// One shape of the scene. `kind` is "rect" or "ellipse"; x, y is the top-left corner of its
+// bounding box, w and h its size, all in canvas pixels.
+message Shape {
+  int32  id   = 1;
+  string kind = 2;
+  int32  x    = 3;
+  int32  y    = 4;
+  int32  w    = 5;
+  int32  h    = 6;
+  string fill = 7;      // a colour: "#rrggbb" or a palette name
+}
+
+// One entry of the undo or redo stack: the scene as it was. `n` is the entry's place in its
+// stack (1 = the bottom), so the top can be dropped with a filter (CEL has no list slicing).
+message Snapshot {
+  int32 n = 1;
+  repeated Shape shapes = 2;
+}
+
+message DrawingData {
+  repeated Shape shapes = 1;     // the scene, bottom to top
+  int32 selected = 2;            // id of the selected shape; 0: nothing is selected
+  int32 next = 3;                // the id the next new shape gets
+  string kind = 4;               // what the draw tool makes: "rect" or "ellipse"
+  string fill = 5;               // the fill of the next new shape
+  int32 ax = 6;                  // where the pointer went down (the anchor of a drag)
+  int32 ay = 7;
+  int32 ox = 8;                  // the selected shape's position when the pointer went down
+  int32 oy = 9;
+  repeated Shape drafts = 10;    // the shape being drawn: one item while sizing, else none
+  repeated Snapshot undo = 11;
+  repeated Snapshot redo = 12;
+}
+
+// Pointer events from the canvas: a position in canvas pixels.
+message Point { int32 x = 1; int32 y = 2; }
+message Kind  { string kind = 1; }        // DrawTool: "rect" or "ellipse"
+message Paint { string fill = 1; }
+
+// Derived for the view: the scene as it is drawn, bottom to top, with each shape's role.
+// `mark` is "selected", "draft" (the shape being drawn) or "" (any other shape). No colours:
+// the view decides how a selected shape looks.
+message SceneShape {
+  int32  id   = 1;
+  string kind = 2;
+  int32  x    = 3;
+  int32  y    = 4;
+  int32  w    = 5;
+  int32  h    = 6;
+  string fill = 7;
+  string mark = 8;
+}
+message Scene {
+  repeated SceneShape shapes = 1;
+  int32 count = 2;               // shapes in the scene (the draft not counted)
+}

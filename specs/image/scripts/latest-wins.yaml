@@ -1,0 +1,22 @@
+# Latest wins: three quick changes. Each new request cancels the one in flight, but a worker may
+# already have finished it: the late answers (progress, results, a failure) carry old ids and are
+# dropped. Only the result of request 3 is shown.
+- view: Open
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- {view: Choose, with: {filter: SHARPEN}}
+- view: More
+- view: More
+- expect: {in: [Busy], data: {latest: 3, params: {filter: SHARPEN, radius: 2, amount: 150, level: 128}}}
+- {port: Worker.progress, with: {id: 1, percent: 75}}
+- expect: {data: {progress: 0}}
+- {port: Worker.done, with: {id: 1, handle: 2}}
+- expect: {in: [Busy], data: {dropped: 1}}
+- {port: Worker.failed, with: {id: 2, reason: out of memory}}
+- expect: {in: [Busy], data: {dropped: 2, error: ""}}
+- {port: Worker.progress, with: {id: 3, percent: 25}}
+- expect: {data: {progress: 25}}
+- {port: Worker.done, with: {id: 3, handle: 4}}
+- expect: {in: [Done], data: {dropped: 2, result: {handle: 4, params: {filter: SHARPEN, radius: 2, amount: 150, level: 128}}}}
+# an answer that comes after the newest one was accepted is dropped too
+- {port: Worker.done, with: {id: 2, handle: 3}}
+- expect: {in: [Done], data: {dropped: 3, result: {handle: 4, params: {filter: SHARPEN, radius: 2, amount: 150, level: 128}}}}

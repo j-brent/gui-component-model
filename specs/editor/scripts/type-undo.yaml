@@ -1,0 +1,47 @@
+# Typing, undo and redo, find and replace all. The text area reports the whole new text (Edit);
+# edits less than 1 s apart are one burst and one undo step.
+- expect: {in: [Editing, Quiet, FindClosed], data: {text: "", seq: 1}}
+- {view: Edit, with: {text: "H"}}
+- {view: Edit, with: {text: "He"}}
+- {view: Edit, with: {text: "Hello"}}
+- expect: {in: [Typing], data: {text: "Hello", seq: 2}}
+- advance: 1000
+- expect: {in: [Quiet]}
+- {view: Edit, with: {text: "Hello world"}}
+- advance: 400
+- {view: Edit, with: {text: "Hello world, hello"}}
+- advance: 1000
+- expect: {in: [Quiet], data: {text: "Hello world, hello", seq: 3}}
+# two undo steps back to the empty text, then one forward
+- view: Undo
+- expect: {data: {text: "Hello"}}
+- view: Undo
+- expect: {data: {text: ""}}
+- view: Undo
+- expect: {data: {text: ""}}
+- view: Redo
+- expect: {data: {text: "Hello"}}
+# undo in the middle of a burst ends it, and a new edit clears redo
+- {view: Edit, with: {text: "Hello!"}}
+- view: Undo
+- expect: {in: [Quiet], data: {text: "Hello"}}
+- {view: Edit, with: {text: "Hello?"}}
+- view: Redo
+- expect: {data: {text: "Hello?"}}
+- advance: 1000
+# find and replace all; replace all is one undo step
+- view: OpenFind
+- expect: {in: [FindOpen]}
+- {view: Edit, with: {text: "one fish, two fish"}}
+- advance: 1000
+- {view: SetQuery, with: {text: "fish"}}
+- {view: SetReplacement, with: {text: "cat"}}
+- view: ReplaceAll
+- expect: {data: {text: "one cat, two cat"}}
+- view: Undo
+- expect: {data: {text: "one fish, two fish"}}
+- {view: SetQuery, with: {text: ""}}
+- view: ReplaceAll
+- expect: {data: {text: "one fish, two fish"}}
+- view: CloseFind
+- expect: {in: [FindClosed]}

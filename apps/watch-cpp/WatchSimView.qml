@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property var vm: null
+    property string target: ""          // this component's path, for sendTo ("Workout", "Board[3]")
     property QtObject bridge: null
     implicitWidth: body.implicitWidth
     implicitHeight: body.implicitHeight

@@ -1,0 +1,32 @@
+# The happy path: open an image, blur it, step the radius, compare, export, close.
+- expect: {in: [Empty]}
+- view: Open
+- expect: {in: [Opening]}
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- expect: {in: [Editing, Idle, SideBySide, Unsaved], data: {source: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}}
+- {view: Choose, with: {filter: BLUR}}
+- expect: {in: [Busy], data: {latest: 1}}
+- {port: Worker.progress, with: {id: 1, percent: 50}}
+- expect: {data: {progress: 50}}
+- {port: Worker.done, with: {id: 1, handle: 2}}
+- expect: {in: [Done], data: {result: {handle: 2, params: {filter: BLUR, radius: 2, amount: 100, level: 128}}}}
+- view: More
+- expect: {in: [Busy], data: {latest: 2, progress: 0}}
+- {port: Worker.done, with: {id: 2, handle: 3}}
+- expect: {in: [Done], data: {result: {handle: 3, params: {filter: BLUR, radius: 3, amount: 100, level: 128}}}}
+# compare: one at a time, hold to see the original
+- view: Single
+- expect: {in: [Single, After]}
+- view: HoldBefore
+- expect: {in: [Before]}
+- view: LetGo
+- expect: {in: [After]}
+- view: SideBySide
+- expect: {in: [SideBySide]}
+# export
+- view: Export
+- expect: {in: [Saving, Done]}
+- {port: Files.saved, with: {name: photo-edited.png}}
+- expect: {in: [Saved], data: {saved_as: photo-edited.png}}
+- view: Close
+- expect: {in: [Empty], data: {dropped: 0, latest: 2}}

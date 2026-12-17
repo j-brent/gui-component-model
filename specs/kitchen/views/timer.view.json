@@ -1,0 +1,24 @@
+{
+ "$comment": "Neutral view of one Timer: drawn once per instance by the Kitchen's Embed of the replicating state Board.",
+ "component": "Timer",
+ "root": "card",
+ "components": [
+  {"id": "card", "component": "Box", "border": "#d9cfe0", "radius": 10, "children": ["top", "buttons"]},
+  {"id": "top", "component": "Row", "align": "center", "children": ["label", "left", "ready", "running", "paused", "ringing"]},
+  {"id": "buttons", "component": "Row", "children": ["start", "pause", "reset", "hush"]},
+  {"id": "label", "component": "Text", "variant": "h3", "formatString": "${/props/label}"},
+  {"id": "left", "component": "Text", "variant": "h3", "formatString": "${/data/left} s"},
+  {"id": "ready", "component": "Text", "variant": "caption", "text": "ready", "visible": {"@path": "/state/Ready"}},
+  {"id": "running", "component": "Text", "variant": "caption", "text": "running", "visible": {"@path": "/state/Running"}},
+  {"id": "paused", "component": "Text", "variant": "caption", "text": "paused", "visible": {"@path": "/state/Paused"}},
+  {"id": "ringing", "component": "Text", "variant": "h3", "text": "♪ ringing", "color": "#c2410c", "visible": {"@path": "/state/Ringing"}},
+  {"id": "start", "component": "Button", "child": "startLabel", "variant": "primary", "action": {"event": {"name": "Start"}}, "checks": [{"@path": "/enabled/Start"}]},
+  {"id": "startLabel", "component": "Text", "text": "Start"},
+  {"id": "pause", "component": "Button", "child": "pauseLabel", "action": {"event": {"name": "Pause"}}, "checks": [{"@path": "/enabled/Pause"}]},
+  {"id": "pauseLabel", "component": "Text", "text": "Pause"},
+  {"id": "reset", "component": "Button", "child": "resetLabel", "action": {"event": {"name": "Reset"}}, "checks": [{"@path": "/enabled/Reset"}]},
+  {"id": "resetLabel", "component": "Text", "text": "Reset"},
+  {"id": "hush", "component": "Button", "child": "hushLabel", "action": {"event": {"name": "Hush"}}, "visible": {"@path": "/state/Ringing"}},
+  {"id": "hushLabel", "component": "Text", "text": "Hush"}
+ ]
+}

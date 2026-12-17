@@ -1,4 +1,4 @@
-# Nested from flatwatch.yaml by `python3 -m rcm nest` (content/16-flat-to-nested.md).
+# Nested from flatwatch.yaml by `python3 -m rcm nest` (content/22-flat-to-nested.md).
 #   G1 = {Date, UpdateSec, UpdateMin, UpdateHr}: C4 1 any-of-in guard; saves 3
 #       after not moved (L4): UpdateSec -> UpdateMin moves inside the group, so the leaves' after runs again where the group's would not
 #   G2 = {UpdateSec, UpdateMin, UpdateHr}: C1 1 branch on b; saves 2
@@ -15,7 +15,7 @@
 #   to rename or change the groups, pass them back: --group G1=Date,UpdateSec,UpdateMin,UpdateHr --group G2=UpdateSec,UpdateMin,UpdateHr --group G3=Alarm1Off,Alarm1On --group G4=Update1Hr,Update1Min --group G5=ChimeOff,ChimeOn
 # The display cycle of Harel's watch (specs/watch/watch.yaml) written flat: one exclusive root, eleven
 # leaves, no parallel regions, no history. Every leaf but Time returns to Time after 2 minutes, with
-# its own timer. Input for `python3 -m rcm nest` (content/16-flat-to-nested.md, tests/test_rules.py).
+# its own timer. Input for `python3 -m rcm nest` (content/22-flat-to-nested.md, tests/test_rules.py).
 component: FlatWatch
 data:
   sec: {type: int, init: 0}

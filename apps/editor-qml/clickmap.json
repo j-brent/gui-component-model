@@ -1,0 +1,154 @@
+[
+ {
+  "objectName": "bNew",
+  "event": "New",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bOpen",
+  "event": "Open",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bSave",
+  "event": "Save",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bSaveAs",
+  "event": "SaveAs",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bUndo",
+  "event": "Undo",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bRedo",
+  "event": "Redo",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bFind",
+  "event": "OpenFind",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bDismiss",
+  "event": "Dismiss",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "query",
+  "event": "SetQuery",
+  "context": {
+   "text": {
+    "@value": true
+   }
+  },
+  "target": null,
+  "input": "text"
+ },
+ {
+  "objectName": "bCloseFind",
+  "event": "CloseFind",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "replacement",
+  "event": "SetReplacement",
+  "context": {
+   "text": {
+    "@value": true
+   }
+  },
+  "target": null,
+  "input": "text"
+ },
+ {
+  "objectName": "bReplaceAll",
+  "event": "ReplaceAll",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bCancelListing",
+  "event": "Cancel",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "fileButton",
+  "event": "Choose",
+  "context": "bound",
+  "target": null
+ },
+ {
+  "objectName": "bCancelOpen",
+  "event": "Cancel",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bConfirmSave",
+  "event": "Save",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bDiscard",
+  "event": "Discard",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bConfirmCancel",
+  "event": "Cancel",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "fileName",
+  "event": "SetName",
+  "context": {
+   "text": {
+    "@value": true
+   }
+  },
+  "target": null,
+  "input": "text"
+ },
+ {
+  "objectName": "bNamingSave",
+  "event": "Save",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "bNamingCancel",
+  "event": "Cancel",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "area",
+  "event": "Edit",
+  "context": {
+   "text": {
+    "@value": true
+   }
+  },
+  "target": null,
+  "input": "text"
+ }
+]

@@ -10,34 +10,34 @@ namespace machine::fn {
 QJsonObject loginReq(const rcm::Ctx& c_) {
     ::hmi::SignIn out;
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::SignIn>(c_.ev);
-    const auto& v1 = ev.token();
+    const auto v1 = ev.token();
     out.set_token(v1);
     return rcm::toJson(out);
 }
 void setUser(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::LoggedIn>(c_.ev);
-    const auto& v1 = ev.user();
+    const auto v1 = ev.user();
     *out.mutable_user() = v1;
 }
 void setProgram(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Choose>(c_.ev);
-    const auto& v1 = ev.program();
+    const auto v1 = ev.program();
     *out.mutable_program() = v1;
 }
 QJsonObject loadCmd(const rcm::Ctx& c_) {
     ::hmi::SetLoad out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = int64_t(d.program().kg());
+    const auto v1 = int64_t(d.program().kg());
     out.set_kg(v1);
     return rcm::toJson(out);
 }
 QJsonObject workoutProps(const rcm::Ctx& c_) {
     ::hmi::WorkoutProps out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.program();
-    const auto& v2 = c_.state("Normal");
+    const auto v1 = d.program();
+    const auto v2 = c_.state("Normal");
     *out.mutable_program() = v1;
     out.set_safe(v2);
     return rcm::toJson(out);
@@ -45,27 +45,27 @@ QJsonObject workoutProps(const rcm::Ctx& c_) {
 void storeResults(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::hmi::Finished>(c_.ev);
-    const auto& v1 = ev.log();
+    const auto v1 = ev.log();
     *out.mutable_results() = v1;
 }
 QJsonObject uploadReq(const rcm::Ctx& c_) {
     ::hmi::Upload out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.results();
+    const auto v1 = d.results();
     *out.mutable_results() = v1;
     return rcm::toJson(out);
 }
 void queueResults(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::hmi::MachineData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v3 = rcm::mconcat<::hmi::Batch>(d.outbox(), std::vector<::hmi::Batch>{[&] { ::hmi::Batch m1; const auto& v2 = d.results(); *m1.mutable_sets() = v2; return m1; }()});
+    const auto v3 = rcm::mconcat<::hmi::Batch>(d.outbox(), std::vector<::hmi::Batch>{[&] { ::hmi::Batch m1; const auto v2 = d.results(); *m1.mutable_sets() = v2; return m1; }()});
     out.clear_outbox();
     for (const auto& x : v3) *out.add_outbox() = x;
 }
 QJsonObject outboxReq(const rcm::Ctx& c_) {
     ::hmi::Persist out;
     [[maybe_unused]] const auto& d = rcm::as<::hmi::MachineData>(c_.d);
-    const auto& v1 = d.outbox();
+    const auto v1 = d.outbox();
     *out.mutable_outbox() = v1;
     return rcm::toJson(out);
 }
@@ -127,7 +127,7 @@ rcm::Spec build_spec() {
     spec.viewEvents = {"Choose", "Done", "SignIn", "Start", "Touch"};
     spec.accepted = {"Backend.loggedIn", "Backend.loginFailed", "Choose", "Device.cleared", "Device.connected", "Device.disconnected", "Device.estop", "Device.estopReleased", "Device.fault", "Device.moving", "Device.stopped", "Done", "Net.offline", "Net.online", "SignIn", "Start", "Touch"};
     { rcm::State s; s.name = "Machine"; s.parent = -1; s.depth = 0; s.order = 0;
-      s.kind = rcm::State::And; s.initial = -1; s.children = {1, 11, 17, 20};
+      s.kind = rcm::State::And; s.initial = -1; s.children = {1, 11, 17, 23};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Session"; s.parent = 0; s.depth = 1; s.order = 1;
       s.kind = rcm::State::Xor; s.initial = 2; s.children = {2, 3, 6, 9, 10};
@@ -171,7 +171,7 @@ rcm::Spec build_spec() {
     { rcm::State s; s.name = "Summary"; s.parent = 1; s.depth = 2; s.order = 10;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
       s.after = {rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "Done"; return x; }()}, -1, 120000}};
-      s.on["Done"] = {rcm::Branch{rcm::Cond{rcm::Cond::In, {}, 21, {}, {}}, {[]{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Backend"; x.cmd = "upload"; x.payload = fn::uploadReq; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearSession; return x; }()}, 2, 0}, rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::queueResults; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Storage"; x.cmd = "persist"; x.payload = fn::outboxReq; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearSession; return x; }()}, 2, 0}};
+      s.on["Done"] = {rcm::Branch{rcm::Cond{rcm::Cond::In, {}, 24, {}, {}}, {[]{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Backend"; x.cmd = "upload"; x.payload = fn::uploadReq; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearSession; return x; }()}, 2, 0}, rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::queueResults; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Storage"; x.cmd = "persist"; x.payload = fn::outboxReq; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearSession; return x; }()}, 2, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "DeviceLink"; s.parent = 0; s.depth = 1; s.order = 11;
       s.kind = rcm::State::Xor; s.initial = 12; s.children = {12, 13, 16};
@@ -183,7 +183,7 @@ rcm::Spec build_spec() {
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Connected"; s.parent = 11; s.depth = 2; s.order = 13;
       s.kind = rcm::State::Xor; s.initial = 14; s.children = {14, 15};
-      s.on["Device.disconnected"] = {rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "safety.stop"; return x; }()}, 12, 0}};
+      s.on["Device.disconnected"] = {rcm::Branch{rcm::Cond{}, {[]{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "safety.linkLost"; return x; }()}, 12, 0}};
       s.on["Device.fault"] = {rcm::Branch{rcm::Cond{}, {}, 16, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Ready"; s.parent = 13; s.depth = 3; s.order = 14;
@@ -196,7 +196,7 @@ rcm::Spec build_spec() {
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Fault"; s.parent = 11; s.depth = 2; s.order = 16;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
-      s.entry = {[]{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "safety.stop"; return x; }()};
+      s.entry = {[]{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "safety.fault"; return x; }()};
       s.on["Device.cleared"] = {rcm::Branch{rcm::Cond{}, {}, 13, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Safety"; s.parent = 0; s.depth = 1; s.order = 17;
@@ -204,25 +204,38 @@ rcm::Spec build_spec() {
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Normal"; s.parent = 17; s.depth = 2; s.order = 18;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
-      s.on["Device.estop"] = {rcm::Branch{rcm::Cond{}, {}, 19, 0}};
-      s.on["safety.stop"] = {rcm::Branch{rcm::Cond{}, {}, 19, 0}};
+      s.on["Device.estop"] = {rcm::Branch{rcm::Cond{}, {}, 20, 0}};
+      s.on["safety.linkLost"] = {rcm::Branch{rcm::Cond{}, {}, 21, 0}};
+      s.on["safety.fault"] = {rcm::Branch{rcm::Cond{}, {}, 22, 0}};
       spec.states.push_back(std::move(s)); }
     { rcm::State s; s.name = "Stopped"; s.parent = 17; s.depth = 2; s.order = 19;
-      s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
+      s.kind = rcm::State::Xor; s.initial = 20; s.children = {20, 21, 22};
       s.entry = {[]{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Device"; x.cmd = "release"; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Raise; x.event = "safety.stopped"; return x; }()};
-      s.on["Device.estopReleased"] = {rcm::Branch{rcm::Cond{rcm::Cond::Not, {}, -1, {rcm::Cond{rcm::Cond::In, {}, 16, {}, {}}}, {}}, {}, 18, 0}};
+      spec.states.push_back(std::move(s)); }
+    { rcm::State s; s.name = "EStop"; s.parent = 19; s.depth = 3; s.order = 20;
+      s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
+      s.on["Device.estopReleased"] = {rcm::Branch{rcm::Cond{rcm::Cond::In, {}, 16, {}, {}}, {}, 22, 0}, rcm::Branch{rcm::Cond{rcm::Cond::In, {}, 12, {}, {}}, {}, 21, 0}, rcm::Branch{rcm::Cond{}, {}, 18, 0}};
+      spec.states.push_back(std::move(s)); }
+    { rcm::State s; s.name = "LinkLost"; s.parent = 19; s.depth = 3; s.order = 21;
+      s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
+      s.on["Device.connected"] = {rcm::Branch{rcm::Cond{}, {}, 18, 0}};
+      s.on["Device.estop"] = {rcm::Branch{rcm::Cond{}, {}, 20, 0}};
+      spec.states.push_back(std::move(s)); }
+    { rcm::State s; s.name = "FaultStop"; s.parent = 19; s.depth = 3; s.order = 22;
+      s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
       s.on["Device.cleared"] = {rcm::Branch{rcm::Cond{}, {}, 18, 0}};
+      s.on["Device.estop"] = {rcm::Branch{rcm::Cond{}, {}, 20, 0}};
       spec.states.push_back(std::move(s)); }
-    { rcm::State s; s.name = "Link"; s.parent = 0; s.depth = 1; s.order = 20;
-      s.kind = rcm::State::Xor; s.initial = 21; s.children = {21, 22};
+    { rcm::State s; s.name = "Link"; s.parent = 0; s.depth = 1; s.order = 23;
+      s.kind = rcm::State::Xor; s.initial = 24; s.children = {24, 25};
       spec.states.push_back(std::move(s)); }
-    { rcm::State s; s.name = "Online"; s.parent = 20; s.depth = 2; s.order = 21;
+    { rcm::State s; s.name = "Online"; s.parent = 23; s.depth = 2; s.order = 24;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
-      s.on["Net.offline"] = {rcm::Branch{rcm::Cond{}, {}, 22, 0}};
+      s.on["Net.offline"] = {rcm::Branch{rcm::Cond{}, {}, 25, 0}};
       spec.states.push_back(std::move(s)); }
-    { rcm::State s; s.name = "Offline"; s.parent = 20; s.depth = 2; s.order = 22;
+    { rcm::State s; s.name = "Offline"; s.parent = 23; s.depth = 2; s.order = 25;
       s.kind = rcm::State::Atomic; s.initial = -1; s.children = {};
-      s.on["Net.online"] = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::hasOutbox, -1, {}, {}}, {[]{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Backend"; x.cmd = "upload"; x.payload = fn::outboxUpload; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearOutbox; return x; }()}, 21, 0}, rcm::Branch{rcm::Cond{}, {}, 21, 0}};
+      s.on["Net.online"] = {rcm::Branch{rcm::Cond{rcm::Cond::Fn, fn::hasOutbox, -1, {}, {}}, {[]{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Backend"; x.cmd = "upload"; x.payload = fn::outboxUpload; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Fn; x.fn = fn::clearOutbox; return x; }(), []{ rcm::Action x; x.kind = rcm::Action::Emit; x.port = "Storage"; x.cmd = "persist"; x.payload = fn::outboxReq; return x; }()}, 24, 0}, rcm::Branch{rcm::Cond{}, {}, 24, 0}};
       spec.states.push_back(std::move(s)); }
     spec.invariants.push_back({"setOnlyWhenSafe", rcm::Cond{rcm::Cond::Implies, {}, -1, {rcm::Cond{rcm::Cond::In, {}, -1, {}, "Workout/Set"}, rcm::Cond{rcm::Cond::In, {}, 18, {}, {}}}, {}}});
     spec.invariants.push_back({"setOnlyConnected", rcm::Cond{rcm::Cond::Implies, {}, -1, {rcm::Cond{rcm::Cond::In, {}, -1, {}, "Workout/Set"}, rcm::Cond{rcm::Cond::In, {}, 13, {}, {}}}, {}}});

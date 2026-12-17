@@ -64,9 +64,24 @@
 3. **CEL integer division and remainder**, and conditional actions, translated to C++ and Rust: every watch function is CEL.
 4. **Held buttons** (`release`, `key`), `Row` `gap` and zero-padded numbers in the neutral views.
 
+# Done in round twelve: Replicate
+
+1. **The HMI flaws** found by playing it are fixed (chapter *Nested: the HMI*).
+2. **The watch is cross-checked** against watch-me's own walk: 67 of 68 runs agree; the 68th is the Fig. 32 switch.
+3. **Replicate** (one child component per list item) in the notation and all three engines, with the kitchen timers as its example.
+
+# Done in round thirteen: the remaining programs
+
+1. **The image app** (chapter *Latest wins: an image app*): a worker on a port with in-flight state, cancel and latest wins, before/after compare and export, on all three targets and on the Pages site, with a simulated file dialog, disk and worker. No engine changes were needed.
+2. **The text editor** (chapter *The text editor*) on all three targets and on the Pages site, with a simulated file store that can fail or hang. Listing, loading and saving each wait in a state of their own, give up after 5 s, and do not accept an answer meant for another request.
+3. **`TextField`**, a built-in view component for text input: the opaque leaf of the coverage chapter, in QML, egui and every replay.
+4. **A `gen-cpp` fix**: CEL values are copied, so `list.filter(…)[0].field` no longer reads a dead temporary.
+5. **The drawing app** (rectangles and ellipses, select, move, z-order, undo and redo) on all three targets, with a new built-in view component, **`Canvas`**: positioned shapes and the pointer as events (chapter *The drawing app*).
+6. **The mail client** (chapter *The mail client*) on all three targets, with a simulated server and network: in-flight states, latest wins, an outbox, failure and retry, a lost line. CEL `+` on strings in the C++ and Rust translators.
+7. **A platformer** (chapter *A platformer*): continuous time as a 50 ms clock region whose action is the physics, player modes as states, enemies as Replicate, all arithmetic in integer sub-pixels. It runs on all three targets; steps per second are measured in the chapter.
+8. **`Stage`**, a new built-in view component: an area whose children are placed at their own `x`, `y`.
+
 # Next steps
 
-1. Cross-check the watch against watch-me's own conformance walk (`tools/verify.py`, 68 runs), and review the watch decisions (chapter *The watch*).
-2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
-3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
-4. Fix the two HMI flaws the simulator found (the machine stays stopped after a cable is replugged; the outbox is not persisted after an offline upload).
+1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*), and the decisions of the five new programs (editor, drawing, image, mail, platformer).
+2. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

@@ -105,6 +105,43 @@ pub fn boxed(ui: &mut Ui, salt: Option<&str>, fill: Option<Color32>, border: Opt
     }
 }
 
+/// The Stage: an area of fixed size whose children are not laid out but placed by `place` at
+/// their own x, y from its top-left corner. The corner is kept in the context while the
+/// children are drawn, so the root of an embedded view placed in the Stage finds it too.
+pub fn stage(ui: &mut Ui, salt: Option<&str>, size: Vec2, fill: Option<Color32>, add: impl FnOnce(&mut Ui)) {
+    let draw = |ui: &mut Ui| {
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        ui.painter().rect_filled(rect, 0.0, fill.unwrap_or(Color32::TRANSPARENT));
+        let key = egui::Id::unique("rcm.stage.origin");
+        let outer: Option<egui::Pos2> = ui.ctx().data(|d| d.get_temp(key));
+        ui.ctx().data_mut(|d| d.insert_temp(key, rect.min));
+        let b = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min));
+        let mut child = ui.new_child(b);
+        child.set_clip_rect(rect.intersect(ui.clip_rect()));
+        add(&mut child);
+        ui.ctx().data_mut(|d| {
+            if let Some(p) = outer {
+                d.insert_temp(key, p);
+            } else {
+                d.remove::<egui::Pos2>(key);
+            }
+        });
+    };
+    match salt {
+        Some(s) => centered_row(ui, s, draw),
+        None => draw(ui),
+    }
+}
+
+/// Draws `add` with its top-left corner at x, y from the corner of the Stage being drawn (outside a
+/// Stage: from the top-left of the ui). It does not move the cursor: placed children may overlap.
+pub fn place(ui: &mut Ui, x: f32, y: f32, add: impl FnOnce(&mut Ui)) {
+    let origin = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(egui::Id::unique("rcm.stage.origin"))).unwrap_or(ui.max_rect().min);
+    let rect = egui::Rect::from_min_size(origin + Vec2::new(x, y), Vec2::splat(10_000.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
+    add(&mut child);
+}
+
 pub fn placeholder(ui: &mut Ui, s: &str) {
     ui.label(RichText::new(s).italics().color(PLACEHOLDER));
 }
@@ -151,7 +188,27 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
         }
     };
     if resp.clicked() {
-        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload(vm, item) });
+    }
+}
+
+/// A TextField (an opaque leaf): the toolkit's text input, showing `text`. When the user changes
+/// it, the entry's event is sent with the whole new text; a change that comes from the model is
+/// only shown. Its `checks` make it read-only.
+#[allow(clippy::too_many_arguments)]
+pub fn text_field(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, text: &str, multiline: bool,
+                  width: f32, height: f32, hint: &str, out: &mut Vec<Press>) {
+    let enabled = b.enabled(vm, item);
+    let mut buf = text.to_string();
+    let edit = if multiline {
+        egui::TextEdit::multiline(&mut buf).min_size(Vec2::new(0.0, height))
+    } else {
+        egui::TextEdit::singleline(&mut buf)
+    };
+    let edit = edit.id_salt(b.id).hint_text(hint).desired_width(width).font(egui::FontId::proportional(15.0));
+    let resp = ui.add_enabled(enabled, edit);
+    if resp.changed() && buf != text {
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload_typed(vm, item, &buf) });
     }
 }
 
@@ -188,8 +245,67 @@ pub fn hold_button(ui: &mut Ui, press: &Button, release: &Button, key: Option<eg
     }
     if down != was {
         let b = if down { press } else { release };
-        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload(vm, item) });
         ui.ctx().data_mut(|d| d.insert_temp(id, down));
+    }
+}
+
+/// One shape a Canvas draws: an ellipse or a rectangle, its box in canvas pixels, its colours
+/// and the width of its outline (drawn inside the box, as in the QML targets).
+pub struct CanvasShape {
+    pub ellipse: bool,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub fill: Color32,
+    pub stroke: Color32,
+    pub line: f32,
+}
+
+/// The Canvas: positioned shapes, bottom to top, clipped to its box, and the pointer as events.
+/// The pointer going down on the canvas sends `press`, moving while down sends `move`, and
+/// letting go (anywhere) sends `release`, each with {x, y} in canvas pixels, rounded.
+pub fn canvas(ui: &mut Ui, size: Vec2, background: Color32, shapes: &[CanvasShape],
+              events: [Option<&Button>; 3], out: &mut Vec<Press>) {
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 0.0, background);
+    for s in shapes {
+        let r = egui::Rect::from_min_size(rect.min + Vec2::new(s.x, s.y), Vec2::new(s.w.max(0.0), s.h.max(0.0)));
+        let stroke = Stroke::new(s.line, s.stroke);
+        if s.ellipse {
+            // a polygon close to the ellipse, its outline centred half a line inside the box
+            let (c, rx, ry) = (r.center(), (s.w - s.line).max(0.0) / 2.0, (s.h - s.line).max(0.0) / 2.0);
+            let pts: Vec<egui::Pos2> = (0..64)
+                .map(|i| {
+                    let a = i as f32 / 64.0 * std::f32::consts::TAU;
+                    c + Vec2::new(rx * a.cos(), ry * a.sin())
+                })
+                .collect();
+            p.add(egui::Shape::convex_polygon(pts, s.fill, stroke));
+        } else {
+            p.rect(r, 0.0, s.fill, stroke, egui::StrokeKind::Inside);
+        }
+    }
+    p.rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::from_rgb(0xd9, 0xcf, 0xe0)), egui::StrokeKind::Inside);
+    // the pointer: down on the canvas starts a gesture, which ends when it goes up anywhere
+    let id = resp.id.with("canvas-down");
+    let was: bool = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(false);
+    let (pressed, released, pos, delta) =
+        ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.latest_pos(), i.pointer.delta()));
+    let phase = match pos {
+        Some(at) if pressed && !was && rect.contains(at) => Some(0),
+        Some(_) if was && released => Some(2),
+        Some(_) if was && delta != Vec2::ZERO => Some(1),
+        _ => None,
+    };
+    if let (Some(k), Some(at)) = (phase, pos) {
+        ui.ctx().data_mut(|d| d.insert_temp(id, k != 2));
+        if let Some(b) = events[k] {
+            let xy = serde_json::json!({"x": (at.x - rect.min.x).round() as i64, "y": (at.y - rect.min.y).round() as i64});
+            out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: xy });
+        }
     }
 }
 
@@ -279,7 +395,7 @@ impl eframe::App for App {
             });
         });
         for p in sent {
-            let r = self.host.send_to(p.target, &p.event, &p.payload);
+            let r = self.host.send_to(p.target.as_deref(), &p.event, &p.payload);
             self.check(r);
             let r = self.host.pump();
             self.check(r);

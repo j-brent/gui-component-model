@@ -8,7 +8,7 @@ use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
 
 use crate::engine::{Engine, Error, Res};
-use crate::view::Button;
+use crate::view::{scope_at, Button};
 
 /// What a host needs from an engine, independent of the record and message types.
 pub trait Machine {
@@ -333,12 +333,21 @@ pub fn replay(host: &mut Host, buttons: &[Button], script: &Value) -> Res<Vec<St
     for (i, st) in script.as_array().into_iter().flatten().enumerate() {
         if let Some(ev) = st.get("view").and_then(Value::as_str) {
             let ctx = st.get("with").filter(|v| !v.is_null()).unwrap_or(&empty);
-            let btn = buttons.iter().rfind(|b| b.top_level && b.event == ev && &b.literal_context() == ctx);
+            let target = st.get("target").and_then(Value::as_str);
+            let btn = buttons
+                .iter()
+                .rfind(|b| b.top_level && b.event == ev && b.fits_step(ctx) && b.targets(target));
+            // a button in a list template sends what its item binds: the step gives that payload
+            let templated = buttons.iter().rfind(|b| !b.top_level && b.event == ev && b.targets(target));
             let vm = host.vm().clone();
-            match btn {
-                Some(b) if b.enabled(b.scope(&vm), None) => host.send_to(b.target, b.event, &b.payload(b.scope(&vm), None))?,
+            let to = |b: &Button| target.or(b.target);
+            match (btn, templated) {
+                (Some(b), _) if b.enabled(scope_at(&vm, to(b)), None) => {
+                    host.send_to(to(b), b.event, &b.step_payload(scope_at(&vm, to(b)), None, ctx))?
+                }
+                (None, Some(b)) => host.send_to(to(b), ev, ctx)?,
                 _ => {
-                    host.send_to(btn.and_then(|b| b.target), ev, ctx)?;
+                    host.send_to(target.or(btn.and_then(|b| b.target)), ev, ctx)?;
                     let fired = host.trace().last().map(|s| !s["fired"].as_array().map(Vec::is_empty).unwrap_or(true));
                     if let (Some(b), Some(true)) = (btn, fired) {
                         problems.push(format!("script step {i}: button {} was disabled, but {ev} fired", b.id));
@@ -366,19 +375,37 @@ pub fn live_script(host: &mut Host, buttons: &[Button], sim_buttons: &[Button], 
         let ctx = st.get("with").filter(|v| !v.is_null()).unwrap_or(&empty);
         for (key, table, is_sim) in [("view", buttons, false), ("sim", sim_buttons, true)] {
             let Some(ev) = st.get(key).and_then(Value::as_str) else { continue };
-            let btn = table.iter().rfind(|b| b.top_level && b.event == ev && &b.literal_context() == ctx);
+            let target = st.get("target").and_then(Value::as_str);
+            let btn = table
+                .iter()
+                .rfind(|b| b.top_level && b.event == ev && b.fits_step(ctx) && b.targets(target));
+            // a button in a list template (a row's Open, say) sends what its item binds: the step gives
+            // that payload, as in `replay`
+            let templated = table.iter().rfind(|b| !b.top_level && b.event == ev && b.targets(target));
             let vm = if is_sim { host.sim_vm().clone() } else { host.vm().clone() };
             match btn {
-                Some(b) if b.enabled(b.scope(&vm), None) => {
-                    let payload = b.payload(b.scope(&vm), None);
+                None if templated.is_some() => {
+                    let to = target.or(templated.and_then(|b| b.target));
+                    if is_sim {
+                        host.sim_send(ev, ctx)?;
+                    } else {
+                        host.send_to(to, ev, ctx)?;
+                    }
+                }
+                Some(b) if b.enabled(scope_at(&vm, target.or(b.target)), None) => {
+                    let payload = b.step_payload(scope_at(&vm, target.or(b.target)), None, ctx);
                     if is_sim {
                         host.sim_send(b.event, &payload)?;
                     } else {
-                        host.send_to(b.target, b.event, &payload)?;
+                        host.send_to(target.or(b.target), b.event, &payload)?;
                     }
                 }
                 Some(b) => problems.push(format!("script step {i}: button {} is disabled", b.id)),
-                None => problems.push(format!("script step {i}: no button sends {ev} {ctx}")),
+                // a button in a list template sends what its item binds: the step gives that payload
+                None => match table.iter().rfind(|b| !b.top_level && b.event == ev && b.targets(target)) {
+                    Some(b) if !is_sim => host.send_to(target.or(b.target), ev, ctx)?,
+                    _ => problems.push(format!("script step {i}: no button sends {ev} {ctx}")),
+                },
             }
         }
         if let Some(ms) = st.get("advance").and_then(Value::as_i64) {

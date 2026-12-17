@@ -34,11 +34,45 @@ from google.protobuf.descriptor import FieldDescriptor
 from .runtime import ComponentDef, Event, Runtime
 
 # the built-in view components every renderer draws; user-defined ones expand into these
-CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed"}
+CATALOG = {"Text", "Row", "Column", "List", "Button", "Box", "Embed", "TextField", "Canvas", "Stage"}
+# a Stage is an area of fixed size whose children are not laid out but placed at their own `x`, `y`
+# (pixels from its top-left corner); a List in a Stage is a layer, its items placed the same way, and
+# an Embed in a Stage draws each child view where the root of that view places itself
 INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
 # a Button sends `action` when clicked; with `release` as well, `action` when pressed and `release`
 # when let go (a button held down, as on a watch); `key` names a keyboard key that presses it too
 ACTION_KEYS = ("action", "release")
+# A TextField is an opaque leaf (content/17-editor.md): the toolkit's own text input. It shows its
+# `text` binding and sends `action` whenever the user changes the text; in the action's context
+# {"@value": true} stands for the field's whole new text. `textFieldType` "longText" is a
+# multi-line area, "shortText" (the default) one line; `checks` make it read-only.
+TEXT_FIELD_TYPES = ("shortText", "longText")
+
+
+def is_value(v):
+    """{"@value": true}: the text of the TextField that sends the event."""
+    return isinstance(v, dict) and v.get("@value") is True
+
+
+# a Canvas draws `shapes` (a list, with bindings relative to each item) and sends the pointer as
+# `press`, `move` (only while down) and `release`, each with the payload {x, y} in canvas pixels
+CANVAS_KEYS = ("press", "move", "release")
+CANVAS_SHAPE = ("kind", "x", "y", "w", "h", "fill", "stroke", "strokeWidth")
+
+
+def _children_vm(comp):
+    """/children/<State>: the child's view-model, or for a replicating state the list of its
+    children in list order, each {"key", "path" (the component path a view sends to), "vm"}."""
+    out = {}
+    for name, ch in comp.children.items():
+        if ch.rep:
+            out.setdefault(ch.rep[0], []).append({"key": ch.rep[1], "path": ch.path, "vm": view_model(ch)})
+        else:
+            out[name] = view_model(ch)
+    for n in comp.d.nodes.values():                 # an active replicating state with no items: []
+        if n.replicate and n.name in comp.active:
+            out.setdefault(n.name, [])
+    return out
 
 
 def view_model(comp):
@@ -52,7 +86,7 @@ def view_model(comp):
     vm = {"data": comp.data, "props": comp.props,
           "state": {n: n in comp.active for n in comp.d.nodes},
           "enabled": enabled,
-          "children": {name: view_model(ch) for name, ch in comp.children.items()}}
+          "children": _children_vm(comp)}
     if comp.d.derived:
         from .runtime import Ctx
         vm["derived"] = {n: comp.d.types.canon(comp.d.call(f, comp.data, Ctx(comp, None), "payload"),
@@ -154,11 +188,54 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
             errs.append(f"{cid}: '{kind}' is not in the catalog {sorted(CATALOG)}")
         if "gap" in c and not (kind in ("Row", "Column", "List") and isinstance(c["gap"], (int, float))):
             errs.append(f"{cid}: `gap` is a number of pixels on a Row, Column or List")
-        if "release" in c and (kind != "Button" or "action" not in c):
+        if kind == "Stage" and not all(isinstance(c.get(k), (int, float)) for k in ("width", "height")):
+            errs.append(f"{cid}: a Stage needs a `width` and a `height` in pixels")
+        for k in ("x", "y"):
+            if k in c and not (isinstance(c[k], (int, float)) and not isinstance(c[k], bool)
+                               or isinstance(c[k], dict) and "@path" in c[k]):
+                errs.append(f"{cid}: `{k}` is a number of pixels or a binding")
+        if "release" in c and kind != "Canvas" and (kind != "Button" or "action" not in c):
             errs.append(f"{cid}: `release` belongs on a Button that also has an `action`")
+        if kind == "TextField":
+            ev = ((c.get("action") or {}).get("event") or {})
+            if not any(is_value(v) for v in (ev.get("context") or {}).values()):
+                errs.append(f"{cid}: a TextField's action passes its text as a context value {{'@value': true}}")
+            if c.get("textFieldType", "shortText") not in TEXT_FIELD_TYPES:
+                errs.append(f"{cid}: textFieldType is one of {', '.join(TEXT_FIELD_TYPES)}")
+            if "release" in c or "child" in c or "children" in c:
+                errs.append(f"{cid}: a TextField has no release, child or children")
+        elif any(is_value(v) for k in ACTION_KEYS for v in (((c.get(k) or {}).get("event") or {}).get("context") or {}).values()):
+            errs.append(f"{cid}: {{'@value': true}} belongs in the action of a TextField")
         if "key" in c and not (kind == "Button" and isinstance(c["key"], str) and re.fullmatch(r"[A-Za-z0-9]", c["key"])):
             errs.append(f"{cid}: `key` is one letter or digit on a Button")
-        for p in bindings({k: v for k, v in c.items() if k not in ACTION_KEYS}):
+        if kind == "Canvas":
+            sh = c.get("shapes")
+            lt = _resolve(sh.get("path", ""), root, scope) if isinstance(sh, dict) else None
+            if lt is None or lt.kind not in ("list", "any"):
+                errs.append(f"{cid}: Canvas `shapes` needs a `path` to a list")
+            else:
+                for key in sh:
+                    if key != "path" and key not in CANVAS_SHAPE:
+                        errs.append(f"{cid}: Canvas shapes have no '{key}' (one of {', '.join(CANVAS_SHAPE)})")
+                for p in bindings({k: v for k, v in sh.items() if k != "path"}):
+                    if _resolve(p, root, lt.elem if lt.kind == "list" else lt) is None:
+                        errs.append(f"{cid}: shape path '{p}' does not exist in the items of '{sh['path']}'")
+            for key in CANVAS_KEYS:
+                ev = ((c.get(key) or {}).get("event") or {})
+                if not ev:
+                    continue
+                if ev.get("name") not in d.events:
+                    errs.append(f"{cid}: {key} sends '{ev.get('name')}', which the component does not accept")
+                elif ev.get("context"):
+                    errs.append(f"{cid}: a Canvas event has no context; its payload is the pointer {{x, y}}")
+                else:
+                    try:
+                        d.canon_msg(ev["name"], {"x": 0, "y": 0})
+                    except Exception as e:
+                        errs.append(f"{cid}: {key}: the '{ev['name']}' payload has no int fields x and y: {e}")
+        elif any(k in c for k in ("shapes", "press", "move")):
+            errs.append(f"{cid}: `shapes`, `press` and `move` belong on a Canvas")
+        for p in bindings({k: v for k, v in c.items() if k not in ACTION_KEYS + CANVAS_KEYS + ("shapes",)}):
             if _resolve(p, root, scope) is None:
                 errs.append(f"{cid}: path '{p}' does not exist in the view-model")
         for name in re.findall(r"\$\{([^}]+)\}", c.get("formatString", "")):
@@ -174,7 +251,7 @@ def validate_view(d: ComponentDef, view: dict) -> list[str]:
                 errs.append(f"{cid}: action sends '{ev.get('name')}', which the component does not accept")
                 continue
             try:
-                ctx = {k: v for k, v in (ev.get("context") or {}).items()
+                ctx = {k: ("" if is_value(v) else v) for k, v in (ev.get("context") or {}).items()
                        if not (isinstance(v, dict) and "@path" in v)}
                 d.canon_msg(ev["name"], ctx)
             except Exception as e:

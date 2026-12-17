@@ -1,0 +1,39 @@
+# A send fails: the message stays in the outbox, the reason is shown, and it is sent again after
+# 10 s, or at once with Retry. The message in flight cannot be cancelled; a failed one can, from
+# the outbox. A later message goes through and clears the reason.
+- {port: Net.up}
+- port: Server.fetched
+  with: {req: 1, messages: []}
+- view: New
+- {view: To, with: {to: alex@example.com}, target: Compose}
+- {view: Subject, with: {subject: "Lunch?"}, target: Compose}
+- {view: Body, with: {body: "Can we move this to next week?"}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Sending]}
+- port: Server.failed
+  with: {id: 1, reason: 550 mailbox unavailable}
+- expect: {in: [Failed], data: {error: 550 mailbox unavailable}}
+- advance: 10000                                 # sent again on its own
+- expect: {in: [Sending]}
+- {view: Retry, idle: true}                      # already sending: not enabled
+- port: Server.failed
+  with: {id: 1, reason: 550 mailbox unavailable}
+- view: Retry
+- expect: {in: [Sending]}
+- view: ShowOutbox
+- {view: Cancel, with: {id: 1}, idle: true}      # in flight: cannot be cancelled
+- expect: {in: [Outbox, Sending]}
+- port: Server.failed
+  with: {id: 1, reason: 550 mailbox unavailable}
+- {view: Cancel, with: {id: 1}}                  # given up
+- expect: {in: [Idle, Outbox], data: {outbox: []}}
+- advance: 10000                                 # no retry for a cancelled message
+- expect: {in: [Idle]}
+- view: New
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: Status update}, target: Compose}
+- {view: Body, with: {body: "All done here, see you on Monday."}, target: Compose}
+- {view: Send, target: Compose}
+- port: Server.sent
+  with: {id: 2}
+- expect: {in: [Idle], data: {error: "", outbox: []}}

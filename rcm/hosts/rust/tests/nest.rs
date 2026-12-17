@@ -140,9 +140,9 @@ fn parent() -> Engine<PData, Payload> {
     let mut idle = State::new("Idle", Some(0), 1, 1, Kind::Atomic);
     idle.on.insert("Go", vec![br(Cond::True, vec![], Some(2), 0)]);
     let mut run = State::new("Run", Some(0), 1, 2, Kind::Atomic);
-    run.nest = Some(Nest { component: "Child", make: child, props: Some(child_props) });
+    run.nest = Some(Nest { component: "Child", make: child, props: Some(child_props), replicate: None });
     run.on.insert("Run.done", vec![br(Cond::True, vec![Action::Fn(record)], Some(1), 0)]);
-    run.on.insert("Poke", vec![br(Cond::True, vec![Action::Tell { state: 2, event: "Bump", with: With::Default }], None, 0)]);
+    run.on.insert("Poke", vec![br(Cond::True, vec![Action::Tell { state: 2, event: "Bump", with: With::Default, key: None }], None, 0)]);
     run.on.insert("Leave", vec![br(Cond::True, vec![], Some(1), 0)]);
     Engine::new(Spec {
         component: "Parent",

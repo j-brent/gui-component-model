@@ -62,9 +62,9 @@ The loopback is small, but its order is fixed so that every target produces the 
 
 **Replays do not use Sim.** The conformance scripts still supply every port event, and all five HMI golden traces still match on all three targets.
 
-**Live conformance.** `specs/hmi/live/play.yaml` plays a whole session the way a person would: sign in, two sets (by hand, then with auto reps), rest, summary, upload; then an emergency stop, an offline upload, a device fault and a pulled cable. `tests/test_live_sim.py` plays it through the buttons of the HMI and of the panel on all three targets. The Machine's trace (69 steps) and Sim's trace (54 steps) are the same on every target as in the Python reference.
+**Live conformance.** `specs/hmi/live/play.yaml` plays a whole session the way a person would: sign in, two sets (by hand, then with auto reps), rest, summary, upload; then an emergency stop, an offline upload, a device fault and a pulled cable. `tests/test_live_sim.py` plays it through the buttons of the HMI and of the panel on all three targets. The Machine's trace (67 steps) and Sim's trace (53 steps) are the same on every target as in the Python reference.
 
-**What playing found.** Two things about the HMI spec, neither visible in the golden traces:
+**What playing found, and how it was fixed.** Two flaws in the HMI spec, neither visible in the golden traces:
 
-- After the cable is pulled and plugged in again, the Machine stays in its safety stop, because only `estopReleased` or `cleared` lead back to Normal. Start stays disabled. In the panel, press and release the e-stop to recover; a real device would have to report its state after connecting.
-- When the network returns, the Machine uploads the saved results and empties its outbox, but it does not save the empty outbox. Storage still holds a batch that was already uploaded (the panel shows "outbox saved with 1 batches").
+- After the cable was pulled and plugged in again, the Machine stayed in its safety stop, because only `estopReleased` or `cleared` led back to Normal. **Fixed:** `Stopped` now remembers why it stopped, in three substates. `EStop` ends when the e-stop is released, `LinkLost` when the device connects again, and `FaultStop` when the fault is cleared. The e-stop outranks the other two causes. This also closes a third gap: before, clearing a fault while the e-stop was still pressed ended the stop. The script `replug` checks all of this.
+- When the network returned, the Machine uploaded the saved results and emptied its outbox, but did not save the empty outbox. Storage still held a batch that had already been uploaded. **Fixed:** the upload is now followed by `Storage.persist` with the empty outbox (golden `offline`).

@@ -122,14 +122,16 @@ class AppGen:
 
     def payload_types(self):
         """Every message that travels as a payload: events, port messages, outputs, the inputs
-        ev and props of functions, and what payload functions return."""
+        ev, props and item of functions, what payload functions return, and the items of a
+        replicating state (a props function reads its item)."""
         used = set()
         for d in self.comps:
             used |= set(d.msg_types.values()) | set(self.outputs(d).values())
+            used |= {d.item_type(n) for n in d.nodes.values() if n.replicate}
             if isinstance(d.spec.get("props"), str):
                 used.add(d.spec["props"])
             for f in d.contracts.values():
-                used |= {v for k, v in (f.get("in") or {}).items() if k in ("ev", "props")}
+                used |= {v for k, v in (f.get("in") or {}).items() if k in ("ev", "props", "item")}
                 if f.get("kind") == "payload" and f.get("out"):
                     used.add(f["out"])
         return sorted(used)
@@ -249,6 +251,7 @@ class RustGen:
         self.order = sorted(d.nodes.values(), key=lambda n: n.order)
         self.idx = {n.name: i for i, n in enumerate(self.order)}
         self.native, self.bodies, self.report = [], [], []
+        self.items_fns = []          # Replicate: (key, item) of every item of the list
 
     def msg(self, name):
         return self.app.msg(name)
@@ -263,32 +266,32 @@ class RustGen:
         for name, f in self.d.contracts.items():
             ins = f.get("in") or {}
             kind = f.get("kind")
-            if kind not in ("guard", "action", "payload"):
+            if kind not in ("guard", "action", "payload", "key"):
                 raise SystemExit(f"{self.d.name}.{name}: kind '{kind}' is not supported by the Rust target")
-            bad = set(ins) - {"d", "ev", "props", "state"}
+            bad = set(ins) - {"d", "ev", "props", "state", "item", "key"}
             if bad:
-                raise SystemExit(f"{self.d.name}.{name}: unknown input(s) {sorted(bad)} (use d, ev, props or state)")
+                raise SystemExit(f"{self.d.name}.{name}: unknown input(s) {sorted(bad)} (use d, ev, props, state, item or key)")
             out_desc = None
             if kind == "payload":
                 if not f.get("out"):
                     raise SystemExit(f"{self.d.name}.{name}: a payload function needs `out: Message`")
                 out_desc = self.msg(f["out"])
-            descs = {k: (None if k == "state" else self.msg(v)) for k, v in ins.items()}
+            descs = {k: (None if k in ("state", "key") else self.msg(v)) for k, v in ins.items()}
             body, why = None, None
             if name in self.d.compiled:
                 try:
                     ast = checked_ast(self.d.compiled[name])
                     tr = Translator(descs, self.ty, self.app.find)
                     body = (tr.guard(ast) if kind == "guard" else tr.action(ast, rec) if kind == "action"
-                            else tr.payload(ast, out_desc))
+                            else tr.key(ast) if kind == "key" else tr.payload(ast, out_desc))
                 except Unsupported as e:
                     why = str(e)
             else:
                 why = "no cel body"
             fn = rust_ident(name)
-            ret = {"guard": "bool", "action": R, "payload": "Payload"}[kind]
+            ret = {"guard": "bool", "action": R, "payload": "Payload", "key": "String"}[kind]
             unpack = ["    let d = cx.d;"]
-            for k in ("ev", "props"):
+            for k in ("ev", "props", "item"):
                 if k in ins:
                     t = self.ty(descs[k])
                     unpack.append(f"    let {k}_ = as_{t}(cx.{k})?;")
@@ -303,6 +306,9 @@ class RustGen:
                     if k == "state":
                         typed.append("state: &dyn Fn(&str) -> Result<bool, String>")
                         args.append("&|n: &str| cx.state(n)")
+                    elif k == "key":
+                        typed.append("key: &str")
+                        args.append("cx.key")
                     else:
                         typed.append(f"{rust_ident(k)}: &{self.ty(descs[k])}")
                         args.append(rust_ident(k))
@@ -314,6 +320,19 @@ class RustGen:
                     call = f"Payload::{nret}({call})"
                 self.bodies.append(f"{sig} {{\n" + "\n".join(unpack + [f"    Ok({call})"]) + "\n}")
                 self.report.append((f"{self.d.name}.{name}", f"native Rust ({why})"))
+
+    def items_fn(self, n):
+        """Replicate: the list `over` of the record as (key, item as a Payload), in list order."""
+        r = n.replicate
+        rec = self.msg(self.d.record)
+        f = rec.fields_by_name[r["over"]]
+        it = f.message_type
+        kf = it.fields_by_name[r["key"]]
+        key = (f"x.{rust_ident(kf.name)}.clone()" if kf.type == kf.TYPE_STRING
+               else f"x.{rust_ident(kf.name)}.to_string()")
+        return (f"/// Replicate {n.name}: (key, item) of every item of `{r['over']}`, in list order.\n"
+                f"fn items_{rust_ident(n.name)}(d: &{self.ty(rec)}) -> Vec<(String, Payload)> {{\n"
+                f"    d.{rust_ident(f.name)}.iter().map(|x| ({key}, Payload::{self.ty(it)}(x.clone()))).collect()\n}}")
 
     # ---------------------------------------------------------------- statechart tables
     def cond(self, c):
@@ -356,7 +375,8 @@ class RustGen:
         if "output" in a:
             return f"e::Action::Output {{ name: {rust_str(a['output'])}, with: {w} }}"
         if "tell" in a:
-            return f"e::Action::Tell {{ state: {self.idx[a['tell']]}, event: {rust_str(a['event'])}, with: {w} }}"
+            key = f"Some(fns::{rust_ident(a['key'])})" if "key" in a else "None"
+            return f"e::Action::Tell {{ state: {self.idx[a['tell']]}, event: {rust_str(a['event'])}, with: {w}, key: {key} }}"
         if "clear" in a:
             return f"e::Action::Clear {{ state: {self.idx[a['clear']]} }}"
         raise SystemExit(f"{self.d.name}: action {a} is not supported by the Rust target")
@@ -400,8 +420,14 @@ class RustGen:
                 props = f"Some(fns::{rust_ident(n.props)})" if n.props else "None"
                 if n.props and self.d.contracts[n.props].get("kind") != "payload":
                     raise SystemExit(f"{self.d.name}: props '{n.props}' must be a payload function")
+                rep = "None"
+                if n.replicate:
+                    r = n.replicate
+                    rprops = f"Some(fns::{rust_ident(r['props'])})" if "props" in r else "None"
+                    rep = f"Some(e::Replicate {{ items: items_{rust_ident(n.name)}, props: {rprops} }})"
+                    self.items_fns.append(self.items_fn(n))
                 lines.append(f"    s.nest = Some(e::Nest {{ component: {rust_str(cd.name)}, "
-                             f"make: super::{self.app.mods[cd.name]}::make, props: {props} }});")
+                             f"make: super::{self.app.mods[cd.name]}::make, props: {props}, replicate: {rep} }});")
             lines.append("    states.push(s);")
             out += lines
         return "\n".join(out)
@@ -412,6 +438,8 @@ class RustGen:
         accepted = sorted(d.events | d.port_events)
         inv = ", ".join(f"({rust_str(k)}, {self.cond(v)})" for k, v in d.invariants.items())
         bodies = "\n\n".join(self.bodies)
+        tables = self.tables()                   # collects items_fns
+        items = ("\n\n" + "\n\n".join(_indent(x, 4) for x in self.items_fns) + "\n") if self.items_fns else ""
         return f"""/// Component {d.name} ({d.path.name}).
 pub mod {self.mod} {{
     use rcm_engine::engine as e;
@@ -427,10 +455,10 @@ pub mod {self.mod} {{
 
 {_indent(bodies, 8)}
     }}
-
+{items}
     pub fn spec() -> e::Spec<{R}, Payload> {{
         let mut states = Vec::new();
-{_indent(self.tables(), 4)}
+{_indent(tables, 4)}
         e::Spec {{
             component: {rust_str(d.name)},
             states,
@@ -571,11 +599,19 @@ class EguiViewGen:
             v = c["visible"]
             test = f"truthy({self.binding(v)})" if isinstance(v, dict) else ("true" if v else "false")
             out.append(f"{p}if {test} {{")
-            out += self.body(c, k, cid, in_row, ind + 1, top)
+            out += self.placed(c, k, cid, in_row, ind + 1, top)
             out.append(f"{p}}}")
         else:
-            out += self.body(c, k, cid, in_row, ind, top)
+            out += self.placed(c, k, cid, in_row, ind, top)
         return out
+
+    def placed(self, c, k, cid, in_row, ind, top):
+        """In a Stage (or at the root of a view embedded in one): drawn at its x, y (ui::place)."""
+        if "x" not in c and "y" not in c:
+            return self.body(c, k, cid, in_row, ind, top)
+        p = "    " * ind
+        return ([f"{p}ui::place(ui, {self.num(c.get('x', 0))}, {self.num(c.get('y', 0))}, |ui| {{  // {cid}"]
+                + self.body(c, k, cid, True, ind + 1, top) + [f"{p}}});"])
 
     def body(self, c, k, cid, in_row, ind, top):
         p = "    " * ind
@@ -592,6 +628,13 @@ class EguiViewGen:
                 self.shared["paint"] = True
                 return [f"{p}ui::text_coloured(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))}, {self.paint(c['color'])});"]
             return [f"{p}ui::text(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))});"]
+        if k == "Stage":
+            # an area of fixed size; its children place themselves (ui::place), a List in it is a layer
+            self.shared["paint"] = True
+            fill = f"Some({self.paint(c['fill'])})" if "fill" in c else "None"
+            salt = "None" if in_row else f"Some({rust_str(cid if self.target is None else f'{self.target}.{cid}')})"
+            return ([f"{p}ui::stage(ui, {salt}, rcm_engine::ui::eframe::egui::vec2({self.num(c['width'])}, {self.num(c['height'])}), {fill}, |ui| {{  // {cid}"]
+                    + self.children(c, True, ind + 1, top) + [f"{p}}});"])
         if k == "Box":
             self.shared["paint"] = True
             opt = lambda key: f"Some({self.paint(c[key])})" if key in c else "None"  # noqa: E731
@@ -633,6 +676,49 @@ class EguiViewGen:
                 raise SystemExit(f"{cid}: a Button's child must be a Text, or a Box of fixed size without children, "
                                  "in the egui generator")
             return [f"{p}ui::button(ui, &BUTTONS[{i}], vm, item, {content}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
+        if k == "TextField":
+            # an opaque leaf: egui's TextEdit; its action goes through the button table
+            ev = c["action"]["event"]
+            i = len(self.buttons)
+            checks = [x["@path"] if isinstance(x, dict) else None for x in c.get("checks", [])]
+            if None in checks:
+                raise SystemExit(f"{cid}: checks must be bindings")
+            self.buttons.append((cid, ev["name"], ev.get("context") or {}, checks, top, self.target))
+            multi = c.get("textFieldType") == "longText"
+            label = c.get("label", "")
+            hint = f"&show({self.binding(label)})" if isinstance(label, dict) else rust_str(str(label))
+            width = f"{float(c['width'])}f32" if isinstance(c.get("width"), (int, float)) else "f32::INFINITY"
+            return [f"{p}ui::text_field(ui, &BUTTONS[{i}], vm, item, {self.text_of(c)}, {'true' if multi else 'false'}, "
+                    f"{width}, {float(c.get('height', 240))}f32, {hint}, out);  // {cid}"]
+        if k == "Canvas":
+            # the pointer events go into the button table (outside list templates: a replay gives
+            # their payload, the pointer position, as for a button in a list template)
+            evs = []
+            for phase in ("press", "move", "release"):
+                ev = (c.get(phase) or {}).get("event")
+                if ev:
+                    evs.append(f"Some(&BUTTONS[{len(self.buttons)}])")
+                    self.buttons.append((f"{cid}.{phase}", ev["name"], {}, [], False, self.target))
+                else:
+                    evs.append("None")
+            self.shared["paint"] = True
+            sh = c["shapes"]
+            val = lambda key, dflt: sh.get(key, dflt)  # noqa: E731
+            kind = val("kind", "rect")
+            kind_code = f"show({self.binding(kind)})" if isinstance(kind, dict) else rust_str(str(kind)) + ".to_string()"
+            bg = self.paint(c["background"]) if "background" in c else "Color32::WHITE"
+            return [f"{p}{{  // {cid}",
+                    f"{p}    let items = resolve({rust_str(sh['path'])}, vm, item).as_array().map(Vec::as_slice).unwrap_or_default();",
+                    f"{p}    let shapes: Vec<ui::CanvasShape> = items.iter().map(|it| {{",
+                    f"{p}        let item = Some(it);",
+                    f"{p}        ui::CanvasShape {{ ellipse: {kind_code} == \"ellipse\", "
+                    f"x: {self.num(val('x', 0))}, y: {self.num(val('y', 0))}, w: {self.num(val('w', 0))}, h: {self.num(val('h', 0))},",
+                    f"{p}            fill: {self.paint(val('fill', '#ffffff'))}, stroke: {self.paint(val('stroke', '#1a1a1a'))}, "
+                    f"line: {self.num(val('strokeWidth', 1))} }}",
+                    f"{p}    }}).collect();",
+                    f"{p}    ui::canvas(ui, rcm_engine::ui::eframe::egui::vec2({self.num(c.get('width', 400))}, {self.num(c.get('height', 300))}), "
+                    f"{bg}, &shapes, [{', '.join(evs)}], out);",
+                    f"{p}}}"]
         if k == "Embed":
             if self.d is None:
                 raise SystemExit(f"{cid}: Embed needs the component definition")
@@ -641,10 +727,25 @@ class EguiViewGen:
             state = c["state"]
             node = self.d.nodes[state]
             cd = self.d.children_defs[node.component]
-            path = state if self.target is None else f"{self.target}/{state}"
-            fname = "view_" + snake(path)
+            here = state + ("[*]" if node.replicate else "")
+            path = here if self.target is None else f"{self.target}/{here}"
+            fname = "view_" + snake(path.replace("[*]", ""))
             child = EguiViewGen(load_views(cd)[c["view"]], cd, path, fname, self.shared)
             child.generate()
+            if node.replicate:
+                # one view per instance, in list order; its presses go to that instance
+                return [f"{p}if let Some(items) = vm.get(\"children\").and_then(|c| c.get({rust_str(state)})).and_then(Value::as_array) {{  // {cid}",
+                        f"{p}    for (i, it) in items.iter().enumerate() {{",
+                        f"{p}        let (Some(cvm), Some(at)) = (it.get(\"vm\"), it.get(\"path\").and_then(Value::as_str)) else {{ continue }};",
+                        f"{p}        let n0 = out.len();",
+                        f"{p}        ui.push_id(i, |ui| {fname}(ui, cvm, out));  // {cd.name}'s view '{c['view']}'",
+                        f"{p}        for pr in &mut out[n0..] {{",
+                        f"{p}            if let Some(t) = pr.target.as_mut() {{",
+                        f"{p}                if let Some(rest) = t.strip_prefix({rust_str(path)}) {{ *t = format!(\"{{at}}{{rest}}\"); }}",
+                        f"{p}            }}",
+                        f"{p}        }}",
+                        f"{p}    }}",
+                        f"{p}}}"]
             return [f"{p}if let Some(cvm) = vm.get(\"children\").and_then(|c| c.get({rust_str(state)})) {{  // {cid}",
                     f"{p}    {fname}(ui, cvm, out);  // {cd.name}'s view '{c['view']}'",
                     f"{p}}}"]

@@ -9,7 +9,7 @@ namespace watchsim::fn {
 void countBeep(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::watch::SimData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::watch::SimData>(c_.d);
-    const auto& v1 = (int64_t(d.beeps()) + int64_t(1));
+    const auto v1 = (int64_t(d.beeps()) + int64_t(1));
     out.set_beeps(v1);
 }
 }  // namespace watchsim::fn

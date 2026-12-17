@@ -6,12 +6,6 @@
   "target": null
  },
  {
-  "objectName": "openAgain",
-  "event": "Open",
-  "context": {},
-  "target": null
- },
- {
   "objectName": "close",
   "event": "Close",
   "context": {},
@@ -60,13 +54,7 @@
   "target": null
  },
  {
-  "objectName": "retryCancelled",
-  "event": "Retry",
-  "context": {},
-  "target": null
- },
- {
-  "objectName": "retryFailed",
+  "objectName": "retry",
   "event": "Retry",
   "context": {},
   "target": null

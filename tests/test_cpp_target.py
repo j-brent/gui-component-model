@@ -23,6 +23,7 @@ APPS = {
                             "dealer-busts": "3:docs/screens/blackjack-cpp-dealer.png"}},
     "watch": {"spec": "watch", "exe": "watch_app", "project": "apps/watch-cpp", "shots": {}},
     "kitchen": {"spec": "kitchen", "exe": "kitchen_app", "project": "apps/kitchen-cpp", "shots": {}},
+    "image": {"spec": "image", "exe": "image_app", "project": "apps/image-cpp", "shots": {}},
 }
 
 name = sys.argv[2] if len(sys.argv) > 2 else "mastermind"

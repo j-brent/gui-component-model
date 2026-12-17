@@ -1,5 +1,5 @@
 {
- "$comment": "Neutral view of the image app. The pictures are stand-ins (the user-defined Picture): the model holds only handles, so the view names the handle and hints at the filter with a fill, instead of drawing pixels.",
+ "$comment": "Neutral view of the image app. The pictures are stand-ins (the user-defined Picture): the model holds only handles, so the view names the handle and hints at the filter with a fill, instead of drawing pixels. A button whose event is accepted in several states is drawn once, shown while its event would fire (/enabled/<Event>).",
  "component": "ImageApp",
  "imports": {
   "Picture": "components/picture.vc.json"
@@ -11,9 +11,10 @@
    "component": "Column",
    "children": [
     "title",
-    "empty",
+    "emptyText",
     "opening",
-    "openFailed",
+    "openFailedText",
+    "open",
     "editing"
    ],
    "align": "center"
@@ -25,22 +26,13 @@
    "text": "Image"
   },
   {
-   "id": "empty",
-   "component": "Column",
-   "children": [
-    "emptyText",
-    "open"
-   ],
-   "align": "center",
-   "visible": {
-    "@path": "/state/Empty"
-   }
-  },
-  {
    "id": "emptyText",
    "component": "Text",
    "variant": "caption",
-   "text": "No image open."
+   "text": "No image open.",
+   "visible": {
+    "@path": "/state/Empty"
+   }
   },
   {
    "id": "open",
@@ -56,7 +48,10 @@
     {
      "@path": "/enabled/Open"
     }
-   ]
+   ],
+   "visible": {
+    "@path": "/enabled/Open"
+   }
   },
   {
    "id": "openLabel",
@@ -73,43 +68,13 @@
    }
   },
   {
-   "id": "openFailed",
-   "component": "Column",
-   "children": [
-    "openFailedText",
-    "openAgain"
-   ],
-   "align": "center",
-   "visible": {
-    "@path": "/state/OpenFailed"
-   }
-  },
-  {
    "id": "openFailedText",
    "component": "Text",
    "formatString": "Could not open the file: ${/data/error}",
-   "color": "#b42318"
-  },
-  {
-   "id": "openAgain",
-   "component": "Button",
-   "child": "openAgainLabel",
-   "variant": "primary",
-   "action": {
-    "event": {
-     "name": "Open"
-    }
-   },
-   "checks": [
-    {
-     "@path": "/enabled/Open"
-    }
-   ]
-  },
-  {
-   "id": "openAgainLabel",
-   "component": "Text",
-   "text": "Open another…"
+   "color": "#b42318",
+   "visible": {
+    "@path": "/state/OpenFailed"
+   }
   },
   {
    "id": "editing",
@@ -372,8 +337,7 @@
    "id": "cancelled",
    "component": "Row",
    "children": [
-    "cancelledText",
-    "retryCancelled"
+    "cancelledText"
    ],
    "align": "center",
    "visible": {
@@ -387,31 +351,10 @@
    "color": "#9a6700"
   },
   {
-   "id": "retryCancelled",
-   "component": "Button",
-   "child": "retryCancelledLabel",
-   "action": {
-    "event": {
-     "name": "Retry"
-    }
-   },
-   "checks": [
-    {
-     "@path": "/enabled/Retry"
-    }
-   ]
-  },
-  {
-   "id": "retryCancelledLabel",
-   "component": "Text",
-   "text": "Run again"
-  },
-  {
    "id": "failed",
    "component": "Row",
    "children": [
-    "failedText",
-    "retryFailed"
+    "failedText"
    ],
    "align": "center",
    "visible": {
@@ -425,9 +368,9 @@
    "color": "#b42318"
   },
   {
-   "id": "retryFailed",
+   "id": "retry",
    "component": "Button",
-   "child": "retryFailedLabel",
+   "child": "retryLabel",
    "action": {
     "event": {
      "name": "Retry"
@@ -437,10 +380,13 @@
     {
      "@path": "/enabled/Retry"
     }
-   ]
+   ],
+   "visible": {
+    "@path": "/enabled/Retry"
+   }
   },
   {
-   "id": "retryFailedLabel",
+   "id": "retryLabel",
    "component": "Text",
    "text": "Retry"
   },
@@ -452,7 +398,8 @@
     "busy",
     "done",
     "cancelled",
-    "failed"
+    "failed",
+    "retry"
    ],
    "align": "center"
   },

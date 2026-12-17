@@ -33,26 +33,13 @@ ApplicationWindow {
                         font.bold: true
                         color: "#22162a"
                     }
-                    ColumnLayout {
+                    Text {
                         visible: Boolean(root.vm?.["state"]?.["Empty"])
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "No image open."
-                            font.pixelSize: 13
-                            font.bold: false
-                            color: "#6b5a74"
-                        }
-                        Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            objectName: "open"
-                            focusPolicy: Qt.NoFocus
-                            enabled: Boolean(root.vm?.["enabled"]?.["Open"])
-                            onClicked: bridge.send("Open", {})
-                            highlighted: true
-                            text: "Open image\u2026"
-                        }
+                        text: "No image open."
+                        font.pixelSize: 13
+                        font.bold: false
+                        color: "#6b5a74"
                     }
                     Text {
                         visible: Boolean(root.vm?.["state"]?.["Opening"])
@@ -62,26 +49,23 @@ ApplicationWindow {
                         font.bold: false
                         color: "#6b5a74"
                     }
-                    ColumnLayout {
+                    Text {
                         visible: Boolean(root.vm?.["state"]?.["OpenFailed"])
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "Could not open the file: " + String(root.vm?.["data"]?.["error"] ?? "")
-                            font.pixelSize: 15
-                            font.bold: false
-                            color: root.paint("#b42318")
-                        }
-                        Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            objectName: "openAgain"
-                            focusPolicy: Qt.NoFocus
-                            enabled: Boolean(root.vm?.["enabled"]?.["Open"])
-                            onClicked: bridge.send("Open", {})
-                            highlighted: true
-                            text: "Open another\u2026"
-                        }
+                        text: "Could not open the file: " + String(root.vm?.["data"]?.["error"] ?? "")
+                        font.pixelSize: 15
+                        font.bold: false
+                        color: root.paint("#b42318")
+                    }
+                    Button {
+                        visible: Boolean(root.vm?.["enabled"]?.["Open"])
+                        Layout.alignment: Qt.AlignHCenter
+                        objectName: "open"
+                        focusPolicy: Qt.NoFocus
+                        enabled: Boolean(root.vm?.["enabled"]?.["Open"])
+                        onClicked: bridge.send("Open", {})
+                        highlighted: true
+                        text: "Open image\u2026"
                     }
                     ColumnLayout {
                         visible: Boolean(root.vm?.["state"]?.["Editing"])
@@ -218,14 +202,6 @@ ApplicationWindow {
                                     font.bold: false
                                     color: root.paint("#9a6700")
                                 }
-                                Button {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    objectName: "retryCancelled"
-                                    focusPolicy: Qt.NoFocus
-                                    enabled: Boolean(root.vm?.["enabled"]?.["Retry"])
-                                    onClicked: bridge.send("Retry", {})
-                                    text: "Run again"
-                                }
                             }
                             RowLayout {
                                 visible: Boolean(root.vm?.["state"]?.["Failed"])
@@ -238,14 +214,15 @@ ApplicationWindow {
                                     font.bold: false
                                     color: root.paint("#b42318")
                                 }
-                                Button {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    objectName: "retryFailed"
-                                    focusPolicy: Qt.NoFocus
-                                    enabled: Boolean(root.vm?.["enabled"]?.["Retry"])
-                                    onClicked: bridge.send("Retry", {})
-                                    text: "Retry"
-                                }
+                            }
+                            Button {
+                                visible: Boolean(root.vm?.["enabled"]?.["Retry"])
+                                Layout.alignment: Qt.AlignHCenter
+                                objectName: "retry"
+                                focusPolicy: Qt.NoFocus
+                                enabled: Boolean(root.vm?.["enabled"]?.["Retry"])
+                                onClicked: bridge.send("Retry", {})
+                                text: "Retry"
                             }
                         }
                         RowLayout {

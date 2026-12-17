@@ -43,7 +43,15 @@ class QmlGen:
         payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
         if self.target is None:
             return f"{self.bridge}.send({_js(ev['name'])}, {payload})"
-        return f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})"
+        return f"{self.bridge}.sendTo({self.target_js()}, {_js(ev['name'])}, {payload})"
+
+    def dynamic(self):
+        """Inside a replicated child the path is known only at run time ("Board[3]"): the view file
+        gets it in its `target` property, and its target here is the pattern "Board[*]"."""
+        return self.target is not None and "[*]" in self.target
+
+    def target_js(self):
+        return "root.target" if self.dynamic() else _js(self.target)
 
     def keys_item(self, ind):
         """A focused item that turns key presses into the events of the buttons with a `key`
@@ -109,7 +117,7 @@ class QmlGen:
                 ctx = ev.get("context") or {}
                 payload = "{" + ", ".join(f"{_js(key)}: {self.value(v, item)}" for key, v in ctx.items()) + "}"
                 call = (f"{self.bridge}.send({_js(ev['name'])}, {payload})" if self.target is None else
-                        f"{self.bridge}.sendTo({_js(self.target)}, {_js(ev['name'])}, {payload})")
+                        f"{self.bridge}.sendTo({self.target_js()}, {_js(ev['name'])}, {payload})")
                 props.append(f"on{e[0].upper()}{e[1:]}: {call}")
         elif k in ("Column", "List", "Row"):
             qtype = "RowLayout" if k == "Row" else "ColumnLayout"
@@ -132,11 +140,22 @@ class QmlGen:
             cd = self.d.children_defs[node.component]
             from .view import load_views
             tname = f"{cd.name}View"
-            path = c["state"] if self.target is None else f"{self.target}/{c['state']}"
+            here = c["state"] + ("[*]" if node.replicate else "")
+            path = here if self.target is None else f"{self.target}/{here}"
             child = QmlGen(load_views(cd)[c["view"]], cd, target=path)
             self.embeds.append((tname, child))
-            qtype = tname
-            props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
+            if node.replicate:
+                # one view per instance, in list order; each sends to its own instance
+                qtype = "ColumnLayout"
+                props.append("spacing: 8")
+                body = [f"{pad}    Repeater {{",
+                        f'{pad}        model: root.vm?.["children"]?.[{_js(c["state"])}] ?? []',
+                        f"{pad}        delegate: {tname} {{ vm: modelData.vm; target: modelData.path; Layout.fillWidth: true }}",
+                        f"{pad}    }}"]
+            else:
+                qtype = tname
+                props.append(f'vm: root.vm?.["children"]?.[{_js(c["state"])}] ?? null')
+                props.append(f"target: {('root.target + ' + _js('/' + c['state'])) if self.dynamic() else _js(path)}")
         elif k == "Box":
             # generic rectangle container: optional fill, border, radius, width, height (all
             # bindable); its children are laid out like a Column's
@@ -154,7 +173,16 @@ class QmlGen:
         elif k == "Button":
             qtype = "Button"
             oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
-            props.append(f"objectName: {_js(oname)}")
+            # a button of a replicated child: its objectName carries the instance ("Board[3].start");
+            # a button in a list template: the values it sends, in key order ('removeRow{"id":3}'), so a
+            # replay finds the one for an item
+            ev0 = (c.get("action") or {}).get("event") or {}
+            bound = item is not None and ev0.get("context")
+            oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+            if bound:
+                ctx = ev0["context"]
+                oexpr += " + JSON.stringify({" + ", ".join(f"{_js(k)}: {self.value(ctx[k], item)}" for k in sorted(ctx)) + "})"
+            props.append(f"objectName: {oexpr}")
             props.append("focusPolicy: Qt.NoFocus")       # keys stay with the window (see keys_item)
             checks = [f"Boolean({self.value(x, item)})" for x in c.get("checks", [])]
             if checks:
@@ -171,6 +199,9 @@ class QmlGen:
                     if item is None:
                         self.clickmap.append({"objectName": oname, "event": e["name"], "context": e.get("context") or {},
                                               "target": self.target, **({"phase": phase} if rel else {})})
+                    elif bound and not rel:
+                        self.clickmap.append({"objectName": oname, "event": e["name"], "context": "bound",
+                                              "target": self.target})
                     if c.get("key") and item is None and self.target is None:
                         self.keys.append((c["key"].upper(), phase, call))
             if c.get("variant") == "primary":
@@ -180,6 +211,11 @@ class QmlGen:
             child = self.comps.get(c.get("child"))
             if child and child["component"] == "Text" and "text" in child and not isinstance(child["text"], dict):
                 props.append(f"text: {_js(child['text'])}")
+            elif child and child["component"] == "Text" and "color" not in child:
+                # a bound or formatted label: the button's own text, so the button sizes to it
+                t = child.get("text", "")
+                props.append("text: " + (self.fmt(child["formatString"], item) if "formatString" in child
+                                         else f"String({self.value(t, item)} ?? \"\")"))
             elif child:
                 inner = self.node(c["child"], item, ind + 2, layout=False).replace(
                     "{", "{\n" + "    " * (ind + 3) + "anchors.centerIn: parent", 1)
@@ -232,6 +268,7 @@ import QtQuick.Layouts
 Item {{
     id: root
     property var vm: null
+    property string target: ""          // this component's path, for sendTo ("Workout", "Board[3]")
 {extra}    implicitWidth: body.implicitWidth
     implicitHeight: body.implicitHeight{self.paint_fn()}
 {body}

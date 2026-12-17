@@ -17,6 +17,7 @@ loopback of rcm/loopback.py. Replays never use it: the script supplies the port 
 from __future__ import annotations
 
 import json
+import re
 import random
 import sys
 import time
@@ -102,7 +103,37 @@ class Bridge(QObject):
 
 
 def _find(root, name):
-    return root.findChild(QObject, name)
+    """The object called name: a QObject child, or (items a Repeater made, whose QObject parent is
+    not the window) an item anywhere in the visual tree."""
+    hit = root.findChild(QObject, name)
+    if hit is not None:
+        return hit
+    stack = [root.contentItem()] if hasattr(root, "contentItem") else []
+    while stack:
+        it = stack.pop()
+        if it.objectName() == name:
+            return it
+        stack.extend(it.childItems())
+    return None
+
+
+def _hit(clickmap, ev, ctx, target=None):
+    """The clickmap entry of the button that sends ev with ctx (to target), and its objectName.
+    A button of a replicated child has the target pattern "Board[*]" ("Board[3]" at run time); one
+    in a list template has context "bound" and the values it sends in its objectName."""
+    for c in clickmap:
+        if c["event"] != ev:
+            continue
+        t, name = c.get("target"), c["objectName"]
+        if target is not None and t != target:
+            if not (t and "[*]" in t and re.fullmatch(re.escape(t).replace(r"\[\*\]", r"\[[^\]]+\]"), target)):
+                continue
+            name = name.replace(t, target, 1)
+        if c["context"] == "bound":
+            return c, name + json.dumps(ctx, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        if c["context"] == ctx:
+            return c, name
+    return None, None
 
 
 def _activate(btn, hit):
@@ -123,8 +154,8 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
             win.grabWindow().save(shots[i])
         if "view" in step:
             ctx = step.get("with") or {}
-            hit = next((c for c in clickmap if c["event"] == step["view"] and c["context"] == ctx), None)
-            btn = _find(win, hit["objectName"]) if hit else None
+            hit, oname = _hit(clickmap, step["view"], ctx, step.get("target"))
+            btn = _find(win, oname) if hit else None
             if btn is None:
                 problems.append(f"script step {i}: no button sends {step['view']} {ctx}; sent directly")
                 bridge.send(step["view"], ctx)
@@ -134,12 +165,12 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
             else:
                 # a disabled button must mean: the event would do nothing. Send it anyway to keep
                 # the trace aligned, and check that nothing fired.
-                if hit.get("target"):
-                    bridge.sendTo(hit["target"], step["view"], ctx)
+                if step.get("target") or hit.get("target"):
+                    bridge.sendTo(step.get("target") or hit["target"], step["view"], ctx)
                 else:
                     bridge.send(step["view"], ctx)
                 if bridge.rt.trace[-1]["fired"]:
-                    problems.append(f"script step {i}: button {hit['objectName']} was disabled, but {step['view']} fired")
+                    problems.append(f"script step {i}: button {oname} was disabled, but {step['view']} fired")
         elif "port" in step:
             port, ev = step["port"].split(".", 1)
             bridge.port_event(port, ev, step.get("with") or {})
@@ -155,14 +186,14 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
     return problems
 
 
-def _press(win, bridge, clickmap, ev, ctx, problems, i):
+def _press(win, bridge, clickmap, ev, ctx, problems, i, target=None):
     """Live script: press the visible, enabled button that sends ev with ctx."""
-    hit = next((c for c in clickmap if c["event"] == ev and c["context"] == ctx), None)
-    btn = _find(win, hit["objectName"]) if hit else None
+    hit, oname = _hit(clickmap, ev, ctx, target)
+    btn = _find(win, oname) if hit else None
     if btn is None:
         problems.append(f"script step {i}: no button sends {ev} {ctx}")
     elif not (btn.property("visible") and btn.property("enabled")):
-        problems.append(f"script step {i}: button {hit['objectName']} is hidden or disabled")
+        problems.append(f"script step {i}: button {oname} is hidden or disabled")
     else:
         _activate(btn, hit)
 
@@ -177,7 +208,7 @@ def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_c
         if i in shots:
             win.grabWindow().save(shots[i])
         if "view" in step:
-            _press(win, bridge, clickmap, step["view"], step.get("with") or {}, problems, i)
+            _press(win, bridge, clickmap, step["view"], step.get("with") or {}, problems, i, step.get("target"))
         elif "sim" in step:
             _press(win, sim_bridge, sim_clickmap, step["sim"], step.get("with") or {}, problems, i)
         elif "advance" in step:

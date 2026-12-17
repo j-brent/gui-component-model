@@ -210,8 +210,8 @@ pub mod machine {
         // 9: Workout
         let mut s = e::State::new("Workout", Some(1), 2, 9, e::Kind::Atomic);
         s.on.insert("Workout.finished", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Fn(fns::storeResults)], target: Some(10), ms: 0, history: false }]);
-        s.on.insert("safety.stopped", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Tell { state: 9, event: "Pause", with: e::With::Default }], target: None, ms: 0, history: false }]);
-        s.nest = Some(e::Nest { component: "Workout", make: super::workout::make, props: Some(fns::workoutProps) });
+        s.on.insert("safety.stopped", vec![e::Branch { cond: e::Cond::True, actions: vec![e::Action::Tell { state: 9, event: "Pause", with: e::With::Default, key: None }], target: None, ms: 0, history: false }]);
+        s.nest = Some(e::Nest { component: "Workout", make: super::workout::make, props: Some(fns::workoutProps), replicate: None });
         states.push(s);
         // 10: Summary
         let mut s = e::State::new("Summary", Some(1), 2, 10, e::Kind::Atomic);

@@ -60,32 +60,37 @@ class CppGen:
         for name, f in self.d.contracts.items():
             ins = f.get("in") or {}
             kind = f.get("kind")
-            if kind not in ("guard", "action", "payload"):
+            if kind not in ("guard", "action", "payload", "key"):
                 raise SystemExit(f"{self.d.name}.{name}: kind '{kind}' not supported by the C++ target")
             out_t = f.get("out")
             if kind == "payload" and not out_t:
                 raise SystemExit(f"{self.d.name}.{name}: a payload function needs `out` (its message type) for the C++ target")
             for k in ins:
-                if k not in ("d", "ev", "props", "state"):
-                    raise SystemExit(f"{self.d.name}.{name}: unknown input '{k}' (use d, ev, props or state)")
-            msgs = {k: v for k, v in ins.items() if k != "state"}
+                if k not in ("d", "ev", "props", "state", "item", "key"):
+                    raise SystemExit(f"{self.d.name}.{name}: unknown input '{k}' (use d, ev, props, state, item or key)")
+            msgs = {k: v for k, v in ins.items() if k not in ("state", "key")}
             descs = {k: self.msg(v) for k, v in msgs.items()}
-            if "state" in ins:
-                descs["state"] = None
+            for k in ("state", "key"):
+                if k in ins:
+                    descs[k] = None
             body, why = None, None
             if name in self.d.compiled:
                 try:
                     ast = checked_ast(self.d.compiled[name])
                     tr = Translator(descs, self.d.nodes)
                     body = (tr.guard(ast) if kind == "guard" else tr.action(ast, rec) if kind == "action"
-                            else tr.payload(ast, self.msg(out_t)))
+                            else tr.key(ast) if kind == "key" else tr.payload(ast, self.msg(out_t)))
                 except Unsupported as e:
                     why = str(e)
             else:
                 why = "no cel body"
             unpack = "".join(f"    [[maybe_unused]] const auto& {k} = rcm::as<{self.cpp_t(v)}>(c_.{k});\n" for k, v in msgs.items())
+            if "key" in ins:
+                unpack += "    [[maybe_unused]] const std::string& key = c_.key;\n"
             if kind == "guard":
                 sig, pre, post = f"bool {name}(const rcm::Ctx& c_)", "", ""
+            elif kind == "key":
+                sig, pre, post = f"std::string {name}(const rcm::Ctx& c_)", "", ""
             elif kind == "action":
                 sig = f"void {name}(rcm::Msg& out_, const rcm::Ctx& c_)"
                 pre, post = f"    auto& out = static_cast<{self.cpp_t(self.d.record)}&>(out_);\n", ""
@@ -97,10 +102,11 @@ class CppGen:
                 self.report.append((name, "cel → C++"))
                 continue
             # forward to a typed native function the implementer writes
-            typed = [f"const {self.cpp_t(v)}& {k}" if k != "state" else "const rcm::Ctx& state" for k, v in ins.items()]
+            typed = [f"const {self.cpp_t(v)}& {k}" if k not in ("state", "key") else
+                     "const rcm::Ctx& state" if k == "state" else "const std::string& key" for k, v in ins.items()]
             args = [k if k != "state" else "c_" for k in ins]
-            if kind == "guard":
-                tsig = f"bool {name}({', '.join(typed)})"
+            if kind in ("guard", "key"):
+                tsig = f"{'bool' if kind == 'guard' else 'std::string'} {name}({', '.join(typed)})"
                 call = f"    return native::{name}({', '.join(args)});"
             else:
                 out_cpp = self.cpp_t(self.d.record if kind == "action" else out_t)
@@ -144,8 +150,9 @@ class CppGen:
         if "output" in a:
             return f"{pre} x.kind = rcm::Action::Output; x.event = {_q(a['output'])};{self._with(a)} return x; }}()"
         if "tell" in a:
+            key = f" x.key = fn::{a['key']};" if "key" in a else ""
             return (f"{pre} x.kind = rcm::Action::Tell; x.state = {self.idx[a['tell']]}; x.event = {_q(a['event'])};"
-                    f"{self._with(a)} return x; }}()")
+                    f"{key}{self._with(a)} return x; }}()")
         if "clear" in a:
             return f"{pre} x.kind = rcm::Action::Clear; x.state = {self.idx[a['clear']]}; return x; }}()"
         raise SystemExit(f"action {a} is not supported by the C++ target")
@@ -184,6 +191,10 @@ class CppGen:
                 lines.append(f"      s.component = std::make_shared<rcm::Spec>({child}::build_spec());")
                 if n.props:
                     lines.append(f"      s.props = fn::{n.props};")
+                if n.replicate:
+                    r = n.replicate
+                    lines.append(f"      s.replicate = true; s.over = {_q(r['over'])}; s.keyField = {_q(r['key'])};"
+                                 + (f" s.itemProps = fn::{r['props']};" if "props" in r else ""))
             lines.append("      spec.states.push_back(std::move(s)); }")
             out += lines
         return "\n".join(out)

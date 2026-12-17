@@ -86,7 +86,8 @@ pub struct Button {
 
 /// A pressed button: what the app sends to the host after the frame.
 pub struct Press {
-    pub target: Option<&'static str>,
+    /// The component to send to: None for the top one, "Workout", "Board[3]" (an instance).
+    pub target: Option<String>,
     pub event: String,
     pub payload: Value,
 }
@@ -94,12 +95,49 @@ pub struct Press {
 impl Button {
     /// The part of the top view-model the button's bindings read: the view-model of its component.
     pub fn scope<'a>(&self, vm: &'a Value) -> &'a Value {
-        let mut v = vm;
-        for part in self.target.into_iter().flat_map(|t| t.split('/')) {
-            v = v.get("children").and_then(|c| c.get(part)).unwrap_or(&NULL);
-        }
-        v
+        scope_at(vm, self.target)
     }
+
+    /// Whether a script step's target ("Board[3]") is this button's component; a button of a
+    /// replicated child has the pattern "Board[*]".
+    pub fn targets(&self, target: Option<&str>) -> bool {
+        match (self.target, target) {
+            (_, None) => true,
+            (Some(t), Some(want)) => t == want || matches_pattern(t, want),
+            (None, Some(_)) => false,
+        }
+    }
+}
+
+/// The view-model of the component at `path` ("Workout", "Board[3]", "Board[3]/Inner").
+pub fn scope_at<'a>(vm: &'a Value, path: Option<&str>) -> &'a Value {
+    let mut v = vm;
+    for part in path.into_iter().flat_map(|t| t.split('/')) {
+        let children = v.get("children");
+        v = match part.split_once('[') {
+            Some((name, key)) => {
+                let key = key.trim_end_matches(']');
+                children
+                    .and_then(|c| c.get(name))
+                    .and_then(Value::as_array)
+                    .and_then(|a| a.iter().find(|x| x.get("key").and_then(Value::as_str) == Some(key)))
+                    .and_then(|x| x.get("vm"))
+                    .unwrap_or(&NULL)
+            }
+            None => children.and_then(|c| c.get(part)).unwrap_or(&NULL),
+        };
+    }
+    v
+}
+
+/// "Board[*]/Inner" matches "Board[3]/Inner".
+pub fn matches_pattern(pattern: &str, path: &str) -> bool {
+    let (pp, ps): (Vec<&str>, Vec<&str>) = (pattern.split('/').collect(), path.split('/').collect());
+    pp.len() == ps.len()
+        && pp.iter().zip(&ps).all(|(a, b)| a == b || (a.ends_with("[*]") && b.starts_with(&a[..a.len() - 2]) && b.ends_with(']')))
+}
+
+impl Button {
 
     pub fn enabled(&self, vm: &Value, item: Option<&Value>) -> bool {
         self.checks.iter().all(|p| truthy(resolve(p, vm, item)))

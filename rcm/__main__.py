@@ -42,7 +42,7 @@ def run(spec, script):
     fails = []
     for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
         if "view" in step:
-            rt.send(step["view"], step.get("with"), "view")
+            rt.send(step["view"], step.get("with"), "view", step.get("target"))
         elif "port" in step:
             rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
         elif "advance" in step:

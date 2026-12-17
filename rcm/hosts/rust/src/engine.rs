@@ -42,6 +42,10 @@ pub struct In<'a, D, M> {
     pub d: &'a D,
     pub ev: Option<&'a M>,
     pub props: Option<&'a M>,
+    /// Replicate: the list item a props function is computed for.
+    pub item: Option<&'a M>,
+    /// The key of the replicated child an event came from, or "".
+    pub key: &'a str,
     states: &'a [State<D, M>],
     active: &'a BTreeSet<usize>,
 }
@@ -64,6 +68,10 @@ pub type GuardFn<D, M> = Fun<D, M, bool>;
 pub type ActionFn<D, M> = Fun<D, M, D>;
 /// A payload function returns a message (for emit, raise, output, tell, or a child's props).
 pub type PayloadFn<D, M> = Fun<D, M, M>;
+/// A `key` function: the key of one replicated child, as text.
+pub type KeyFn<D, M> = Fun<D, M, String>;
+/// Replicate: the items of the list in the record, each as its key and its message.
+pub type ItemsFn<D, M> = fn(&D) -> Vec<(String, M)>;
 /// Parse a payload for an event, `Port.cmd` or `output:<name>` into its message type.
 /// Ok(None): the name has no type.
 pub type ParseFn<M> = fn(&str, &Value) -> Result<Option<M>, String>;
@@ -93,8 +101,9 @@ pub enum Action<D, M> {
     Raise { event: &'static str, with: With<D, M> },
     /// An output event to the parent (the parent sees "<State>.<name>"); at the top: the trace.
     Output { name: &'static str, with: With<D, M> },
-    /// An event for the child component in state `state`.
-    Tell { state: usize, event: &'static str, with: With<D, M> },
+    /// An event for the child component in state `state`; for a replicating state, the one
+    /// whose key `key` gives, or every one in list order.
+    Tell { state: usize, event: &'static str, with: With<D, M>, key: Option<KeyFn<D, M>> },
     /// Forget the history of `state` and of every state inside it (Harel's clh).
     Clear { state: usize },
 }
@@ -103,6 +112,15 @@ pub enum Action<D, M> {
 pub struct Nest<D, M> {
     pub component: &'static str,
     pub make: fn() -> Res<Box<dyn Node<M>>>,
+    pub props: Option<PayloadFn<D, M>>,
+    /// Replicate: one child per item of a list in the record, keyed, in list order.
+    pub replicate: Option<Replicate<D, M>>,
+}
+
+/// One child per item: `items` lists (key, item); props from `props` (with `In::item`), else
+/// the item itself.
+pub struct Replicate<D, M> {
+    pub items: ItemsFn<D, M>,
     pub props: Option<PayloadFn<D, M>>,
 }
 
@@ -175,6 +193,7 @@ pub struct Event<M> {
     name: String,
     msg: Option<M>,
     timer: Option<(usize, usize)>,
+    key: String, // an output of a replicated child: the child's key
 }
 
 #[derive(Clone, Copy)]
@@ -235,8 +254,18 @@ pub trait Node<M> {
     fn stop(&mut self, sh: &mut Shared<M>) -> Res<()>;
     #[doc(hidden)]
     fn id(&self) -> u64;
+    /// "" for the top component, "Workout", "Board[3]", ...
+    fn path(&self) -> &str;
     #[doc(hidden)]
     fn set_props(&mut self, props: Option<M>);
+    /// Replicate: the key of this child.
+    #[doc(hidden)]
+    fn set_rep(&mut self, key: String);
+    #[doc(hidden)]
+    fn rep_key(&self) -> Option<&str>;
+    /// Its name in paths: the parent's state, with the key for a replicated child ("Board[3]").
+    #[doc(hidden)]
+    fn label(&self) -> String;
     #[doc(hidden)]
     fn parse_payload(&self, name: &str, payload: &Value) -> Res<Option<M>>;
     #[doc(hidden)]
@@ -272,6 +301,7 @@ pub struct Comp<D, M> {
     gen: BTreeMap<usize, u64>,
     children: Vec<(usize, Box<dyn Node<M>>)>, // in the order they were created
     hist: BTreeMap<usize, Vec<usize>>,         // state with history -> what was active in it when left
+    rep: Option<String>,                       // Replicate: this child's key
 }
 
 fn err<T>(s: impl Into<String>) -> Res<T> {
@@ -303,7 +333,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             .map_err(|e| Error(format!("{}: initial data does not fit the record: {e}", spec.component)))?;
         Ok(Comp {
             spec, id: 0, parent: None, at: "", path: String::new(), data, props: None, active: BTreeSet::new(),
-            gen: BTreeMap::new(), children: vec![], hist: BTreeMap::new(),
+            gen: BTreeMap::new(), children: vec![], hist: BTreeMap::new(), rep: None,
         })
     }
 
@@ -312,6 +342,8 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             d: &self.data,
             ev: ev.and_then(|e| e.msg.as_ref()),
             props: self.props.as_ref(),
+            item: None,
+            key: ev.map(|e| e.key.as_str()).unwrap_or(""),
             states: &self.spec.states,
             active: &self.active,
         }
@@ -404,13 +436,16 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             Action::Raise { event, with } => {
                 let p = self.pay(with, ev)?;
                 let msg = self.typed(p, event, |n, v| self.parse(n, v))?;
-                sh.enqueue(self.id, Event { name: event.to_string(), msg, timer: None });
+                sh.enqueue(self.id, Event { name: event.to_string(), msg, timer: None, key: String::new() });
             }
             Action::Output { name, with } => {
                 let p = self.pay(with, ev)?;
                 let msg = self.typed(p, &format!("output:{name}"), |n, v| self.parse(n, v))?;
                 match self.parent {
-                    Some(parent) => sh.enqueue(parent, Event { name: format!("{}.{name}", self.at), msg, timer: None }),
+                    Some(parent) => sh.enqueue(
+                        parent,
+                        Event { name: format!("{}.{name}", self.at), msg, timer: None, key: self.rep.clone().unwrap_or_default() },
+                    ),
                     None => {
                         let payload = msg.as_ref().map(|m| (self.spec.to_json)(m)).unwrap_or_else(|| json!({}));
                         sh.push("outputs", json!({"name": name, "payload": payload}));
@@ -424,12 +459,23 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
                     self.hist.remove(&k);
                 }
             }
-            Action::Tell { state, event, with } => {
-                if let Some(ch) = self.child(*state) {
-                    let p = self.pay(with, ev)?;
-                    let msg = self.typed(p, event, |n, v| ch.parse_payload(n, v))?;
-                    let id = ch.id();
-                    sh.enqueue(id, Event { name: event.to_string(), msg, timer: None });
+            Action::Tell { state, event, with, key } => {
+                let replicating = self.spec.states[*state].nest.as_ref().map(|n| n.replicate.is_some()).unwrap_or(false);
+                let want = match key {
+                    Some(f) => Some(f(&self.cx(ev)).map_err(Error)?),
+                    None => None,
+                };
+                for (s, ch) in &self.children {
+                    let to_it = *s == *state
+                        && (!replicating || want.as_deref().map(|k| ch.rep_key() == Some(k)).unwrap_or(true));
+                    if to_it {
+                        let p = self.pay(with, ev)?;
+                        let msg = self.typed(p, event, |n, v| ch.parse_payload(n, v))?;
+                        sh.enqueue(ch.id(), Event { name: event.to_string(), msg, timer: None, key: String::new() });
+                        if !replicating {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -449,7 +495,9 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             sh.seq += 1;
             sh.timers.push(Timer { due: sh.now + b.ms, seq: sh.seq, comp: self.id, state: s, index: i, gen });
         }
-        if let Some(n) = &spec.states[s].nest {
+        if spec.states[s].nest.as_ref().map(|n| n.replicate.is_some()).unwrap_or(false) {
+            self.reconcile(s, sh)?;
+        } else if let Some(n) = &spec.states[s].nest {
             let props = match n.props {
                 Some(f) => Some(f(&self.cx(ev)).map_err(Error)?),
                 None => None,
@@ -465,9 +513,73 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
         Ok(())
     }
 
+    /// Replicate: one child per item of the list, keyed by the item's key field, in list order.
+    /// A new key starts a child, a key that is gone stops one, the others get new props.
+    fn reconcile(&mut self, s: usize, sh: &mut Shared<M>) -> Res<()> {
+        let spec = self.spec.clone();
+        let n = spec.states[s].nest.as_ref().expect("a replicating state holds a component");
+        let r = n.replicate.as_ref().expect("replicate");
+        let want = (r.items)(&self.data);
+        let mut seen = BTreeSet::new();
+        for (k, _) in &want {
+            if !seen.insert(k.clone()) {
+                return err(format!("{}.{}: two items with key '{k}'", spec.component, spec.states[s].name));
+            }
+        }
+        let mut mine: BTreeMap<String, Box<dyn Node<M>>> = BTreeMap::new();
+        let mut gone = vec![];
+        let mut others = vec![];
+        for (cs, ch) in std::mem::take(&mut self.children) {
+            match ch.rep_key().map(|k| k.to_string()) {
+                Some(k) if cs == s => {
+                    if seen.contains(&k) {
+                        mine.insert(k, ch);
+                    } else {
+                        gone.push(ch);
+                    }
+                }
+                _ => others.push((cs, ch)),
+            }
+        }
+        self.children = others;
+        for mut ch in gone {
+            ch.stop(sh)?;
+        }
+        let mut started = vec![];
+        for (k, item) in want {
+            let props = if let Some(f) = r.props {
+                let mut cx = self.cx(None);
+                cx.item = Some(&item);
+                f(&cx).map_err(Error)?
+            } else {
+                item
+            };
+            match mine.remove(&k) {
+                Some(mut ch) => {
+                    ch.set_props(Some(props));
+                    self.children.push((s, ch));
+                }
+                None => {
+                    let mut ch = (n.make)()?;
+                    sh.next_id += 1;
+                    let label = format!("{}[{k}]", spec.states[s].name);
+                    let path = if self.path.is_empty() { label } else { format!("{}/{label}", self.path) };
+                    ch.init(sh.next_id, Some(self.id), spec.states[s].name, path, Some(props));
+                    ch.set_rep(k);
+                    self.children.push((s, ch));
+                    started.push(self.children.len() - 1);
+                }
+            }
+        }
+        for i in started {
+            self.children[i].1.start(sh)?;
+        }
+        Ok(())
+    }
+
     fn exit_state(&mut self, s: usize, ev: Option<&Event<M>>, sh: &mut Shared<M>) -> Res<()> {
         let spec = self.spec.clone();
-        if let Some(i) = self.children.iter().position(|c| c.0 == s) {
+        while let Some(i) = self.children.iter().position(|c| c.0 == s) {
             let (_, mut ch) = self.children.remove(i);
             ch.stop(sh)?;
         }
@@ -711,9 +823,17 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
         self.settle(sh)?;
         for i in 0..self.children.len() {
             let s = self.children[i].0;
+            if self.children[i].1.rep_key().is_some() {
+                continue;
+            }
             if let Some(f) = spec.states[s].nest.as_ref().and_then(|n| n.props) {
                 let p = f(&self.cx(None)).map_err(Error)?;
                 self.children[i].1.set_props(Some(p));
+            }
+        }
+        for s in 0..spec.states.len() {
+            if self.active.contains(&s) && spec.states[s].nest.as_ref().map(|n| n.replicate.is_some()).unwrap_or(false) {
+                self.reconcile(s, sh)?;
             }
         }
         Ok(())
@@ -735,7 +855,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
             // to the transition (enabled), exactly as the Python view-model does.
             let on = match self.parse(e, &json!({})) {
                 Ok(msg) => {
-                    let ev = Event { name: e.to_string(), msg, timer: None };
+                    let ev = Event { name: e.to_string(), msg, timer: None, key: String::new() };
                     self.select(&spec, Some(&ev)).map(|c| !c.is_empty()).unwrap_or(true)
                 }
                 Err(_) => true,
@@ -744,7 +864,22 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Comp<D, M> {
         }
         let mut children = Map::new();
         for (s, ch) in &self.children {
-            children.insert(spec.states[*s].name.to_string(), ch.view_model());
+            let name = spec.states[*s].name.to_string();
+            match ch.rep_key() {
+                // a replicating state: [{key, path, vm}] in list order
+                Some(k) => {
+                    let item = json!({"key": k, "path": ch.path(), "vm": ch.view_model()});
+                    children.entry(name).or_insert_with(|| json!([])).as_array_mut().expect("a list").push(item);
+                }
+                None => {
+                    children.insert(name, ch.view_model());
+                }
+            }
+        }
+        for &s in &self.active {
+            if spec.states[s].nest.as_ref().map(|n| n.replicate.is_some()).unwrap_or(false) {
+                children.entry(spec.states[s].name.to_string()).or_insert_with(|| json!([]));
+            }
         }
         let props = self.props.as_ref().map(|p| (spec.to_json)(p)).unwrap_or_else(|| json!({}));
         let mut vm = json!({"data": to_value(&self.data), "props": props, "state": state, "enabled": enabled, "children": children});
@@ -808,8 +943,27 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
         Ok(())
     }
 
+    fn path(&self) -> &str {
+        &self.path
+    }
+
     fn id(&self) -> u64 {
         self.id
+    }
+
+    fn set_rep(&mut self, key: String) {
+        self.rep = Some(key);
+    }
+
+    fn rep_key(&self) -> Option<&str> {
+        self.rep.as_deref()
+    }
+
+    fn label(&self) -> String {
+        match &self.rep {
+            Some(k) => format!("{}[{k}]", self.at),
+            None => self.at.to_string(),
+        }
     }
 
     fn set_props(&mut self, props: Option<M>) {
@@ -828,7 +982,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
         if self.accepts(name) {
             let msg = self.parse(name, payload)?;
             hit.push(self.path.clone());
-            self.macrostep(&Event { name: name.to_string(), msg, timer: None }, sh)?;
+            self.macrostep(&Event { name: name.to_string(), msg, timer: None, key: String::new() }, sh)?;
         }
         Ok(())
     }
@@ -839,7 +993,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
                 return Ok(Some(false));
             }
             let msg = self.parse(name, payload)?;
-            self.macrostep(&Event { name: name.to_string(), msg, timer: None }, sh)?;
+            self.macrostep(&Event { name: name.to_string(), msg, timer: None, key: String::new() }, sh)?;
             return Ok(Some(true));
         }
         for i in 0..self.children.len() {
@@ -870,7 +1024,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
             }
             let name = self.spec.states[t.state].name;
             sh.begin(&format!("after {name}"), &json!({}), "timer");
-            let ev = Event { name: format!("after:{name}"), msg: None, timer: Some((t.state, t.index)) };
+            let ev = Event { name: format!("after:{name}"), msg: None, timer: Some((t.state, t.index)), key: String::new() };
             self.macrostep(&ev, sh)?;
             return Ok(Some(true));
         }
@@ -888,7 +1042,7 @@ impl<D: Clone + Serialize + DeserializeOwned + 'static, M: 'static> Node<M> for 
             Some((child, rest)) => self
                 .children
                 .iter()
-                .find(|(s, _)| self.spec.states[*s].name == child)
+                .find(|(_, ch)| ch.label() == child)
                 .map(|(_, ch)| ch.is_in_path(rest))
                 .unwrap_or(false),
         }

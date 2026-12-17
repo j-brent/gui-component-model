@@ -64,8 +64,14 @@
 3. **CEL integer division and remainder**, and conditional actions, translated to C++ and Rust: every watch function is CEL.
 4. **Held buttons** (`release`, `key`), `Row` `gap` and zero-padded numbers in the neutral views.
 
+# Done in round twelve: Replicate
+
+1. **The HMI flaws** found by playing it are fixed (chapter *Nested: the HMI*).
+2. **The watch is cross-checked** against watch-me's own walk: 67 of 68 runs agree; the 68th is the Fig. 32 switch.
+3. **Replicate** (one child component per list item) in the notation and all three engines, with the kitchen timers as its example.
+
 # Next steps
 
-1. Review the watch decisions (chapter *The watch*). The cross-check with watch-me's own walk is done: 67 of 68 runs agree, the 68th is the Fig. 32 switch.
-2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
+1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*).
+2. The remaining programs as specs on all targets: text editor, drawing app, image processing, platformer, mail client.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

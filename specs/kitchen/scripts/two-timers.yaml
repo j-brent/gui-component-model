@@ -1,0 +1,26 @@
+# Replicate: two timers, each a Timer component of its own. Egg rings while Tea is paused; the
+# ring reaches the Kitchen as Board.rang; Restart tells one instance by its key; Hush all tells
+# every instance; removing an item stops its instance, and the last one empties the board.
+- {view: Add, with: {label: Egg, seconds: 5}}
+- {view: Add, with: {label: Tea, seconds: 8}}
+- expect: {in: [Board, "Board[1]/Ready", "Board[2]/Ready"]}
+- {view: Start, target: "Board[1]"}
+- advance: 3000
+- {view: Start, target: "Board[2]"}
+- advance: 2000
+- expect: {in: ["Board[1]/Ringing", "Board[2]/Running"], data: {rings: 1}}
+- {view: Pause, target: "Board[2]"}
+- {view: Restart, with: {id: 2}}
+- expect: {in: ["Board[2]/Running"]}
+- advance: 8000
+- expect: {in: ["Board[1]/Ringing", "Board[2]/Ringing"], data: {rings: 2}}
+- view: HushAll
+- expect: {in: ["Board[1]/Ready", "Board[2]/Ready"]}
+- {view: Remove, with: {id: 1}}
+- expect: {in: ["Board[2]/Ready"], not_in: ["Board[1]/Ready"]}
+- {view: Add, with: {label: Pasta, seconds: 12}}
+- {view: Start, target: "Board[3]"}
+- advance: 4000
+- {view: Remove, with: {id: 3}}
+- {view: Remove, with: {id: 2}}
+- expect: {in: [Empty]}

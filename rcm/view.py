@@ -41,6 +41,21 @@ INPUT_TYPES = {"string", "number", "bool", "colour", "any"}
 ACTION_KEYS = ("action", "release")
 
 
+def _children_vm(comp):
+    """/children/<State>: the child's view-model, or for a replicating state the list of its
+    children in list order, each {"key", "path" (the component path a view sends to), "vm"}."""
+    out = {}
+    for name, ch in comp.children.items():
+        if ch.rep:
+            out.setdefault(ch.rep[0], []).append({"key": ch.rep[1], "path": ch.path, "vm": view_model(ch)})
+        else:
+            out[name] = view_model(ch)
+    for n in comp.d.nodes.values():                 # an active replicating state with no items: []
+        if n.replicate and n.name in comp.active:
+            out.setdefault(n.name, [])
+    return out
+
+
 def view_model(comp):
     enabled = {}
     for e in sorted(comp.d.events):
@@ -52,7 +67,7 @@ def view_model(comp):
     vm = {"data": comp.data, "props": comp.props,
           "state": {n: n in comp.active for n in comp.d.nodes},
           "enabled": enabled,
-          "children": {name: view_model(ch) for name, ch in comp.children.items()}}
+          "children": _children_vm(comp)}
     if comp.d.derived:
         from .runtime import Ctx
         vm["derived"] = {n: comp.d.types.canon(comp.d.call(f, comp.data, Ctx(comp, None), "payload"),

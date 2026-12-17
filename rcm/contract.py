@@ -82,7 +82,13 @@ def contract(d: ComponentDef) -> dict:
         data = {"type": "object", "properties": {k: {} for k in d.data_init}}
     props_t = d.spec.get("props")
     props = s.message(d.types.cls(props_t).DESCRIPTOR) if props_t else {"type": "object", "maxProperties": 0}
-    children = {n.name: {"$ref": f"{n.component}.view-contract.json"}
+    # a nested component: its view-model; a replicating state: the list of its children's, in list
+    # order, each {key, path (the component path a view sends to), vm}
+    children = {n.name: ({"type": "array", "items": {
+                             "type": "object", "required": ["key", "path", "vm"], "additionalProperties": False,
+                             "properties": {"key": {"type": "string"}, "path": {"type": "string"},
+                                            "vm": {"$ref": f"{n.component}.view-contract.json"}}}}
+                         if n.replicate else {"$ref": f"{n.component}.view-contract.json"})
                 for n in d.nodes.values() if n.component}
     vm = {"data": data, "props": props,
           "state": _flags(d.nodes, "true while that state is active"),

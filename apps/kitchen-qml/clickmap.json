@@ -1,0 +1,71 @@
+[
+ {
+  "objectName": "addEgg",
+  "event": "Add",
+  "context": {
+   "label": "Egg",
+   "seconds": 5
+  },
+  "target": null
+ },
+ {
+  "objectName": "addTea",
+  "event": "Add",
+  "context": {
+   "label": "Tea",
+   "seconds": 8
+  },
+  "target": null
+ },
+ {
+  "objectName": "addPasta",
+  "event": "Add",
+  "context": {
+   "label": "Pasta",
+   "seconds": 12
+  },
+  "target": null
+ },
+ {
+  "objectName": "restartRow",
+  "event": "Restart",
+  "context": "bound",
+  "target": null
+ },
+ {
+  "objectName": "removeRow",
+  "event": "Remove",
+  "context": "bound",
+  "target": null
+ },
+ {
+  "objectName": "hushAll",
+  "event": "HushAll",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "Board[*].start",
+  "event": "Start",
+  "context": {},
+  "target": "Board[*]"
+ },
+ {
+  "objectName": "Board[*].pause",
+  "event": "Pause",
+  "context": {},
+  "target": "Board[*]"
+ },
+ {
+  "objectName": "Board[*].reset",
+  "event": "Reset",
+  "context": {},
+  "target": "Board[*]"
+ },
+ {
+  "objectName": "Board[*].hush",
+  "event": "Hush",
+  "context": {},
+  "target": "Board[*]"
+ }
+]

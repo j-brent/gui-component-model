@@ -151,7 +151,7 @@ pub fn button(ui: &mut Ui, b: &Button, vm: &Value, item: Option<&Value>, content
         }
     };
     if resp.clicked() {
-        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload(vm, item) });
     }
 }
 
@@ -188,7 +188,7 @@ pub fn hold_button(ui: &mut Ui, press: &Button, release: &Button, key: Option<eg
     }
     if down != was {
         let b = if down { press } else { release };
-        out.push(Press { target: b.target, event: b.event.to_string(), payload: b.payload(vm, item) });
+        out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: b.payload(vm, item) });
         ui.ctx().data_mut(|d| d.insert_temp(id, down));
     }
 }
@@ -279,7 +279,7 @@ impl eframe::App for App {
             });
         });
         for p in sent {
-            let r = self.host.send_to(p.target, &p.event, &p.payload);
+            let r = self.host.send_to(p.target.as_deref(), &p.event, &p.payload);
             self.check(r);
             let r = self.host.pump();
             self.check(r);

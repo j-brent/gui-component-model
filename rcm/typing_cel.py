@@ -102,8 +102,10 @@ class Types:
     def _cel_type(self, var, t):
         if var == "state":                       # which states are active, as in the view-model
             return cel.Type.Map(cel.Type.STRING, cel.Type.BOOL)
+        if t == "string":                        # `key`: the instance key of a replicated child
+            return cel.Type.STRING
         return cel.Type(f"{self.package}.{t}")
 
     def eval(self, compiled, inputs: dict, values: dict):
-        data = {k: (values[k] if k == "state" else self.to_msg(values[k], t)) for k, t in inputs.items()}
+        data = {k: (values[k] if k == "state" or t == "string" else self.to_msg(values[k], t)) for k, t in inputs.items()}
         return self.to_py(compiled.eval(data=data).plain_value())

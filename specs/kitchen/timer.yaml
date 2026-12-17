@@ -1,0 +1,47 @@
+# Notation v0.2 — one kitchen timer, replicated by Kitchen once per item of its list. Types: kitchen.proto.
+component: Timer
+doc: Counts down from its item's seconds; rings for 10 s when it reaches zero, then is ready again.
+
+types: {proto: kitchen.proto, package: kitchen, record: TimerData}
+props: TimerItem                # {id, label, seconds}: the item this instance belongs to
+
+data: {left: 0}
+
+events:                        # from its own view, or told by the Kitchen
+  Start: Empty
+  Pause: Empty
+  Reset: Empty
+  Hush:  Empty
+
+outputs:
+  rang: Rang
+
+functions:
+  load:     {kind: action, in: {props: TimerItem}, contract: "left := props.seconds", cel: '{"left": props.seconds}'}
+  tick:     {kind: action, in: {d: TimerData}, contract: "left -= 1", cel: '{"left": d.left - 1}'}
+  done:     {kind: guard, in: {d: TimerData}, contract: "left <= 0", cel: 'd.left <= 0'}
+  rangWith: {kind: payload, in: {props: TimerItem}, out: Rang, contract: "-> {label}", cel: '{"label": props.label}'}
+
+views:
+  neutral: views/timer.view.json
+
+root:
+  initial: Ready
+  states:
+    Ready:
+      entry: load
+      on: {Start: {to: Running}}
+    Running:
+      after: {ms: 1000, do: tick, to: Running}
+      always: [{if: done, to: Ringing}]
+      on:
+        Pause: {to: Paused}
+        Reset: {to: Ready}
+    Paused:
+      on:
+        Start: {to: Running}
+        Reset: {to: Ready}
+    Ringing:
+      entry: {output: rang, with: rangWith}
+      after: {ms: 10000, to: Ready}
+      on: {Hush: {to: Ready}}

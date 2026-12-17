@@ -75,6 +75,12 @@ class Translator:
         self.inputs = inputs
         self.ty = ty
         self.find = find
+        self.scope = {}          # comprehension variables: name -> (code, type)
+        self.n = 0
+
+    def tmp(self, base):
+        self.n += 1
+        return f"{base}{self.n}"
 
     # Every result is (code, type). Types:
     #   ("msg", desc)  a struct place, reference or value  ("int",)  an i64 value
@@ -85,8 +91,14 @@ class Translator:
     #   ("states",)    the `state` input: map<string, bool>
     def expr(self, e):
         k = e.WhichOneof("expr_kind")
+        if k == "comprehension_expr":
+            return self.comprehension(e.comprehension_expr)
         if k == "ident_expr":
             n = e.ident_expr.name
+            if n in self.scope:
+                return self.scope[n]
+            if n == "key" and "key" in self.inputs:
+                return "String::from(cx.key)", ("string",)
             if n not in self.inputs:
                 raise Unsupported(f"identifier {n}")
             if n == "state":
@@ -181,8 +193,72 @@ class Translator:
             return "Vec::new()"
         raise Unsupported(f"{t[0]} is not a message list")
 
+    def comprehension(self, c):
+        """The list macros as loops: all, exists, exists_one (a bool or int accumulator) and
+        map, filter (a list accumulator: `@result + [e]`, maybe under `p ? ... : @result`)."""
+        rc, rt = self.expr(c.iter_range)
+        var, acc = self.tmp("x"), self.tmp("acc")
+        if rt[0] in ("rep_msg", "vec_msg"):
+            self_el = (var, ("msg", rt[1]))
+        elif rt[0] == "rep_int":
+            self_el = (f"{C}::CelInt::to_i64(*{var})", ("int",))
+        elif rt[0] == "vec_int":
+            self_el = (f"*{var}", ("int",))
+        else:
+            raise Unsupported(f"comprehension over {rt[0]}")
+        saved = dict(self.scope)
+        self.scope[c.iter_var] = self_el
+        try:
+            init = c.accu_init
+            if init.WhichOneof("expr_kind") == "list_expr" and not init.list_expr.elements:
+                step, cond = c.loop_step, None
+                if step.WhichOneof("expr_kind") == "call_expr" and step.call_expr.function == "_?_:_":
+                    cond, step = step.call_expr.args[0], step.call_expr.args[1]
+                if not (step.WhichOneof("expr_kind") == "call_expr" and step.call_expr.function == "_+_"
+                        and step.call_expr.args[1].WhichOneof("expr_kind") == "list_expr"
+                        and len(step.call_expr.args[1].list_expr.elements) == 1):
+                    raise Unsupported("a list comprehension other than map or filter")
+                ec, et = self.expr(step.call_expr.args[1].list_expr.elements[0])
+                if et[0] == "msg":
+                    T, rtype, push = self.ty(et[1]), ("vec_msg", et[1]), _owned(ec)
+                elif et[0] == "int":
+                    T, rtype, push = "i64", ("vec_int",), ec
+                else:
+                    raise Unsupported(f"a list of {et[0]}")
+                body = f"{acc}.push({push});"
+                if cond is not None:
+                    cc, ct = self.expr(cond)
+                    if ct[0] != "bool":
+                        raise Unsupported("filter condition is not bool")
+                    body = f"if {cc} {{ {body} }}"
+                return (f"{{ let mut {acc}: Vec<{T}> = Vec::new(); for {var} in {_par(rc)}.iter() {{ {body} }} {acc} }}",
+                        rtype)
+            ic, itype = self.expr(init)
+            if itype[0] not in ("bool", "int"):
+                raise Unsupported(f"accumulator {itype[0]}")
+            self.scope[c.accu_var] = (acc, itype)
+            cc, _ = self.expr(c.loop_condition)
+            sc, _ = self.expr(c.loop_step)
+            res, rtype = self.expr(c.result)
+            T = "bool" if itype[0] == "bool" else "i64"
+            return (f"{{ let mut {acc}: {T} = {ic}; for {var} in {_par(rc)}.iter() {{ if !({cc}) {{ break; }} {acc} = {sc}; }} "
+                    f"{res} }}"), rtype
+        finally:
+            self.scope = saved
+
+    def key(self, e):
+        """A `key` function: the key of a replicated child, as text."""
+        code, t = self.expr(e)
+        if t[0] == "int":
+            return f"    Ok({code}.to_string())"
+        if t[0] == "string":
+            return f"    Ok({_par(code)}.clone())"
+        raise Unsupported("a key function returns an int or a string")
+
     def call(self, c):
         fn = c.function
+        if fn == "@not_strictly_false":       # the loop condition of all / exists
+            return self.expr(c.args[0])
         args = [self.expr(a) for a in c.args]
         if c.HasField("target"):
             raise Unsupported(f"method call .{fn}()")

@@ -197,6 +197,7 @@ ApplicationWindow {
                         visible: Boolean(root.vm?.["state"]?.["Workout"])
                         Layout.alignment: Qt.AlignHCenter
                         vm: root.vm?.["children"]?.["Workout"] ?? null
+                        target: "Workout"
                     }
                     ColumnLayout {
                         visible: Boolean(root.vm?.["state"]?.["Summary"])

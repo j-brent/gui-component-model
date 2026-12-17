@@ -6,6 +6,8 @@
 // when the state is entered and stopped (with its exit actions) when it is exited; it receives
 // props from the parent, recomputed after each parent macrostep; it talks back through `output`
 // (an event "<State>.<output>" in the parent's queue), and the parent talks to it through `tell`.
+// Replicate: a state may instead hold one child per item of a list in the data, keyed by a field
+// of the item; after every macrostep the children follow the list (start, stop, new props).
 #pragma once
 
 #include <algorithm>
@@ -33,6 +35,8 @@ struct Ctx {
     const Msg* d = nullptr;            // the component's record
     const Msg* ev = nullptr;           // the event's typed payload, or null (no payload / eventless)
     const Msg* props = nullptr;        // the props from the parent, or null (top component)
+    const Msg* item = nullptr;         // Replicate: the list item a props function is computed for
+    std::string key;                   // the key of the replicated child an event came from, or ""
     const Spec* spec = nullptr;
     const std::set<int>* active = nullptr;
     bool state(const std::string& name) const;   // CEL: state.<Name>, true while that state is active
@@ -41,6 +45,7 @@ struct Ctx {
 using GuardFn = std::function<bool(const Ctx&)>;
 using ActionFn = std::function<void(Msg& out, const Ctx&)>;
 using PayloadFn = std::function<QJsonObject(const Ctx&)>;
+using KeyFn = std::function<std::string(const Ctx&)>;
 
 struct Cond {
     enum Kind { None, Fn, In, All, Any, Not, Implies } kind = None;
@@ -59,6 +64,7 @@ struct Action {
                                        // (and that of every state inside it) is forgotten
     QJsonObject literal;               // payload when there is no payload function
     PayloadFn payload;
+    KeyFn key;                         // Tell to a replicating state: the one instance; none: all of them
 };
 
 struct Branch {
@@ -80,6 +86,11 @@ struct State {
     std::map<std::string, std::vector<Branch>> on;
     std::shared_ptr<const Spec> component;   // Nest: the child component held by this state
     PayloadFn props;                         // Nest: props for the child (payload function of the parent)
+    // Replicate: one child per item of the repeated field `over` of the record, keyed by the
+    // item's field `keyField`; props from `itemProps` (with Ctx::item), else the item itself
+    bool replicate = false;
+    std::string over, keyField;
+    PayloadFn itemProps;
 };
 
 struct Spec {

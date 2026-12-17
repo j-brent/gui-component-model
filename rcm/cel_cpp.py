@@ -68,8 +68,10 @@ def _repeated(f):
 class Translator:
     """inputs: {"d": Descriptor, "ev": Descriptor, ...}; states: the component's state names (for `state`)."""
     def __init__(self, inputs, states=()):
-        self.inputs = {k: v for k, v in inputs.items() if k != "state"}
+        self.inputs = {k: v for k, v in inputs.items() if k not in ("state", "key")}
         self.has_state = "state" in inputs
+        self.has_key = "key" in inputs        # the key of the replicated child an event came from
+        self.scope = {}                        # comprehension variables: name -> (code, type)
         self.states = set(states)
         self.pool = next((v.file.pool for v in self.inputs.values()), None)
         self.n = 0
@@ -84,6 +86,10 @@ class Translator:
             n = e.ident_expr.name
             if n == "state" and self.has_state:
                 return "c_", ("state",)
+            if n == "key" and self.has_key:
+                return "c_.key", ("string",)
+            if n in self.scope:
+                return self.scope[n]
             if n not in self.inputs:
                 raise Unsupported(f"identifier {n}")
             return n, ("msg", self.inputs[n])
@@ -99,6 +105,8 @@ class Translator:
             if ck == "null_value":
                 return "nullptr", ("null",)
             raise Unsupported(f"constant {ck}")
+        if k == "comprehension_expr":
+            return self.comprehension(e.comprehension_expr)
         if k == "select_expr":
             code, t = self.expr(e.select_expr.operand)
             if e.select_expr.test_only:
@@ -159,8 +167,62 @@ class Translator:
         body = " ".join(x.strip() for x in lines)
         return f"[&] {{ {cpp_name(desc.full_name)} {var}; {body} return {var}; }}()", ("msg", desc)
 
+    def comprehension(self, c):
+        """The list macros as loops: all, exists, exists_one (a bool or int accumulator) and
+        map, filter (a list accumulator: `@result + [e]`, maybe under `p ? ... : @result`)."""
+        rc, rt = self.expr(c.iter_range)
+        if rt[0] in ("rep_msg", "vec_msg"):
+            el = ("msg", rt[1])
+        elif rt[0] in ("rep_int", "vec_int"):
+            el = ("int",)
+        else:
+            raise Unsupported(f"comprehension over {rt[0]}")
+        var, acc = self.tmp("x"), self.tmp("acc")
+        it_code = var if el[0] == "msg" else f"int64_t({var})"
+        saved = dict(self.scope)
+        self.scope[c.iter_var] = (it_code, el)
+        try:
+            init = c.accu_init
+            if init.WhichOneof("expr_kind") == "list_expr" and not init.list_expr.elements:
+                step, cond = c.loop_step, None
+                if step.WhichOneof("expr_kind") == "call_expr" and step.call_expr.function == "_?_:_":
+                    cond, step = step.call_expr.args[0], step.call_expr.args[1]
+                if not (step.WhichOneof("expr_kind") == "call_expr" and step.call_expr.function == "_+_"
+                        and step.call_expr.args[1].WhichOneof("expr_kind") == "list_expr"
+                        and len(step.call_expr.args[1].list_expr.elements) == 1):
+                    raise Unsupported("a list comprehension other than map or filter")
+                ec, et = self.expr(step.call_expr.args[1].list_expr.elements[0])
+                if et[0] == "msg":
+                    T, rtype = cpp_name(et[1].full_name), ("vec_msg", et[1])
+                elif et[0] == "int":
+                    T, rtype = "int64_t", ("vec_int",)
+                else:
+                    raise Unsupported(f"a list of {et[0]}")
+                guard = ""
+                if cond is not None:
+                    cc, ct = self.expr(cond)
+                    if ct[0] != "bool":
+                        raise Unsupported("filter condition is not bool")
+                    guard = f"if ({cc}) "
+                return (f"[&] {{ std::vector<{T}> {acc}; for (const auto& {var} : {rc}) {{ {guard}{acc}.push_back({ec}); }} "
+                        f"return {acc}; }}()"), rtype
+            ic, itype = self.expr(init)
+            if itype[0] not in ("bool", "int"):
+                raise Unsupported(f"accumulator {itype[0]}")
+            self.scope[c.accu_var] = (acc, itype)
+            cc, _ = self.expr(c.loop_condition)
+            sc, _ = self.expr(c.loop_step)
+            res, rtype = self.expr(c.result)
+            ctype = "bool" if itype[0] == "bool" else "int64_t"
+            return (f"[&] {{ {ctype} {acc} = {ic}; for (const auto& {var} : {rc}) {{ if (!({cc})) break; {acc} = {sc}; }} "
+                    f"return {res}; }}()"), rtype
+        finally:
+            self.scope = saved
+
     def call(self, c):
         fn = c.function
+        if fn == "@not_strictly_false":        # the loop condition of all / exists
+            return self.expr(c.args[0])
         if c.HasField("target"):
             raise Unsupported(f"method call .{fn}()")
         if fn == "_[_]" and c.args[0].WhichOneof("expr_kind") == "ident_expr" and c.args[0].ident_expr.name == "state" \
@@ -272,6 +334,15 @@ class Translator:
         if t[0] != "bool":
             raise Unsupported("guard does not return bool")
         return f"    return {code};"
+
+    def key(self, e):
+        """A `key` function: the key of a replicated child, as text."""
+        code, t = self.expr(e)
+        if t[0] == "int":
+            return f"    return std::to_string({code});"
+        if t[0] == "string":
+            return f"    return {code};"
+        raise Unsupported("a key function returns an int or a string")
 
     def _branches(self, e, desc, what, ind="    "):
         """A map literal, or `c ? A : B` of map literals (nested): C++ that fills `out`."""

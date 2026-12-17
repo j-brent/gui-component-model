@@ -1,0 +1,79 @@
+// Types for the mail client (notation v0.2). The app keeps a cache of the server's mailbox; the
+// server and the connection are behind the ports Server and Net (simulated by sim.yaml).
+syntax = "proto3";
+package mail;
+
+message Empty {}
+
+// One message as the server has it. `folder` is "inbox", "archive", "sent" or "trash".
+message Mail {
+  int32  id      = 1;
+  string folder  = 2;
+  string sender  = 3;
+  string to      = 4;
+  string subject = 5;
+  string body    = 6;
+  bool   read    = 7;
+}
+
+// A message being written (the Compose component's props and record).
+message Draft {
+  string to      = 1;
+  string subject = 2;
+  string body    = 3;
+}
+
+// A message in the outbox, waiting to be sent. `id` is the app's own; the server uses it to
+// recognise a message it already has (a resend after a lost reply).
+message Outgoing {
+  int32  id      = 1;
+  string to      = 2;
+  string subject = 3;
+  string body    = 4;
+}
+
+message MailData {
+  repeated Mail     messages = 1;   // the cache of the server's mailbox
+  string            folder   = 2;   // the folder shown
+  int32             open     = 3;   // the id of the message being read
+  Draft             draft    = 4;   // what Compose starts with (empty, or a reply)
+  repeated Outgoing outbox   = 5;   // written, not yet accepted by the server; the head is sent first
+  int32             next     = 6;   // the id the next outgoing message gets
+  int32             req      = 7;   // the id of the latest sync request: only its reply is used
+  int32             stale    = 8;   // replies to older sync requests, dropped
+  string            error    = 9;   // why the last send failed
+}
+
+// Intents from the view
+message Pick   { string folder = 1; }
+message Open   { int32 id = 1; }
+message Cancel { int32 id = 1; }
+
+// The Server port
+message Fetch   { int32 req = 1; }
+message Fetched { int32 req = 1; repeated Mail messages = 2; }
+message Move    { int32 id = 1; string folder = 2; }
+message Sent    { int32 id = 1; }
+message Failed  { int32 id = 1; string reason = 2; }
+
+// What the view may see, computed after every step (never stored)
+message MailView {
+  repeated Mail shown   = 1;   // the messages of the folder shown
+  repeated Mail reading = 2;   // the message being read (none or one)
+  int32         unread  = 3;   // unread messages in the inbox
+  int32         waiting = 4;   // messages in the outbox
+}
+
+// The Compose component
+message To      { string to = 1; }
+message Subject { string subject = 1; }
+message Body    { string body = 1; }
+
+// The simulator (sim.yaml): the server's mailbox and the requests it is answering
+message SimData {
+  repeated Mail  mailbox   = 1;   // the truth
+  repeated Mail  arriving  = 2;   // mail the panel can deliver, in order
+  repeated int32 delivered = 3;   // ids of outgoing messages already accepted
+  repeated int32 fetches   = 4;   // sync requests waiting for an answer, oldest first
+  Outgoing       holding   = 5;   // the send being answered
+}

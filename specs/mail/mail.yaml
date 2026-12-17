@@ -1,0 +1,215 @@
+# Notation v0.2 — a mail client: folders, a message list, reading, compose and reply, an outbox,
+# sync with "latest wins", and a connection that comes and goes. Types: mail.proto.
+# The server and the network are ports; specs/mail/sim.yaml plays them for the live app.
+component: Mail
+doc: >
+  Reads a cache of the server's mailbox. Sync asks for the whole mailbox and uses only the reply
+  to its latest request. Written messages go to an outbox, which is sent one by one while online;
+  a failed send is retried. Archive and delete move the message on the server.
+
+types: {proto: mail.proto, package: mail, record: MailData}
+
+data: {messages: [], folder: inbox, open: 0, outbox: [], next: 1, req: 0, stale: 0, error: ""}
+
+events:                        # intents from the view
+  Pick:       Pick             # show a folder
+  Open:       Open             # read a message of the list
+  Back:       Empty
+  ShowOutbox: Empty
+  New:        Empty
+  Reply:      Empty
+  Archive:    Empty
+  Delete:     Empty
+  Refresh:    Empty
+  Retry:      Empty
+  Cancel:     Cancel           # take a message out of the outbox
+
+internal: [moved]              # a message was moved here: a sync already under way may be out of date
+
+ports:
+  Server:
+    commands: {fetch: Fetch, send: Outgoing, move: Move}
+    events:   {fetched: Fetched, sent: Sent, failed: Failed, newMail: Empty}
+  Net:
+    events:   {up: Empty, down: Empty}
+
+components:
+  Compose: compose.yaml
+
+functions:
+  # the cache of remote truth
+  nextReq:     {kind: action, in: {d: MailData}, contract: "req += 1 (a new sync request; replies to older ones will be dropped)",
+                cel: '{"req": d.req + 1}'}
+  fetchReq:    {kind: payload, in: {d: MailData}, out: Fetch, contract: "-> {req}", cel: '{"req": d.req}'}
+  isLatest:    {kind: guard, in: {d: MailData, ev: Fetched}, contract: "the reply answers the latest request: ev.req = req",
+                cel: 'ev.req == d.req'}
+  merge:
+    kind: action
+    in: {d: MailData, ev: Fetched}
+    contract: "messages := the server's messages; one already read here stays read"
+    cel: >
+      {"messages": ev.messages.map(m, Mail{id: m.id, folder: m.folder, sender: m.sender, to: m.to,
+        subject: m.subject, body: m.body, read: m.read || d.messages.exists(x, x.id == m.id && x.read)})}
+  countStale:  {kind: action, in: {d: MailData}, contract: "stale += 1", cel: '{"stale": d.stale + 1}'}
+
+  # folders and reading
+  pickFolder:  {kind: action, in: {ev: Pick}, contract: "folder := ev.folder", cel: '{"folder": ev.folder}'}
+  known:       {kind: guard, in: {d: MailData, ev: Open}, contract: "a message with ev.id is in the cache",
+                cel: 'd.messages.exists(m, m.id == ev.id)'}
+  openMessage:
+    kind: action
+    in: {d: MailData, ev: Open}
+    contract: "open := ev.id; that message is now read"
+    cel: >
+      {"open": ev.id, "messages": d.messages.map(m, Mail{id: m.id, folder: m.folder, sender: m.sender, to: m.to,
+        subject: m.subject, body: m.body, read: m.read || m.id == ev.id})}
+  openExists:  {kind: guard, in: {d: MailData}, contract: "the message being read is still in the cache",
+                cel: 'd.messages.exists(m, m.id == d.open)'}
+  canArchive:  {kind: guard, in: {d: MailData}, contract: "the message being read is not in the archive",
+                cel: 'd.messages.exists(m, m.id == d.open && m.folder != "archive")'}
+  canTrash:    {kind: guard, in: {d: MailData}, contract: "the message being read is not in the trash",
+                cel: 'd.messages.exists(m, m.id == d.open && m.folder != "trash")'}
+  archiveOpen:
+    kind: action
+    in: {d: MailData}
+    contract: "the message being read moves to the archive (here at once; the server is told)"
+    cel: >
+      {"messages": d.messages.map(m, Mail{id: m.id, folder: m.id == d.open ? "archive" : m.folder, sender: m.sender,
+        to: m.to, subject: m.subject, body: m.body, read: m.read})}
+  trashOpen:
+    kind: action
+    in: {d: MailData}
+    contract: "the message being read moves to the trash (here at once; the server is told)"
+    cel: >
+      {"messages": d.messages.map(m, Mail{id: m.id, folder: m.id == d.open ? "trash" : m.folder, sender: m.sender,
+        to: m.to, subject: m.subject, body: m.body, read: m.read})}
+  toArchive:   {kind: payload, in: {d: MailData}, out: Move, contract: "-> {id: open, folder: archive}", cel: '{"id": d.open, "folder": "archive"}'}
+  toTrash:     {kind: payload, in: {d: MailData}, out: Move, contract: "-> {id: open, folder: trash}", cel: '{"id": d.open, "folder": "trash"}'}
+
+  # writing
+  newDraft:    {kind: action, in: {d: MailData}, contract: "draft := an empty draft", cel: '{"draft": Draft{}}'}
+  replyDraft:
+    kind: action
+    in: {d: MailData}
+    contract: "draft := {to: the sender of the message being read, subject: \"Re: \" + its subject}"
+    cel: >
+      {"draft": Draft{to: d.messages.filter(m, m.id == d.open)[0].sender,
+                      subject: "Re: " + d.messages.filter(m, m.id == d.open)[0].subject}}
+  draftProps:  {kind: payload, in: {d: MailData}, out: Draft, contract: "-> draft",
+                cel: '{"to": d.draft.to, "subject": d.draft.subject, "body": d.draft.body}'}
+  queue:
+    kind: action
+    in: {d: MailData, ev: Draft}
+    contract: "outbox += the written message with id next; next += 1"
+    cel: '{"outbox": d.outbox + [Outgoing{id: d.next, to: ev.to, subject: ev.subject, body: ev.body}], "next": d.next + 1}'
+  cancel:      {kind: action, in: {d: MailData, ev: Cancel}, contract: "outbox := outbox without ev.id",
+                cel: '{"outbox": d.outbox.filter(o, o.id != ev.id)}'}
+
+  # sending, one message at a time
+  hasOutbox:   {kind: guard, in: {d: MailData}, contract: "outbox is not empty", cel: 'size(d.outbox) > 0'}
+  head:        {kind: payload, in: {d: MailData}, out: Outgoing, contract: "-> the first message of the outbox",
+                cel: '{"id": d.outbox[0].id, "to": d.outbox[0].to, "subject": d.outbox[0].subject, "body": d.outbox[0].body}'}
+  isHead:      {kind: guard, in: {d: MailData, ev: Sent}, contract: "the reply is about the message being sent",
+                cel: 'size(d.outbox) > 0 && d.outbox[0].id == ev.id'}
+  failedHead:  {kind: guard, in: {d: MailData, ev: Failed}, contract: "the failure is about the message being sent",
+                cel: 'size(d.outbox) > 0 && d.outbox[0].id == ev.id'}
+  dropSent:    {kind: action, in: {d: MailData, ev: Sent}, contract: "outbox := outbox without ev.id; error := \"\"",
+                cel: '{"outbox": d.outbox.filter(o, o.id != ev.id), "error": ""}'}
+  noteFailure: {kind: action, in: {ev: Failed}, contract: "error := ev.reason", cel: '{"error": ev.reason}'}
+
+  # for the view
+  view:
+    kind: payload
+    in: {d: MailData}
+    out: MailView
+    contract: "-> {shown: the messages of the folder, reading: the open message, unread: unread in the inbox, waiting: size(outbox)}"
+    cel: >
+      {"shown": d.messages.filter(m, m.folder == d.folder),
+       "reading": d.messages.filter(m, m.id == d.open),
+       "unread": size(d.messages.filter(m, m.folder == "inbox" && !m.read)),
+       "waiting": size(d.outbox)}
+
+derived:                       # view-model /derived/<name>: computed after every step, never stored
+  box: view
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:                    # checked after every step of every trace
+  sendingHasHead: {implies: [{in: Sending}, hasOutbox]}
+  readingExists:  {implies: [{in: Reading}, openExists]}
+
+root:
+  parallel: true
+  states:
+    Link:                      # the connection; everything that talks to the server lives in Online
+      initial: Offline
+      states:
+        Offline:
+          on: {Net.up: {to: Online}}
+        Online:                # entering it starts a sync and the outbox; leaving it drops what is in flight
+          parallel: true
+          on: {Net.down: {to: Offline}}
+          states:
+            Sync:
+              initial: Syncing
+              states:
+                Syncing:       # in flight: waiting for the reply to request `req`
+                  entry: [nextReq, {emit: Server.fetch, with: fetchReq}]
+                  on:
+                    Server.fetched:
+                      - {if: isLatest, do: merge, to: Fresh}
+                      - {do: countStale}          # latest wins: an older reply is dropped
+                    Refresh:        {to: Syncing}  # ask again; the reply to the old request will be dropped
+                    Server.newMail: {to: Syncing}
+                    Server.sent:    {if: isHead, to: Syncing}
+                    moved:          {to: Syncing}  # the reply under way may not have the move yet
+                Fresh:
+                  after: {ms: 60000, to: Syncing}  # sync every minute as well
+                  on:
+                    Server.fetched: {do: countStale}  # a late reply to an older request
+                    Refresh:        {to: Syncing}
+                    Server.newMail: {to: Syncing}
+                    Server.sent:    {if: isHead, to: Syncing}  # the sent message is now in the server's Sent folder
+            Send:
+              initial: Idle
+              states:
+                Idle:
+                  always: [{if: hasOutbox, to: Sending}]
+                Sending:       # in flight: the head of the outbox
+                  entry: {emit: Server.send, with: head}
+                  on:
+                    Server.sent:   {if: isHead, do: dropSent, to: Idle}
+                    Server.failed: {if: failedHead, do: noteFailure, to: Failed}
+                Failed:        # wait, then try the same message again
+                  always: [{if: {not: hasOutbox}, to: Idle}]
+                  after: {ms: 10000, to: Sending}
+                  on: {Retry: {to: Sending}}
+
+    Screen:
+      initial: Browsing
+      states:
+        Browsing:
+          initial: Folder
+          on:
+            Pick:       {do: pickFolder, to: Folder}
+            ShowOutbox: {to: Outbox}
+            New:        {do: newDraft, to: Compose}
+          states:
+            Folder:
+              on: {Open: {if: known, do: openMessage, to: Reading}}
+            Reading:
+              always: [{if: {not: openExists}, to: Folder}]    # a sync removed it
+              on:
+                Back:    {to: Folder}
+                Reply:   {do: replyDraft, to: Compose}
+                Archive: {if: {all: [{in: Online}, canArchive]}, do: [archiveOpen, {emit: Server.move, with: toArchive}, {raise: moved}], to: Folder}
+                Delete:  {if: {all: [{in: Online}, canTrash]}, do: [trashOpen, {emit: Server.move, with: toTrash}, {raise: moved}], to: Folder}
+            Outbox:
+              on: {Cancel: {if: {not: {in: Sending}}, do: cancel}}   # not the message in flight
+        Compose:
+          component: Compose
+          props: draftProps
+          on:
+            Compose.send:      {do: queue, to: Folder}
+            Compose.discarded: {to: Folder}

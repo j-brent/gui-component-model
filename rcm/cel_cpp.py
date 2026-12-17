@@ -4,7 +4,7 @@ Input is the *checked* expression from the official CEL library (cel-expr-python
 parsing and type-checking are Google's; this module only prints C++ for a subset:
 identifiers d / ev / props, field selection, `state.<Name>` (is that state active),
 integer, boolean, string and null literals, list literals, message construction
-`Type{field: value, ...}`, size(), + - * on integers, list concatenation (of integers or of
+`Type{field: value, ...}`, size(), + - * on integers, + on strings, list concatenation (of integers or of
 messages), indexing, comparisons, && || !, the conditional `c ? a : b`, and — for actions and
 payload functions — a top-level map literal {"field": value, ...}: for an action "set these
 fields of the record", for a payload function "the message of the declared `out` type with
@@ -256,6 +256,8 @@ class Translator:
             return f"({args[0][0]} {fn[1]} {args[1][0]})", ("int",)
         if fn in ("_/_", "_%_") and all(k == "int" for k in kinds):
             return f"rcm::{'div' if fn == '_/_' else 'mod'}({args[0][0]}, {args[1][0]})", ("int",)
+        if fn == "_+_" and kinds == ["string", "string"]:
+            return f"(std::string({args[0][0]}) + {args[1][0]})", ("string",)
         if fn == "_+_" and all(k in ("rep_int", "vec_int", "empty") for k in kinds):
             return f"rcm::concat(rcm::vec({args[0][0]}), rcm::vec({args[1][0]}))", ("vec_int",)
         if fn == "_+_" and all(k in ("rep_msg", "vec_msg", "empty") for k in kinds):

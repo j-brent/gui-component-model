@@ -26,6 +26,7 @@ APPS = {
     "image": {"spec": "image", "exe": "image_app", "project": "apps/image-cpp", "shots": {}},
     "editor": {"spec": "editor", "exe": "editor_app", "project": "apps/editor-cpp", "shots": {}},
     "drawing": {"spec": "drawing", "exe": "drawing_app", "project": "apps/drawing-cpp", "shots": {}},
+    "mail": {"spec": "mail", "exe": "mail_app", "project": "apps/mail-cpp", "shots": {}},
 }
 
 name = sys.argv[2] if len(sys.argv) > 2 else "mastermind"

@@ -1,0 +1,58 @@
+# A live session against the simulated server and network (specs/mail/sim.yaml), the way a person
+# plays it: `view` presses a button of the app, `sim` a button of the simulation panel, and
+# `advance` lets time pass. The simulator answers every command, so no port event comes from the script.
+# Run: python3 -m rcm live specs/mail/mail.yaml specs/mail/sim.yaml specs/mail/live/play.yaml
+- advance: 1000                        # the line is up; the first sync takes 0.8 s
+- expect: {in: [Online, Fresh, Folder], sim_in: [Up, Waiting]}
+# 1. read, archive and refresh twice: the first answer is dropped
+- {view: Open, with: {id: 2}}
+- view: Archive
+- expect: {in: [Folder]}
+- view: Refresh
+- view: Refresh
+- advance: 2000
+- expect: {in: [Fresh], data: {req: 3, stale: 1}}
+# 2. new mail is pushed and fetched
+- sim: Deliver
+- advance: 1000
+- expect: {in: [Fresh], data: {req: 4}}
+# 3. a reply, sent and fetched back from the Sent folder
+- {view: Open, with: {id: 5}}
+- view: Reply
+- {view: Body, with: {body: "Sounds good, see you then."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Sending]}
+- advance: 2000
+- expect: {in: [Idle, Fresh], data: {outbox: []}}
+# 4. the server refuses: retried after 10 s, then accepted
+- sim: FailSends
+- view: New
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: Status update}, target: Compose}
+- {view: Body, with: {body: "All done here, see you on Monday."}, target: Compose}
+- {view: Send, target: Compose}
+- advance: 1000
+- expect: {in: [Failed], data: {error: 550 mailbox unavailable}}
+- sim: AcceptSends
+- view: Retry
+- advance: 2000
+- expect: {in: [Idle], data: {error: ""}}
+# 5. the line drops while a message is on its way: delivered, but the reply is lost. Written
+#    offline, a second one waits in the outbox; back online, both go, the first only once
+- view: New
+- {view: To, with: {to: alex@example.com}, target: Compose}
+- {view: Subject, with: {subject: "Lunch?"}, target: Compose}
+- {view: Body, with: {body: "Can we move this to next week?"}, target: Compose}
+- {view: Send, target: Compose}
+- advance: 100
+- sim: GoOffline
+- expect: {in: [Offline], sim_in: [Down, Ready]}
+- view: New
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: "Lunch?"}, target: Compose}
+- {view: Body, with: {body: "Thanks! I'll take a look today."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Offline]}
+- sim: GoOnline
+- advance: 3000
+- expect: {in: [Online, Fresh, Idle], data: {outbox: []}, sim_data: {delivered: [1, 2, 3, 4]}}

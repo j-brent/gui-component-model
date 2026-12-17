@@ -379,8 +379,19 @@ pub fn live_script(host: &mut Host, buttons: &[Button], sim_buttons: &[Button], 
             let btn = table
                 .iter()
                 .rfind(|b| b.top_level && b.event == ev && b.fits_step(ctx) && b.targets(target));
+            // a button in a list template (a row's Open, say) sends what its item binds: the step gives
+            // that payload, as in `replay`
+            let templated = table.iter().rfind(|b| !b.top_level && b.event == ev && b.targets(target));
             let vm = if is_sim { host.sim_vm().clone() } else { host.vm().clone() };
             match btn {
+                None if templated.is_some() => {
+                    let to = target.or(templated.and_then(|b| b.target));
+                    if is_sim {
+                        host.sim_send(ev, ctx)?;
+                    } else {
+                        host.send_to(to, ev, ctx)?;
+                    }
+                }
                 Some(b) if b.enabled(scope_at(&vm, target.or(b.target)), None) => {
                     let payload = b.step_payload(scope_at(&vm, target.or(b.target)), None, ctx);
                     if is_sim {

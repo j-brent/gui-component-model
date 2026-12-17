@@ -1,0 +1,42 @@
+# The connection is lost and restored. The message in flight stays in the outbox, and so does one
+# written offline; archive and delete need the connection. When the line is back, the app syncs
+# and sends the outbox in order, the first message again (the server knows it by its id if the
+# first try had reached it). A reply to a request from before the loss is dropped.
+- {port: Net.up}
+- port: Server.fetched
+  with: {req: 1, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"}]}
+- view: New
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: Status update}, target: Compose}
+- {view: Body, with: {body: "All done here, see you on Monday."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Sending]}
+- view: Refresh
+- expect: {data: {req: 2}}
+- {port: Net.down}                               # both the send and the sync were in flight
+- expect: {in: [Offline], not_in: [Sending, Syncing], data: {outbox: [{id: 1, to: sam@example.com, subject: Status update, body: "All done here, see you on Monday."}]}}
+- {view: Open, with: {id: 1}}
+- {view: Archive, idle: true}                    # needs the connection
+- view: Reply
+- {view: Body, with: {body: "Sounds good, see you then."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Offline, Folder], data: {next: 3}}
+- view: ShowOutbox
+- {view: Cancel, with: {id: 2}}                  # offline, nothing is in flight: allowed
+- view: New
+- {view: To, with: {to: alex@example.com}, target: Compose}
+- {view: Subject, with: {subject: "Lunch?"}, target: Compose}
+- {view: Body, with: {body: "Sounds good, see you then."}, target: Compose}
+- {view: Send, target: Compose}
+- {port: Net.up}                                 # sync and send again
+- expect: {in: [Online, Syncing, Sending], data: {req: 3}}
+- port: Server.fetched                           # the reply to the request lost with the line
+  with: {req: 2, messages: []}
+- expect: {in: [Syncing], data: {stale: 1}}
+- port: Server.sent
+  with: {id: 1}
+- expect: {in: [Sending]}                        # straight on with the next one
+- port: Server.sent
+  with: {id: 3}
+- expect: {in: [Idle], data: {outbox: []}}

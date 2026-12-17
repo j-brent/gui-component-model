@@ -1,0 +1,25 @@
+# The stepper works on the chosen filter's parameter and stops at its limits; each filter keeps
+# its own value when you switch.
+- view: Open
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- {view: Choose, with: {filter: BLUR}}
+- view: Less
+- expect: {data: {params: {filter: BLUR, radius: 1, amount: 100, level: 128}, latest: 2}}
+- {view: Choose, with: {filter: SHARPEN}}
+- view: More
+- view: More
+- view: More
+- view: More
+- expect: {data: {params: {filter: SHARPEN, radius: 1, amount: 200, level: 128}, latest: 7}}
+- {view: Choose, with: {filter: THRESHOLD}}
+- view: Less
+- view: Less
+- view: Less
+- view: Less
+- view: Less
+- view: Less
+- view: Less
+- expect: {data: {params: {filter: THRESHOLD, radius: 1, amount: 200, level: 16}, latest: 15}}
+- {view: Choose, with: {filter: BLUR}}
+- {port: Worker.done, with: {id: 16, handle: 2}}
+- expect: {in: [Done], data: {dropped: 0, result: {handle: 2, params: {filter: BLUR, radius: 1, amount: 200, level: 16}}}}

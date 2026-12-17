@@ -1,0 +1,112 @@
+# Notation v0.2 — simulated environment for the image app (image.yaml). Types: image.proto.
+component: ImageSim
+doc: >
+  Stands in for the file dialogs, the disk and the worker. Its ports mirror the app's: every
+  command the app sends arrives here as an event of the same name, and every command this
+  component emits arrives at the app as a port event. The worker takes jobs in order, a quarter
+  every 250 ms. A job not yet started can be cancelled; a job under way cannot be stopped, so its
+  result still arrives, late, and the app drops it (latest wins). Replays and golden traces do
+  not use this component; a live app connects the two with the generic loopback of its host.
+
+types: {proto: image.proto, package: imageapp, record: SimData}
+
+data: {next_handle: 1, queue: [], step: 0, done: 0, saves: 0}
+
+events:                        # buttons of the simulation panel
+  PickPhoto:  Empty
+  PickBroken: Empty
+  CancelPick: Empty
+  FailNext:   Empty
+  FillDisk:   Empty
+  FreeDisk:   Empty
+
+internal: [tick, failedOne, written]
+
+ports:                         # the app's ports, seen from the other side
+  Files:
+    events:   {open: Empty, save: Save}
+    commands: {opened: Picture, openFailed: Failure, openCancelled: Empty, saved: Saved, saveFailed: Failure}
+  Worker:
+    events:   {process: Job, cancel: JobRef}
+    commands: {progress: Progress, done: Rendered, failed: JobFailed}
+
+functions:
+  photo:      {kind: payload, in: {d: SimData}, out: Picture, contract: "-> photo.jpg, 4000 × 3000, with a new handle",
+               cel: '{"handle": d.next_handle, "name": "photo.jpg", "width": 4000, "height": 3000}'}
+  newHandle:  {kind: action, in: {d: SimData}, contract: "next_handle += 1", cel: '{"next_handle": d.next_handle + 1}'}
+  enqueue:    {kind: action, in: {d: SimData, ev: Job}, contract: "queue += [ev]", cel: '{"queue": d.queue + [ev]}'}
+  unqueue:
+    kind: action
+    in: {d: SimData, ev: JobRef}
+    contract: "remove job ev.id from the queue, unless it is the first one and already under way"
+    cel: '{"queue": d.queue.filter(j, j.id != ev.id || (d.step > 0 && j.id == d.queue[0].id))}'
+  hasJobs:    {kind: guard, in: {d: SimData}, contract: "the queue is not empty", cel: 'size(d.queue) > 0'}
+  lastStep:   {kind: guard, in: {d: SimData}, contract: "three quarters of the first job are done", cel: 'd.step >= 3'}
+  stepUp:     {kind: action, in: {d: SimData}, contract: "step += 1", cel: '{"step": d.step + 1}'}
+  progress:   {kind: payload, in: {d: SimData}, out: Progress, contract: "-> {id of the first job, percent: (step + 1) × 25}",
+               cel: '{"id": d.queue[0].id, "percent": (d.step + 1) * 25}'}
+  rendered:   {kind: payload, in: {d: SimData}, out: Rendered, contract: "-> {id of the first job, a new handle}",
+               cel: '{"id": d.queue[0].id, "handle": d.next_handle}'}
+  failure:    {kind: payload, in: {d: SimData}, out: JobFailed, contract: "-> {id of the first job, reason: out of memory}",
+               cel: '{"id": d.queue[0].id, "reason": "out of memory"}'}
+  pop:        {kind: action, in: {d: SimData}, contract: "the first job is finished: drop it from the queue; step := 0",
+               cel: '{"queue": d.queue.filter(j, j.id != d.queue[0].id), "step": 0}'}
+  finish:     {kind: action, in: {d: SimData}, contract: "done += 1; next_handle += 1", cel: '{"done": d.done + 1, "next_handle": d.next_handle + 1}'}
+  countSave:  {kind: action, in: {d: SimData}, contract: "saves += 1", cel: '{"saves": d.saves + 1}'}
+
+views:
+  neutral: views/sim.view.json
+
+root:
+  parallel: true
+  states:
+    Dialog:                    # the file dialog
+      initial: Closed
+      states:
+        Closed:
+          on: {Files.open: {to: Asking}}
+        Asking:
+          on:
+            PickPhoto:  {do: [{emit: Files.opened, with: photo}, newHandle], to: Closed}
+            PickBroken: {do: {emit: Files.openFailed, with: {reason: "broken.jpg: not a JPEG file"}}, to: Closed}
+            CancelPick: {do: {emit: Files.openCancelled}, to: Closed}
+
+    Disk:
+      initial: Space
+      states:
+        Space: {on: {FillDisk: {to: Full}}}
+        Full:  {on: {FreeDisk: {to: Space}}}
+
+    Writer:                    # encodes and writes an export in 400 ms
+      initial: Waiting
+      states:
+        Waiting:
+          on: {Files.save: {to: Writing}}
+        Writing:
+          after: {ms: 400, do: {raise: written}}
+          on:
+            written:
+              - {if: {in: Full}, do: {emit: Files.saveFailed, with: {reason: disk full}}, to: Waiting}
+              - {do: [{emit: Files.saved, with: {name: photo-edited.png}}, countSave], to: Waiting}
+
+    Worker:                    # one job at a time, in order
+      initial: Idle
+      states:
+        Idle:
+          on: {Worker.process: {do: enqueue, to: Working}}
+        Working:
+          after: {ms: 250, do: {raise: tick}, to: Working}
+          always: [{if: {not: hasJobs}, to: Idle}]
+          on:
+            Worker.process: {do: enqueue}
+            Worker.cancel:  {do: unqueue}
+            tick:
+              - {if: {all: [lastStep, {in: Failing}]}, do: [{emit: Worker.failed, with: failure}, pop, {raise: failedOne}]}
+              - {if: lastStep, do: [{emit: Worker.done, with: rendered}, pop, finish]}
+              - {do: [{emit: Worker.progress, with: progress}, stepUp]}
+
+    Faults:                    # FailNext makes the next job that finishes fail
+      initial: Reliable
+      states:
+        Reliable: {on: {FailNext: {to: Failing}}}
+        Failing:  {on: {failedOne: {to: Reliable}}}

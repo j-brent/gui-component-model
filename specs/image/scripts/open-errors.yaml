@@ -1,0 +1,22 @@
+# Opening can fail or be cancelled; closing while the worker is busy cancels the request, and a
+# late answer after closing changes nothing.
+- view: Open
+- {port: Files.openFailed, with: {reason: "broken.jpg: not a JPEG file"}}
+- expect: {in: [OpenFailed], data: {error: "broken.jpg: not a JPEG file"}}
+- view: Open
+- expect: {in: [Opening]}
+- port: Files.openCancelled
+- expect: {in: [Empty]}
+- view: Open
+- {port: Files.opened, with: {handle: 1, name: photo.jpg, width: 4000, height: 3000}}
+- expect: {in: [Editing], data: {error: ""}}
+- {view: Choose, with: {filter: BLUR}}
+- expect: {in: [Busy]}
+- view: Close
+- expect: {in: [Empty], data: {latest: 1}}
+- {port: Worker.done, with: {id: 1, handle: 2}}
+- expect: {in: [Empty], data: {dropped: 0}}
+# the next image starts with the parameters and the request ids where they were
+- view: Open
+- {port: Files.opened, with: {handle: 3, name: scan.png, width: 1200, height: 1600}}
+- expect: {in: [Editing, Idle], data: {latest: 1, params: {filter: BLUR, radius: 2, amount: 100, level: 128}}}

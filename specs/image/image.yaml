@@ -1,0 +1,211 @@
+# Notation v0.2 — an image-processing app (Lightroom-lite). Types: image.proto.
+# The example for long work on a port: a filter runs in a worker, each request carries an id, and
+# only the result of the newest request is accepted ("latest wins"). Pixels never enter the model:
+# the Files port decodes a file into a handle, the Worker port turns a handle into a new handle.
+component: ImageApp
+doc: >
+  Open an image, choose a filter (blur, sharpen, threshold) and step its parameter; every change
+  sends a request to the worker and cancels the one in flight. Compare before and after side by
+  side, or one at a time and hold a button to see the original. Export the after image.
+
+types: {proto: image.proto, package: imageapp, record: ImageData}
+
+data:
+  params: {filter: NONE, radius: 2, amount: 100, level: 128}
+  latest: 0
+  progress: 0
+  dropped: 0
+  error: ""
+  save_error: ""
+  saved_as: ""
+
+events:                        # intents from the view
+  Open:       Empty
+  Close:      Empty
+  Choose:     Choose
+  More:       Empty            # the stepper of the chosen filter's parameter
+  Less:       Empty
+  Cancel:     Empty
+  Retry:      Empty
+  SideBySide: Empty
+  Single:     Empty
+  HoldBefore: Empty            # a held button: the original is shown while it is down
+  LetGo:      Empty
+  Export:     Empty
+
+internal: [changed]            # the parameters changed: the Work region sends a new request
+
+ports:
+  Files:                       # file dialogs, decoding and encoding; the pixels stay here
+    commands: {open: Empty, save: Save}
+    events:   {opened: Picture, openFailed: Failure, openCancelled: Empty, saved: Saved, saveFailed: Failure}
+  Worker:                      # runs a filter off the UI thread; answers name the request's id
+    commands: {process: Job, cancel: JobRef}
+    events:   {progress: Progress, done: Rendered, failed: JobFailed}
+
+functions:
+  # opening and closing
+  setSource:  {kind: action, in: {ev: Picture}, contract: "source := ev; error := ''", cel: '{"source": ev, "error": ""}'}
+  openError:  {kind: action, in: {ev: Failure}, contract: "error := ev.reason", cel: '{"error": ev.reason}'}
+  close:      {kind: action, in: {d: ImageData}, contract: "forget the image, the after image and the messages; keep params, latest and dropped",
+               cel: '{"source": null, "result": null, "progress": 0, "error": "", "save_error": "", "saved_as": ""}'}
+  hasSource:  {kind: guard, in: {d: ImageData}, contract: "an image is open", cel: 'd.source.handle != 0'}
+
+  # the parameters
+  choose:     {kind: action, in: {d: ImageData, ev: Choose}, contract: "params.filter := ev.filter",
+               cel: '{"params": Params{filter: ev.filter, radius: d.params.radius, amount: d.params.amount, level: d.params.level}}'}
+  canMore:    {kind: guard, in: {d: ImageData}, contract: "the chosen filter's parameter is below its maximum (radius 10, amount 200, level 240)",
+               cel: 'd.params.filter == 1 ? d.params.radius < 10 : d.params.filter == 2 ? d.params.amount < 200 : d.params.filter == 3 && d.params.level < 240'}
+  canLess:    {kind: guard, in: {d: ImageData}, contract: "the chosen filter's parameter is above its minimum (radius 1, amount 25, level 16)",
+               cel: 'd.params.filter == 1 ? d.params.radius > 1 : d.params.filter == 2 ? d.params.amount > 25 : d.params.filter == 3 && d.params.level > 16'}
+  more:
+    kind: action
+    in: {d: ImageData}
+    contract: "one step up for the chosen filter: radius += 1, amount += 25 or level += 16"
+    cel: >-
+      {"params": Params{filter: d.params.filter,
+        radius: d.params.radius + (d.params.filter == 1 ? 1 : 0),
+        amount: d.params.amount + (d.params.filter == 2 ? 25 : 0),
+        level:  d.params.level  + (d.params.filter == 3 ? 16 : 0)}}
+  less:
+    kind: action
+    in: {d: ImageData}
+    contract: "one step down for the chosen filter: radius -= 1, amount -= 25 or level -= 16"
+    cel: >-
+      {"params": Params{filter: d.params.filter,
+        radius: d.params.radius - (d.params.filter == 1 ? 1 : 0),
+        amount: d.params.amount - (d.params.filter == 2 ? 25 : 0),
+        level:  d.params.level  - (d.params.filter == 3 ? 16 : 0)}}
+
+  # requests to the worker: latest wins
+  request:    {kind: action, in: {d: ImageData}, contract: "a new request: latest += 1; progress := 0", cel: '{"latest": d.latest + 1, "progress": 0}'}
+  job:        {kind: payload, in: {d: ImageData}, out: Job, contract: "-> {id: latest, source: source.handle, params}",
+               cel: '{"id": d.latest, "source": d.source.handle, "params": d.params}'}
+  latestRef:  {kind: payload, in: {d: ImageData}, out: JobRef, contract: "-> {id: latest}", cel: '{"id": d.latest}'}
+  isLatest:   {kind: guard, in: {d: ImageData, ev: Rendered}, contract: "the result answers the newest request", cel: 'ev.id == d.latest'}
+  progressOfLatest: {kind: guard, in: {d: ImageData, ev: Progress}, contract: "the progress is of the newest request", cel: 'ev.id == d.latest'}
+  failureOfLatest:  {kind: guard, in: {d: ImageData, ev: JobFailed}, contract: "the failure is of the newest request", cel: 'ev.id == d.latest'}
+  setProgress: {kind: action, in: {ev: Progress}, contract: "progress := ev.percent", cel: '{"progress": ev.percent}'}
+  accept:     {kind: action, in: {d: ImageData, ev: Rendered}, contract: "result := {ev.handle, params}; progress := 100",
+               cel: '{"result": Result{handle: ev.handle, params: d.params}, "progress": 100}'}
+  jobError:   {kind: action, in: {ev: JobFailed}, contract: "error := ev.reason", cel: '{"error": ev.reason}'}
+  drop:       {kind: action, in: {d: ImageData}, contract: "an answer to an older request: dropped += 1", cel: '{"dropped": d.dropped + 1}'}
+
+  # export
+  saveReq:    {kind: payload, in: {d: ImageData}, out: Save, contract: "-> {handle: result.handle}", cel: '{"handle": d.result.handle}'}
+  setSaved:   {kind: action, in: {ev: Saved}, contract: "saved_as := ev.name; save_error := ''", cel: '{"saved_as": ev.name, "save_error": ""}'}
+  saveError:  {kind: action, in: {ev: Failure}, contract: "save_error := ev.reason", cel: '{"save_error": ev.reason}'}
+
+  # for the view and the invariants
+  panel:
+    kind: payload
+    in: {d: ImageData}
+    out: Panel
+    contract: "-> {value: the chosen filter's parameter, after_value: the same for the after image's parameters}"
+    cel: >-
+      {"value": d.params.filter == 1 ? d.params.radius : d.params.filter == 2 ? d.params.amount :
+                d.params.filter == 3 ? d.params.level : 0,
+       "after_value": d.result.params.filter == 1 ? d.result.params.radius :
+                      d.result.params.filter == 2 ? d.result.params.amount :
+                      d.result.params.filter == 3 ? d.result.params.level : 0}
+  hasResult:  {kind: guard, in: {d: ImageData}, contract: "an after image exists", cel: 'd.result.handle != 0'}
+  resultMatches:
+    kind: guard
+    in: {d: ImageData}
+    contract: "the after image was made with the parameters the controls show"
+    cel: >-
+      d.result.params.filter == d.params.filter && d.result.params.radius == d.params.radius &&
+      d.result.params.amount == d.params.amount && d.result.params.level == d.params.level
+  hasRequest: {kind: guard, in: {d: ImageData}, contract: "a request has been sent", cel: 'd.latest > 0'}
+
+derived:                       # view-model /derived/<name>: computed after every step, never stored
+  panel: panel
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:                    # checked after every step of every trace
+  editingHasSource: {implies: [{in: Editing}, hasSource]}
+  busyHasRequest:   {implies: [{in: Busy}, hasRequest]}
+  doneIsCurrent:    {implies: [{in: Done}, {all: [hasResult, resultMatches]}]}   # latest wins, checked
+  savingHasResult:  {implies: [{in: Saving}, hasResult]}
+
+root:
+  initial: Empty
+  states:
+    Empty:
+      on: {Open: {do: {emit: Files.open}, to: Opening}}
+    Opening:                   # waiting for the file dialog and the decoder
+      on:
+        Files.opened:        {do: setSource, to: Editing}
+        Files.openFailed:    {do: openError, to: OpenFailed}
+        Files.openCancelled: {to: Empty}
+    OpenFailed:
+      on: {Open: {do: {emit: Files.open}, to: Opening}}
+    Editing:
+      parallel: true
+      on:
+        Close:
+          - {if: {in: Busy}, do: [{emit: Worker.cancel, with: latestRef}, close], to: Empty}
+          - {do: close, to: Empty}
+      states:
+        Work:                  # the after image and the worker
+          initial: Idle
+          on:                  # in every Work state; these change data only and stay put
+            Choose:        {do: [choose, {raise: changed}]}
+            More:          {if: canMore, do: [more, {raise: changed}]}
+            Less:          {if: canLess, do: [less, {raise: changed}]}
+            Worker.done:   {do: drop}             # an answer to a request that was cancelled
+            Worker.failed: {do: drop}
+          # A transition with a target is written on each state, not once on Work: on Work it would
+          # leave Work and so the whole of Editing (as in SCXML), resetting Compare and Export.
+          states:
+            Idle:              # no filter chosen yet
+              on: {changed: {do: [request, {emit: Worker.process, with: job}], to: Busy}}
+            Busy:
+              on:
+                changed: {do: [{emit: Worker.cancel, with: latestRef}, request, {emit: Worker.process, with: job}], to: Busy}
+                Worker.progress: {if: progressOfLatest, do: setProgress}
+                Worker.done:
+                  - {if: isLatest, do: accept, to: Done}
+                  - {do: drop}                    # stale: an older request finished late
+                Worker.failed:
+                  - {if: failureOfLatest, do: jobError, to: Failed}
+                  - {do: drop}
+                Cancel: {do: {emit: Worker.cancel, with: latestRef}, to: Cancelled}
+            Done:              # the after image matches the controls
+              on: {changed: {do: [request, {emit: Worker.process, with: job}], to: Busy}}
+            Cancelled:         # the after image, if any, is older than the controls
+              on:
+                changed: {do: [request, {emit: Worker.process, with: job}], to: Busy}
+                Retry:   {do: {raise: changed}}
+            Failed:
+              on:
+                changed: {do: [request, {emit: Worker.process, with: job}], to: Busy}
+                Retry:   {do: {raise: changed}}
+        Compare:               # how before and after are shown
+          initial: SideBySide
+          states:
+            SideBySide:
+              on: {Single: {to: Single}}
+            Single:
+              initial: After
+              on: {SideBySide: {to: SideBySide}}
+              states:
+                After:
+                  on: {HoldBefore: {to: Before}}
+                Before:        # while the button is held
+                  on: {LetGo: {to: After}}
+        Export:
+          initial: Unsaved
+          states:              # Export is accepted only while the after image is up to date
+            Unsaved:
+              on: {Export: {if: {in: Done}, do: {emit: Files.save, with: saveReq}, to: Saving}}
+            Saving:
+              on:
+                Files.saved:      {do: setSaved, to: Saved}
+                Files.saveFailed: {do: saveError, to: SaveFailed}
+            Saved:
+              on: {Export: {if: {in: Done}, do: {emit: Files.save, with: saveReq}, to: Saving}}
+            SaveFailed:
+              on: {Export: {if: {in: Done}, do: {emit: Files.save, with: saveReq}, to: Saving}}

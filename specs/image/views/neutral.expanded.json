@@ -1,0 +1,880 @@
+{
+ "$comment": "Neutral view of the image app. The pictures are stand-ins (the user-defined Picture): the model holds only handles, so the view names the handle and hints at the filter with a fill, instead of drawing pixels.",
+ "component": "ImageApp",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "children": [
+    "title",
+    "empty",
+    "opening",
+    "openFailed",
+    "editing"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Image"
+  },
+  {
+   "id": "empty",
+   "component": "Column",
+   "children": [
+    "emptyText",
+    "open"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/Empty"
+   }
+  },
+  {
+   "id": "emptyText",
+   "component": "Text",
+   "variant": "caption",
+   "text": "No image open."
+  },
+  {
+   "id": "open",
+   "component": "Button",
+   "child": "openLabel",
+   "variant": "primary",
+   "action": {
+    "event": {
+     "name": "Open"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Open"
+    }
+   ]
+  },
+  {
+   "id": "openLabel",
+   "component": "Text",
+   "text": "Open image…"
+  },
+  {
+   "id": "opening",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Waiting for the file dialog…",
+   "visible": {
+    "@path": "/state/Opening"
+   }
+  },
+  {
+   "id": "openFailed",
+   "component": "Column",
+   "children": [
+    "openFailedText",
+    "openAgain"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/OpenFailed"
+   }
+  },
+  {
+   "id": "openFailedText",
+   "component": "Text",
+   "formatString": "Could not open the file: ${/data/error}",
+   "color": "#b42318"
+  },
+  {
+   "id": "openAgain",
+   "component": "Button",
+   "child": "openAgainLabel",
+   "variant": "primary",
+   "action": {
+    "event": {
+     "name": "Open"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Open"
+    }
+   ]
+  },
+  {
+   "id": "openAgainLabel",
+   "component": "Text",
+   "text": "Open another…"
+  },
+  {
+   "id": "editing",
+   "component": "Column",
+   "children": [
+    "fileRow",
+    "filters",
+    "stepper",
+    "work",
+    "compare",
+    "pictures",
+    "afterInfo",
+    "export",
+    "dropped"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/Editing"
+   }
+  },
+  {
+   "id": "fileRow",
+   "component": "Row",
+   "children": [
+    "fileName",
+    "close"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "fileName",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/data/source/name}  ${/data/source/width} × ${/data/source/height}"
+  },
+  {
+   "id": "close",
+   "component": "Button",
+   "child": "closeLabel",
+   "action": {
+    "event": {
+     "name": "Close"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Close"
+    }
+   ]
+  },
+  {
+   "id": "closeLabel",
+   "component": "Text",
+   "text": "Close"
+  },
+  {
+   "id": "filters",
+   "component": "Row",
+   "children": [
+    "blur",
+    "sharpen",
+    "threshold"
+   ]
+  },
+  {
+   "id": "blur",
+   "component": "Button",
+   "child": "blurLabel",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "filter": "BLUR"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Choose"
+    }
+   ]
+  },
+  {
+   "id": "blurLabel",
+   "component": "Text",
+   "text": "Blur"
+  },
+  {
+   "id": "sharpen",
+   "component": "Button",
+   "child": "sharpenLabel",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "filter": "SHARPEN"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Choose"
+    }
+   ]
+  },
+  {
+   "id": "sharpenLabel",
+   "component": "Text",
+   "text": "Sharpen"
+  },
+  {
+   "id": "threshold",
+   "component": "Button",
+   "child": "thresholdLabel",
+   "action": {
+    "event": {
+     "name": "Choose",
+     "context": {
+      "filter": "THRESHOLD"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Choose"
+    }
+   ]
+  },
+  {
+   "id": "thresholdLabel",
+   "component": "Text",
+   "text": "Threshold"
+  },
+  {
+   "id": "stepper",
+   "component": "Row",
+   "children": [
+    "knobName",
+    "less",
+    "knobValue",
+    "more"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "knobName",
+   "component": "Text",
+   "text": {
+    "@path": "/data/params/filter",
+    "map": {
+     "BLUR": "Radius (px)",
+     "SHARPEN": "Amount (%)",
+     "THRESHOLD": "Level (0–255)"
+    },
+    "else": "Choose a filter"
+   }
+  },
+  {
+   "id": "less",
+   "component": "Button",
+   "child": "lessLabel",
+   "action": {
+    "event": {
+     "name": "Less"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Less"
+    }
+   ]
+  },
+  {
+   "id": "lessLabel",
+   "component": "Text",
+   "text": "−"
+  },
+  {
+   "id": "knobValue",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${/derived/panel/value}"
+  },
+  {
+   "id": "more",
+   "component": "Button",
+   "child": "moreLabel",
+   "action": {
+    "event": {
+     "name": "More"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/More"
+    }
+   ]
+  },
+  {
+   "id": "moreLabel",
+   "component": "Text",
+   "text": "+"
+  },
+  {
+   "id": "idle",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Choose a filter to make the after image.",
+   "visible": {
+    "@path": "/state/Idle"
+   }
+  },
+  {
+   "id": "busy",
+   "component": "Row",
+   "children": [
+    "busyText",
+    "cancel"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/Busy"
+   }
+  },
+  {
+   "id": "busyText",
+   "component": "Text",
+   "formatString": "Working on request #${/data/latest}: ${/data/progress} %"
+  },
+  {
+   "id": "cancel",
+   "component": "Button",
+   "child": "cancelLabel",
+   "action": {
+    "event": {
+     "name": "Cancel"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Cancel"
+    }
+   ]
+  },
+  {
+   "id": "cancelLabel",
+   "component": "Text",
+   "text": "Cancel"
+  },
+  {
+   "id": "done",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "The after image is up to date (request #${/data/latest}).",
+   "visible": {
+    "@path": "/state/Done"
+   }
+  },
+  {
+   "id": "cancelled",
+   "component": "Row",
+   "children": [
+    "cancelledText",
+    "retryCancelled"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/Cancelled"
+   }
+  },
+  {
+   "id": "cancelledText",
+   "component": "Text",
+   "text": "Cancelled: the after image is older than the controls.",
+   "color": "#9a6700"
+  },
+  {
+   "id": "retryCancelled",
+   "component": "Button",
+   "child": "retryCancelledLabel",
+   "action": {
+    "event": {
+     "name": "Retry"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Retry"
+    }
+   ]
+  },
+  {
+   "id": "retryCancelledLabel",
+   "component": "Text",
+   "text": "Run again"
+  },
+  {
+   "id": "failed",
+   "component": "Row",
+   "children": [
+    "failedText",
+    "retryFailed"
+   ],
+   "align": "center",
+   "visible": {
+    "@path": "/state/Failed"
+   }
+  },
+  {
+   "id": "failedText",
+   "component": "Text",
+   "formatString": "The filter failed: ${/data/error}",
+   "color": "#b42318"
+  },
+  {
+   "id": "retryFailed",
+   "component": "Button",
+   "child": "retryFailedLabel",
+   "action": {
+    "event": {
+     "name": "Retry"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Retry"
+    }
+   ]
+  },
+  {
+   "id": "retryFailedLabel",
+   "component": "Text",
+   "text": "Retry"
+  },
+  {
+   "id": "work",
+   "component": "Column",
+   "children": [
+    "idle",
+    "busy",
+    "done",
+    "cancelled",
+    "failed"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "compare",
+   "component": "Row",
+   "children": [
+    "sideBySide",
+    "single",
+    "hold"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "sideBySide",
+   "component": "Button",
+   "child": "sideBySideLabel",
+   "action": {
+    "event": {
+     "name": "SideBySide"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/SideBySide"
+    }
+   ]
+  },
+  {
+   "id": "sideBySideLabel",
+   "component": "Text",
+   "text": "Side by side"
+  },
+  {
+   "id": "single",
+   "component": "Button",
+   "child": "singleLabel",
+   "action": {
+    "event": {
+     "name": "Single"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Single"
+    }
+   ]
+  },
+  {
+   "id": "singleLabel",
+   "component": "Text",
+   "text": "One at a time"
+  },
+  {
+   "id": "hold",
+   "component": "Button",
+   "child": "holdLabel",
+   "action": {
+    "event": {
+     "name": "HoldBefore"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "LetGo"
+    }
+   },
+   "visible": {
+    "@path": "/state/Single"
+   }
+  },
+  {
+   "id": "holdLabel",
+   "component": "Text",
+   "text": "Hold to see before"
+  },
+  {
+   "id": "pictures",
+   "component": "Row",
+   "children": [
+    "both",
+    "onlyBefore",
+    "onlyAfter"
+   ]
+  },
+  {
+   "id": "both",
+   "component": "Row",
+   "children": [
+    "bothBefore",
+    "bothAfter"
+   ],
+   "visible": {
+    "@path": "/state/SideBySide"
+   }
+  },
+  {
+   "id": "bothBefore",
+   "component": "Box",
+   "border": "#3a2a42",
+   "radius": 6,
+   "width": 220,
+   "height": 140,
+   "fill": "#8aa4c8",
+   "children": [
+    "bothBefore_title",
+    "bothBefore_handle",
+    "bothBefore_note"
+   ]
+  },
+  {
+   "id": "bothBefore_title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Before",
+   "color": "#22162a"
+  },
+  {
+   "id": "bothBefore_handle",
+   "component": "Text",
+   "formatString": "pixels: handle #${/data/source/handle}",
+   "color": "#22162a"
+  },
+  {
+   "id": "bothBefore_note",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/source/name"
+   },
+   "color": "#22162a"
+  },
+  {
+   "id": "bothAfter",
+   "component": "Box",
+   "border": "#3a2a42",
+   "radius": 6,
+   "width": 220,
+   "height": 140,
+   "fill": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "BLUR": "#c9d6e8",
+     "SHARPEN": "#4f6f9f",
+     "THRESHOLD": "#1f1f1f"
+    },
+    "else": "#eeeaf1"
+   },
+   "children": [
+    "bothAfter_title",
+    "bothAfter_handle",
+    "bothAfter_note"
+   ]
+  },
+  {
+   "id": "bothAfter_title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "After",
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "bothAfter_handle",
+   "component": "Text",
+   "formatString": "pixels: handle #${/data/result/handle}",
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "bothAfter_note",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "BLUR": "blurred",
+     "SHARPEN": "sharpened",
+     "THRESHOLD": "black and white"
+    },
+    "else": "no result yet"
+   },
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "onlyBefore",
+   "component": "Row",
+   "children": [
+    "singleBefore"
+   ],
+   "visible": {
+    "@path": "/state/Before"
+   }
+  },
+  {
+   "id": "singleBefore",
+   "component": "Box",
+   "border": "#3a2a42",
+   "radius": 6,
+   "width": 220,
+   "height": 140,
+   "fill": "#8aa4c8",
+   "children": [
+    "singleBefore_title",
+    "singleBefore_handle",
+    "singleBefore_note"
+   ]
+  },
+  {
+   "id": "singleBefore_title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Before",
+   "color": "#22162a"
+  },
+  {
+   "id": "singleBefore_handle",
+   "component": "Text",
+   "formatString": "pixels: handle #${/data/source/handle}",
+   "color": "#22162a"
+  },
+  {
+   "id": "singleBefore_note",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/source/name"
+   },
+   "color": "#22162a"
+  },
+  {
+   "id": "onlyAfter",
+   "component": "Row",
+   "children": [
+    "singleAfter"
+   ],
+   "visible": {
+    "@path": "/state/After"
+   }
+  },
+  {
+   "id": "singleAfter",
+   "component": "Box",
+   "border": "#3a2a42",
+   "radius": 6,
+   "width": 220,
+   "height": 140,
+   "fill": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "BLUR": "#c9d6e8",
+     "SHARPEN": "#4f6f9f",
+     "THRESHOLD": "#1f1f1f"
+    },
+    "else": "#eeeaf1"
+   },
+   "children": [
+    "singleAfter_title",
+    "singleAfter_handle",
+    "singleAfter_note"
+   ]
+  },
+  {
+   "id": "singleAfter_title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "After",
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "singleAfter_handle",
+   "component": "Text",
+   "formatString": "pixels: handle #${/data/result/handle}",
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "singleAfter_note",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "BLUR": "blurred",
+     "SHARPEN": "sharpened",
+     "THRESHOLD": "black and white"
+    },
+    "else": "no result yet"
+   },
+   "color": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "SHARPEN": "#ffffff",
+     "THRESHOLD": "#ffffff"
+    },
+    "else": "#22162a"
+   }
+  },
+  {
+   "id": "afterInfo",
+   "component": "Row",
+   "children": [
+    "afterName",
+    "afterValue"
+   ],
+   "visible": {
+    "@path": "/data/result/handle"
+   }
+  },
+  {
+   "id": "afterName",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/result/params/filter",
+    "map": {
+     "BLUR": "After: blur, radius",
+     "SHARPEN": "After: sharpen, amount",
+     "THRESHOLD": "After: threshold, level"
+    },
+    "else": ""
+   }
+  },
+  {
+   "id": "afterValue",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "${/derived/panel/after_value}"
+  },
+  {
+   "id": "export",
+   "component": "Row",
+   "children": [
+    "exportButton",
+    "saving",
+    "saved",
+    "saveFailed"
+   ],
+   "align": "center"
+  },
+  {
+   "id": "exportButton",
+   "component": "Button",
+   "child": "exportButtonLabel",
+   "variant": "primary",
+   "action": {
+    "event": {
+     "name": "Export"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Export"
+    }
+   ]
+  },
+  {
+   "id": "exportButtonLabel",
+   "component": "Text",
+   "text": "Export"
+  },
+  {
+   "id": "saving",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Exporting…",
+   "visible": {
+    "@path": "/state/Saving"
+   }
+  },
+  {
+   "id": "saved",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Exported as ${/data/saved_as}",
+   "visible": {
+    "@path": "/state/Saved"
+   }
+  },
+  {
+   "id": "saveFailed",
+   "component": "Text",
+   "formatString": "Export failed: ${/data/save_error}",
+   "color": "#b42318",
+   "visible": {
+    "@path": "/state/SaveFailed"
+   }
+  },
+  {
+   "id": "dropped",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Late answers dropped so far: ${/data/dropped}"
+  }
+ ]
+}

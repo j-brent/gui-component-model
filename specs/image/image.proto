@@ -1,0 +1,82 @@
+// Types for the image-processing example (notation v0.2). The app never holds pixels: the
+// Files adapter decodes a file into a handle, the Worker turns a handle and a set of parameters
+// into a new handle. The record holds only handles, ids and parameters, so a step stays cheap
+// and a trace stays small.
+syntax = "proto3";
+package imageapp;
+
+message Empty {}
+
+enum Filter {
+  NONE      = 0;   // no filter chosen yet
+  BLUR      = 1;   // parameter: radius, 1 .. 10 px
+  SHARPEN   = 2;   // parameter: amount, 25 .. 200 %
+  THRESHOLD = 3;   // parameter: level, 16 .. 240 (of 255)
+}
+
+// The parameters of the filter. Each filter keeps its own value, so switching back and forth
+// does not lose a setting.
+message Params {
+  Filter filter = 1;
+  int32  radius = 2;
+  int32  amount = 3;
+  int32  level  = 4;
+}
+
+// An image the Files adapter has decoded. `handle` names the pixels, which stay in the adapter.
+message Picture {
+  int32  handle = 1;
+  string name   = 2;
+  int32  width  = 3;
+  int32  height = 4;
+}
+
+// The newest result the app accepted: the worker's handle and the parameters it was made with.
+message Result {
+  int32  handle = 1;
+  Params params = 2;
+}
+
+message ImageData {
+  Picture source    = 1;   // the open image (unset while none is open)
+  Params  params    = 2;   // what the controls show
+  int32   latest    = 3;   // id of the newest request: only its result is accepted ("latest wins")
+  int32   progress  = 4;   // percent done of the newest request
+  Result  result    = 5;   // the after image (unset until a result is accepted)
+  int32   dropped   = 6;   // stale results and failures dropped so far
+  string  error     = 7;   // why opening the file or the newest job failed
+  string  save_error = 8;  // why the last export failed
+  string  saved_as  = 9;   // the name of the last export
+}
+
+// Event payloads from the view.
+message Choose { Filter filter = 1; }
+
+// The Files port.
+message Failure { string reason = 1; }
+message Save    { int32 handle = 1; }
+message Saved   { string name = 1; }
+
+// The Worker port. Every request carries an id; every answer names the request it answers.
+message Job      { int32 id = 1; int32 source = 2; Params params = 3; }
+message JobRef   { int32 id = 1; }
+message Progress { int32 id = 1; int32 percent = 2; }
+message Rendered { int32 id = 1; int32 handle = 2; }
+message JobFailed { int32 id = 1; string reason = 2; }
+
+// The view's projection (derived, never stored): the value of the chosen filter's parameter,
+// and the same for the parameters the after image was made with. Numbers only: the names and
+// units are the view's.
+message Panel {
+  int32 value       = 1;
+  int32 after_value = 2;
+}
+
+// The simulator (sim.yaml): its record.
+message SimData {
+  int32 next_handle = 1;      // the handle the next decoded image or result gets
+  repeated Job queue = 2;     // jobs waiting; the first one is being worked on
+  int32 step = 3;             // quarter steps done on the first job
+  int32 done = 4;             // jobs finished
+  int32 saves = 5;            // exports written
+}

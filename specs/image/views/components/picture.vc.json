@@ -1,0 +1,20 @@
+{
+ "name": "Picture",
+ "description": "A stand-in for an image: a framed box of fixed size that names the image's handle instead of drawing its pixels. The pixels stay with the adapter that owns the handle; the fill hints at what was done to them.",
+ "inputs": {
+  "title": {"type": "string"},
+  "handle": {"type": "number", "description": "the adapter's handle for the pixels; 0 or unset when there is none"},
+  "note": {"type": "string", "description": "one line under the handle"},
+  "fill": {"type": "colour"},
+  "ink": {"type": "colour", "description": "the colour of the text, readable on the fill"}
+ },
+ "events": [],
+ "root": "frame",
+ "components": [
+  {"id": "frame", "component": "Box", "border": "#3a2a42", "radius": 6, "width": 220, "height": 140,
+   "fill": {"@input": "fill"}, "children": ["title", "handle", "note"]},
+  {"id": "title", "component": "Text", "variant": "h3", "text": {"@input": "title"}, "color": {"@input": "ink"}},
+  {"id": "handle", "component": "Text", "formatString": "pixels: handle #${@handle}", "color": {"@input": "ink"}},
+  {"id": "note", "component": "Text", "variant": "caption", "text": {"@input": "note"}, "color": {"@input": "ink"}}
+ ]
+}

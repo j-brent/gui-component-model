@@ -1,0 +1,254 @@
+{
+ "$comment": "The simulation panel of the image app: the file dialog, the disk and the worker. Not part of the app.",
+ "component": "ImageSim",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "dialogClosed",
+    "dialogAsking",
+    "picks",
+    "worker",
+    "failRow",
+    "diskRow",
+    "saves"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Simulated files and worker"
+  },
+  {
+   "id": "dialogClosed",
+   "component": "Text",
+   "variant": "caption",
+   "text": "No file dialog is open.",
+   "visible": {
+    "@path": "/state/Closed"
+   }
+  },
+  {
+   "id": "dialogAsking",
+   "component": "Text",
+   "text": "The app asks for a file:",
+   "visible": {
+    "@path": "/state/Asking"
+   }
+  },
+  {
+   "id": "picks",
+   "component": "Row",
+   "children": [
+    "pickPhoto",
+    "pickBroken",
+    "cancelPick"
+   ],
+   "visible": {
+    "@path": "/state/Asking"
+   }
+  },
+  {
+   "id": "pickPhoto",
+   "component": "Button",
+   "child": "pickPhotoLabel",
+   "variant": "primary",
+   "action": {
+    "event": {
+     "name": "PickPhoto"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/PickPhoto"
+    }
+   ]
+  },
+  {
+   "id": "pickPhotoLabel",
+   "component": "Text",
+   "text": "photo.jpg"
+  },
+  {
+   "id": "pickBroken",
+   "component": "Button",
+   "child": "pickBrokenLabel",
+   "action": {
+    "event": {
+     "name": "PickBroken"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/PickBroken"
+    }
+   ]
+  },
+  {
+   "id": "pickBrokenLabel",
+   "component": "Text",
+   "text": "broken.jpg"
+  },
+  {
+   "id": "cancelPick",
+   "component": "Button",
+   "child": "cancelPickLabel",
+   "action": {
+    "event": {
+     "name": "CancelPick"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/CancelPick"
+    }
+   ]
+  },
+  {
+   "id": "cancelPickLabel",
+   "component": "Text",
+   "text": "Cancel"
+  },
+  {
+   "id": "worker",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "workerIdle",
+    "workerBusy",
+    "jobsDone"
+   ]
+  },
+  {
+   "id": "workerIdle",
+   "component": "Text",
+   "variant": "caption",
+   "text": "The worker is idle.",
+   "visible": {
+    "@path": "/state/Idle"
+   }
+  },
+  {
+   "id": "workerBusy",
+   "component": "Text",
+   "formatString": "The worker is busy: ${/data/step} of 4 quarters done.",
+   "visible": {
+    "@path": "/state/Working"
+   }
+  },
+  {
+   "id": "jobsDone",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Jobs finished: ${/data/done}"
+  },
+  {
+   "id": "failRow",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "failNext",
+    "failing"
+   ]
+  },
+  {
+   "id": "failNext",
+   "component": "Button",
+   "child": "failNextLabel",
+   "action": {
+    "event": {
+     "name": "FailNext"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/FailNext"
+    }
+   ]
+  },
+  {
+   "id": "failNextLabel",
+   "component": "Text",
+   "text": "Fail the next job"
+  },
+  {
+   "id": "failing",
+   "component": "Text",
+   "variant": "caption",
+   "text": "the next job will fail",
+   "visible": {
+    "@path": "/state/Failing"
+   }
+  },
+  {
+   "id": "diskRow",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "fillDisk",
+    "freeDisk",
+    "full"
+   ]
+  },
+  {
+   "id": "fillDisk",
+   "component": "Button",
+   "child": "fillDiskLabel",
+   "action": {
+    "event": {
+     "name": "FillDisk"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/FillDisk"
+    }
+   ]
+  },
+  {
+   "id": "fillDiskLabel",
+   "component": "Text",
+   "text": "Fill the disk"
+  },
+  {
+   "id": "freeDisk",
+   "component": "Button",
+   "child": "freeDiskLabel",
+   "action": {
+    "event": {
+     "name": "FreeDisk"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/FreeDisk"
+    }
+   ]
+  },
+  {
+   "id": "freeDiskLabel",
+   "component": "Text",
+   "text": "Free space"
+  },
+  {
+   "id": "full",
+   "component": "Text",
+   "variant": "caption",
+   "text": "the disk is full",
+   "visible": {
+    "@path": "/state/Full"
+   }
+  },
+  {
+   "id": "saves",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Exports written: ${/data/saves}"
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+[
+ {
+  "objectName": "open",
+  "event": "Open",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "openAgain",
+  "event": "Open",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "close",
+  "event": "Close",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "blur",
+  "event": "Choose",
+  "context": {
+   "filter": "BLUR"
+  },
+  "target": null
+ },
+ {
+  "objectName": "sharpen",
+  "event": "Choose",
+  "context": {
+   "filter": "SHARPEN"
+  },
+  "target": null
+ },
+ {
+  "objectName": "threshold",
+  "event": "Choose",
+  "context": {
+   "filter": "THRESHOLD"
+  },
+  "target": null
+ },
+ {
+  "objectName": "less",
+  "event": "Less",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "more",
+  "event": "More",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "cancel",
+  "event": "Cancel",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "retryCancelled",
+  "event": "Retry",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "retryFailed",
+  "event": "Retry",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sideBySide",
+  "event": "SideBySide",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "single",
+  "event": "Single",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "hold",
+  "event": "HoldBefore",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "hold",
+  "event": "LetGo",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "exportButton",
+  "event": "Export",
+  "context": {},
+  "target": null
+ }
+]

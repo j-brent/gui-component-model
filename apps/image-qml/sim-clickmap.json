@@ -1,0 +1,38 @@
+[
+ {
+  "objectName": "sim.pickPhoto",
+  "event": "PickPhoto",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.pickBroken",
+  "event": "PickBroken",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.cancelPick",
+  "event": "CancelPick",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.failNext",
+  "event": "FailNext",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.fillDisk",
+  "event": "FillDisk",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "sim.freeDisk",
+  "event": "FreeDisk",
+  "context": {},
+  "target": null
+ }
+]

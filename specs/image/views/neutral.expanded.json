@@ -551,8 +551,8 @@
    "component": "Box",
    "border": "#3a2a42",
    "radius": 6,
-   "width": 220,
-   "height": 140,
+   "width": 180,
+   "height": 120,
    "fill": "#8aa4c8",
    "children": [
     "bothBefore_title",
@@ -587,8 +587,8 @@
    "component": "Box",
    "border": "#3a2a42",
    "radius": 6,
-   "width": 220,
-   "height": 140,
+   "width": 180,
+   "height": 120,
    "fill": {
     "@path": "/data/result/params/filter",
     "map": {
@@ -668,8 +668,8 @@
    "component": "Box",
    "border": "#3a2a42",
    "radius": 6,
-   "width": 220,
-   "height": 140,
+   "width": 180,
+   "height": 120,
    "fill": "#8aa4c8",
    "children": [
     "singleBefore_title",
@@ -714,8 +714,8 @@
    "component": "Box",
    "border": "#3a2a42",
    "radius": 6,
-   "width": 220,
-   "height": 140,
+   "width": 180,
+   "height": 120,
    "fill": {
     "@path": "/data/result/params/filter",
     "map": {

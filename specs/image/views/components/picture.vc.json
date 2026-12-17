@@ -11,7 +11,7 @@
  "events": [],
  "root": "frame",
  "components": [
-  {"id": "frame", "component": "Box", "border": "#3a2a42", "radius": 6, "width": 220, "height": 140,
+  {"id": "frame", "component": "Box", "border": "#3a2a42", "radius": 6, "width": 180, "height": 120,
    "fill": {"@input": "fill"}, "children": ["title", "handle", "note"]},
   {"id": "title", "component": "Text", "variant": "h3", "text": {"@input": "title"}, "color": {"@input": "ink"}},
   {"id": "handle", "component": "Text", "formatString": "pixels: handle #${@handle}", "color": {"@input": "ink"}},

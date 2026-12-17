@@ -66,6 +66,6 @@
 
 # Next steps
 
-1. Cross-check the watch against watch-me's own conformance walk (`tools/verify.py`, 68 runs), and review the watch decisions (chapter *The watch*).
+1. Review the watch decisions (chapter *The watch*). The cross-check with watch-me's own walk is done: 67 of 68 runs agree, the 68th is the Fig. 32 switch.
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

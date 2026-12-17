@@ -78,9 +78,10 @@
 4. **A `gen-cpp` fix**: CEL values are copied, so `list.filter(…)[0].field` no longer reads a dead temporary.
 5. **The drawing app** (rectangles and ellipses, select, move, z-order, undo and redo) on all three targets, with a new built-in view component, **`Canvas`**: positioned shapes and the pointer as events (chapter *The drawing app*).
 6. **The mail client** (chapter *The mail client*) on all three targets, with a simulated server and network: in-flight states, latest wins, an outbox, failure and retry, a lost line. CEL `+` on strings in the C++ and Rust translators.
+7. **A platformer** (chapter *A platformer*): continuous time as a 50 ms clock region whose action is the physics, player modes as states, enemies as Replicate, all arithmetic in integer sub-pixels. It runs on all three targets; steps per second are measured in the chapter.
+8. **`Stage`**, a new built-in view component: an area whose children are placed at their own `x`, `y`.
 
 # Next steps
 
-1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*).
-2. The remaining programs as specs on all targets: platformer.
-3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
+1. Review the watch decisions (chapter *The watch*) and the Replicate decisions (chapter *Replicate: kitchen timers*), and the decisions of the five new programs (editor, drawing, image, mail, platformer).
+2. A mapping of notation v0 to SCXML, listing what SCXML cannot express.

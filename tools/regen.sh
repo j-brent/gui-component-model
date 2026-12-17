@@ -2,7 +2,7 @@
 # Regenerate every generated file from the specs: view contracts, expanded views and all apps.
 # Run from the repository root: sh tools/regen.sh
 set -e
-for s in mastermind/mastermind hmi/hmi hmi/sim blackjack/blackjack watch/watch watch/sim kitchen/kitchen kitchen/timer image/image image/sim editor/editor editor/sim drawing/drawing mail/mail mail/sim; do
+for s in mastermind/mastermind hmi/hmi hmi/sim blackjack/blackjack watch/watch watch/sim kitchen/kitchen kitchen/timer image/image image/sim editor/editor editor/sim drawing/drawing mail/mail mail/sim platformer/platformer platformer/enemy; do
     python3 -m rcm contract specs/$s.yaml
 done
 python3 -m rcm expand specs/mastermind/mastermind.yaml neutral specs/mastermind/views/neutral.expanded.json
@@ -11,8 +11,9 @@ python3 -m rcm expand specs/watch/watch.yaml neutral specs/watch/views/neutral.e
 python3 -m rcm expand specs/kitchen/kitchen.yaml neutral specs/kitchen/views/neutral.expanded.json
 python3 -m rcm expand specs/drawing/drawing.yaml neutral specs/drawing/views/neutral.expanded.json
 python3 -m rcm expand specs/mail/mail.yaml neutral specs/mail/views/neutral.expanded.json
+python3 -m rcm expand specs/platformer/platformer.yaml neutral specs/platformer/views/neutral.expanded.json
 python3 -m rcm expand specs/image/image.yaml neutral specs/image/views/neutral.expanded.json
-for app in mastermind blackjack kitchen drawing; do
+for app in mastermind blackjack kitchen drawing platformer; do
     python3 -m rcm gen-qml  specs/$app/$app.yaml neutral apps/$app-qml
     python3 -m rcm gen-cpp  specs/$app/$app.yaml neutral apps/$app-cpp
     python3 -m rcm gen-egui specs/$app/$app.yaml neutral apps/$app-egui

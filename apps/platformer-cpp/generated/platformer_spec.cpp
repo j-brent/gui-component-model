@@ -10,15 +10,15 @@ namespace platformer::fn {
 void newGame(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = int64_t(d.level().spawn().x());
-    const auto& v2 = int64_t(d.level().spawn().y());
-    const auto& v3 = int64_t(0);
-    const auto& v4 = int64_t(0);
-    const auto& v5 = d.level().coins();
-    const auto& v6 = d.level().enemies();
-    const auto& v7 = int64_t(0);
-    const auto& v8 = int64_t(0);
-    const auto& v9 = int64_t(3);
+    const auto v1 = int64_t(d.level().spawn().x());
+    const auto v2 = int64_t(d.level().spawn().y());
+    const auto v3 = int64_t(0);
+    const auto v4 = int64_t(0);
+    const auto v5 = d.level().coins();
+    const auto v6 = d.level().enemies();
+    const auto v7 = int64_t(0);
+    const auto v8 = int64_t(0);
+    const auto v9 = int64_t(3);
     out.set_x(v1);
     out.set_y(v2);
     out.set_vx(v3);
@@ -32,10 +32,10 @@ void newGame(rcm::Msg& out_, const rcm::Ctx& c_) {
 void respawn(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = int64_t(d.level().spawn().x());
-    const auto& v2 = int64_t(d.level().spawn().y());
-    const auto& v3 = int64_t(0);
-    const auto& v4 = int64_t(0);
+    const auto v1 = int64_t(d.level().spawn().x());
+    const auto v2 = int64_t(d.level().spawn().y());
+    const auto v3 = int64_t(0);
+    const auto v4 = int64_t(0);
     out.set_x(v1);
     out.set_y(v2);
     out.set_vx(v3);
@@ -44,7 +44,7 @@ void respawn(rcm::Msg& out_, const rcm::Ctx& c_) {
 void loseLife(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = (int64_t(d.lives()) - int64_t(1));
+    const auto v1 = (int64_t(d.lives()) - int64_t(1));
     out.set_lives(v1);
 }
 bool outOfLives(const rcm::Ctx& c_) {
@@ -53,22 +53,22 @@ bool outOfLives(const rcm::Ctx& c_) {
 }
 void holdLeft(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
-    const auto& v1 = true;
+    const auto v1 = true;
     out.set_left(v1);
 }
 void dropLeft(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
-    const auto& v1 = false;
+    const auto v1 = false;
     out.set_left(v1);
 }
 void holdRight(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
-    const auto& v1 = true;
+    const auto v1 = true;
     out.set_right(v1);
 }
 void dropRight(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
-    const auto& v1 = false;
+    const auto v1 = false;
     out.set_right(v1);
 }
 bool moving(const rcm::Ctx& c_) {
@@ -77,13 +77,13 @@ bool moving(const rcm::Ctx& c_) {
 }
 void jump(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
-    const auto& v1 = int64_t(-100);
+    const auto v1 = int64_t(-100);
     out.set_vy(v1);
 }
 void cutJump(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = ((int64_t(d.vy()) < int64_t(-40)) ? int64_t(-40) : int64_t(d.vy()));
+    const auto v1 = ((int64_t(d.vy()) < int64_t(-40)) ? int64_t(-40) : int64_t(d.vy()));
     out.set_vy(v1);
 }
 bool rising(const rcm::Ctx& c_) {
@@ -93,46 +93,46 @@ bool rising(const rcm::Ctx& c_) {
 void steer(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = ((d.right() ? int64_t(30) : int64_t(0)) - (d.left() ? int64_t(30) : int64_t(0)));
+    const auto v1 = ((d.right() ? int64_t(30) : int64_t(0)) - (d.left() ? int64_t(30) : int64_t(0)));
     out.set_vx(v1);
 }
 void walk(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = (((int64_t(d.x()) + int64_t(d.vx())) < int64_t(0)) ? int64_t(0) : (((int64_t(d.x()) + int64_t(d.vx())) > int64_t(3880)) ? int64_t(3880) : (int64_t(d.x()) + int64_t(d.vx()))));
+    const auto v1 = (((int64_t(d.x()) + int64_t(d.vx())) < int64_t(0)) ? int64_t(0) : (((int64_t(d.x()) + int64_t(d.vx())) > int64_t(3880)) ? int64_t(3880) : (int64_t(d.x()) + int64_t(d.vx()))));
     out.set_x(v1);
 }
 void fall(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = (((int64_t(d.vy()) + int64_t(8)) > int64_t(100)) ? int64_t(100) : (int64_t(d.vy()) + int64_t(8)));
+    const auto v1 = (((int64_t(d.vy()) + int64_t(8)) > int64_t(100)) ? int64_t(100) : (int64_t(d.vy()) + int64_t(8)));
     out.set_vy(v1);
 }
 void land(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
     if ([&] { bool acc2 = false; for (const auto& x1 : d.level().platforms()) { if (!((!acc2))) break; acc2 = (acc2 || ((((int64_t(d.vy()) >= int64_t(0)) && ((int64_t(d.x()) + int64_t(120)) > int64_t(x1.x()))) && (int64_t(d.x()) < (int64_t(x1.x()) + int64_t(x1.w())))) && (((int64_t(d.y()) + int64_t(160)) <= int64_t(x1.y())) && (((int64_t(d.y()) + int64_t(160)) + int64_t(d.vy())) >= int64_t(x1.y()))))); } return acc2; }()) {
-        const auto& v5 = (int64_t(rcm::at([&] { std::vector<::platformer::Rect> acc4; for (const auto& x3 : d.level().platforms()) { if (((((int64_t(d.vy()) >= int64_t(0)) && ((int64_t(d.x()) + int64_t(120)) > int64_t(x3.x()))) && (int64_t(d.x()) < (int64_t(x3.x()) + int64_t(x3.w())))) && (((int64_t(d.y()) + int64_t(160)) <= int64_t(x3.y())) && (((int64_t(d.y()) + int64_t(160)) + int64_t(d.vy())) >= int64_t(x3.y()))))) acc4.push_back(x3); } return acc4; }(), int64_t(0)).y()) - int64_t(160));
-        const auto& v6 = int64_t(0);
+        const auto v5 = (int64_t(rcm::at([&] { std::vector<::platformer::Rect> acc4; for (const auto& x3 : d.level().platforms()) { if (((((int64_t(d.vy()) >= int64_t(0)) && ((int64_t(d.x()) + int64_t(120)) > int64_t(x3.x()))) && (int64_t(d.x()) < (int64_t(x3.x()) + int64_t(x3.w())))) && (((int64_t(d.y()) + int64_t(160)) <= int64_t(x3.y())) && (((int64_t(d.y()) + int64_t(160)) + int64_t(d.vy())) >= int64_t(x3.y()))))) acc4.push_back(x3); } return acc4; }(), int64_t(0)).y()) - int64_t(160));
+        const auto v6 = int64_t(0);
         out.set_y(v5);
         out.set_vy(v6);
     } else {
-        const auto& v7 = (int64_t(d.y()) + int64_t(d.vy()));
+        const auto v7 = (int64_t(d.y()) + int64_t(d.vy()));
         out.set_y(v7);
     }
 }
 void patrol(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v10 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { acc2.push_back((x1.squashed() ? x1 : [&] { ::platformer::EnemyItem m3; const auto& v4 = x1.id(); const auto& v5 = (int64_t(x1.x()) + int64_t(x1.vx())); const auto& v6 = int64_t(x1.y()); const auto& v7 = ((((int64_t(x1.x()) + int64_t(x1.vx())) <= int64_t(x1.lo())) || ((int64_t(x1.x()) + int64_t(x1.vx())) >= int64_t(x1.hi()))) ? (int64_t(0) - int64_t(x1.vx())) : int64_t(x1.vx())); const auto& v8 = int64_t(x1.lo()); const auto& v9 = int64_t(x1.hi()); m3.set_id(v4); m3.set_x(v5); m3.set_y(v6); m3.set_vx(v7); m3.set_lo(v8); m3.set_hi(v9); return m3; }())); } return acc2; }();
+    const auto v10 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { acc2.push_back((x1.squashed() ? x1 : [&] { ::platformer::EnemyItem m3; const auto v4 = x1.id(); const auto v5 = (int64_t(x1.x()) + int64_t(x1.vx())); const auto v6 = int64_t(x1.y()); const auto v7 = ((((int64_t(x1.x()) + int64_t(x1.vx())) <= int64_t(x1.lo())) || ((int64_t(x1.x()) + int64_t(x1.vx())) >= int64_t(x1.hi()))) ? (int64_t(0) - int64_t(x1.vx())) : int64_t(x1.vx())); const auto v8 = int64_t(x1.lo()); const auto v9 = int64_t(x1.hi()); m3.set_id(v4); m3.set_x(v5); m3.set_y(v6); m3.set_vx(v7); m3.set_lo(v8); m3.set_hi(v9); return m3; }())); } return acc2; }();
     out.clear_enemies();
     for (const auto& x : v10) *out.add_enemies() = x;
 }
 void collect(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v3 = [&] { std::vector<::platformer::Spot> acc2; for (const auto& x1 : d.coins()) { if ((!(((int64_t(d.x()) < (int64_t(x1.x()) + int64_t(80))) && (int64_t(x1.x()) < (int64_t(d.x()) + int64_t(120)))) && ((int64_t(d.y()) < (int64_t(x1.y()) + int64_t(80))) && (int64_t(x1.y()) < (int64_t(d.y()) + int64_t(160))))))) acc2.push_back(x1); } return acc2; }();
-    const auto& v6 = (int64_t(d.collected()) + int64_t(([&] { std::vector<::platformer::Spot> acc5; for (const auto& x4 : d.coins()) { if ((((int64_t(d.x()) < (int64_t(x4.x()) + int64_t(80))) && (int64_t(x4.x()) < (int64_t(d.x()) + int64_t(120)))) && ((int64_t(d.y()) < (int64_t(x4.y()) + int64_t(80))) && (int64_t(x4.y()) < (int64_t(d.y()) + int64_t(160)))))) acc5.push_back(x4); } return acc5; }()).size()));
+    const auto v3 = [&] { std::vector<::platformer::Spot> acc2; for (const auto& x1 : d.coins()) { if ((!(((int64_t(d.x()) < (int64_t(x1.x()) + int64_t(80))) && (int64_t(x1.x()) < (int64_t(d.x()) + int64_t(120)))) && ((int64_t(d.y()) < (int64_t(x1.y()) + int64_t(80))) && (int64_t(x1.y()) < (int64_t(d.y()) + int64_t(160))))))) acc2.push_back(x1); } return acc2; }();
+    const auto v6 = (int64_t(d.collected()) + int64_t(([&] { std::vector<::platformer::Spot> acc5; for (const auto& x4 : d.coins()) { if ((((int64_t(d.x()) < (int64_t(x4.x()) + int64_t(80))) && (int64_t(x4.x()) < (int64_t(d.x()) + int64_t(120)))) && ((int64_t(d.y()) < (int64_t(x4.y()) + int64_t(80))) && (int64_t(x4.y()) < (int64_t(d.y()) + int64_t(160)))))) acc5.push_back(x4); } return acc5; }()).size()));
     out.clear_coins();
     for (const auto& x : v3) *out.add_coins() = x;
     out.set_collected(v6);
@@ -152,9 +152,9 @@ std::string stomped(const rcm::Ctx& c_) {
 void stomp(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v10 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { acc2.push_back(((x1.id() == rcm::at([&] { std::vector<::platformer::EnemyItem> acc4; for (const auto& x3 : d.enemies()) { if (((((!x3.squashed()) && (int64_t(d.vy()) > int64_t(0))) && (((int64_t(d.y()) + int64_t(160)) <= (int64_t(x3.y()) + int64_t(100))) && (int64_t(d.x()) < (int64_t(x3.x()) + int64_t(140))))) && (((int64_t(x3.x()) < (int64_t(d.x()) + int64_t(120))) && (int64_t(d.y()) < (int64_t(x3.y()) + int64_t(140)))) && (int64_t(x3.y()) < (int64_t(d.y()) + int64_t(160)))))) acc4.push_back(x3); } return acc4; }(), int64_t(0)).id()) ? [&] { ::platformer::EnemyItem m5; const auto& v6 = x1.id(); const auto& v7 = int64_t(x1.x()); const auto& v8 = int64_t(x1.y()); const auto& v9 = true; m5.set_id(v6); m5.set_x(v7); m5.set_y(v8); m5.set_squashed(v9); return m5; }() : x1)); } return acc2; }();
-    const auto& v11 = int64_t(-60);
-    const auto& v12 = (int64_t(d.score()) + int64_t(100));
+    const auto v10 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { acc2.push_back(((x1.id() == rcm::at([&] { std::vector<::platformer::EnemyItem> acc4; for (const auto& x3 : d.enemies()) { if (((((!x3.squashed()) && (int64_t(d.vy()) > int64_t(0))) && (((int64_t(d.y()) + int64_t(160)) <= (int64_t(x3.y()) + int64_t(100))) && (int64_t(d.x()) < (int64_t(x3.x()) + int64_t(140))))) && (((int64_t(x3.x()) < (int64_t(d.x()) + int64_t(120))) && (int64_t(d.y()) < (int64_t(x3.y()) + int64_t(140)))) && (int64_t(x3.y()) < (int64_t(d.y()) + int64_t(160)))))) acc4.push_back(x3); } return acc4; }(), int64_t(0)).id()) ? [&] { ::platformer::EnemyItem m5; const auto v6 = x1.id(); const auto v7 = int64_t(x1.x()); const auto v8 = int64_t(x1.y()); const auto v9 = true; m5.set_id(v6); m5.set_x(v7); m5.set_y(v8); m5.set_squashed(v9); return m5; }() : x1)); } return acc2; }();
+    const auto v11 = int64_t(-60);
+    const auto v12 = (int64_t(d.score()) + int64_t(100));
     out.clear_enemies();
     for (const auto& x : v10) *out.add_enemies() = x;
     out.set_vy(v11);
@@ -176,16 +176,16 @@ void removeEnemy(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::platformer::Data&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
     [[maybe_unused]] const std::string& key = c_.key;
-    const auto& v3 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { if ((x1.id() != c_.key)) acc2.push_back(x1); } return acc2; }();
+    const auto v3 = [&] { std::vector<::platformer::EnemyItem> acc2; for (const auto& x1 : d.enemies()) { if ((x1.id() != c_.key)) acc2.push_back(x1); } return acc2; }();
     out.clear_enemies();
     for (const auto& x : v3) *out.add_enemies() = x;
 }
 QJsonObject enemyProps(const rcm::Ctx& c_) {
     ::platformer::EnemyProps out;
     [[maybe_unused]] const auto& item = rcm::as<::platformer::EnemyItem>(c_.item);
-    const auto& v1 = rcm::div(int64_t(item.x()), int64_t(10));
-    const auto& v2 = (item.squashed() ? (rcm::div(int64_t(item.y()), int64_t(10)) + int64_t(9)) : rcm::div(int64_t(item.y()), int64_t(10)));
-    const auto& v3 = (item.squashed() ? int64_t(5) : int64_t(14));
+    const auto v1 = rcm::div(int64_t(item.x()), int64_t(10));
+    const auto v2 = (item.squashed() ? (rcm::div(int64_t(item.y()), int64_t(10)) + int64_t(9)) : rcm::div(int64_t(item.y()), int64_t(10)));
+    const auto v3 = (item.squashed() ? int64_t(5) : int64_t(14));
     out.set_x(v1);
     out.set_y(v2);
     out.set_h(v3);
@@ -194,11 +194,11 @@ QJsonObject enemyProps(const rcm::Ctx& c_) {
 QJsonObject sceneOf(const rcm::Ctx& c_) {
     ::platformer::Scene out;
     [[maybe_unused]] const auto& d = rcm::as<::platformer::Data>(c_.d);
-    const auto& v1 = rcm::div(int64_t(d.x()), int64_t(10));
-    const auto& v2 = rcm::div(int64_t(d.y()), int64_t(10));
-    const auto& v3 = rcm::div(int64_t(d.level().flag()), int64_t(10));
-    const auto& v9 = [&] { std::vector<::platformer::Spot> acc5; for (const auto& x4 : d.coins()) { acc5.push_back([&] { ::platformer::Spot m6; const auto& v7 = rcm::div(int64_t(x4.x()), int64_t(10)); const auto& v8 = rcm::div(int64_t(x4.y()), int64_t(10)); m6.set_x(v7); m6.set_y(v8); return m6; }()); } return acc5; }();
-    const auto& v17 = [&] { std::vector<::platformer::Rect> acc11; for (const auto& x10 : d.level().platforms()) { acc11.push_back([&] { ::platformer::Rect m12; const auto& v13 = rcm::div(int64_t(x10.x()), int64_t(10)); const auto& v14 = rcm::div(int64_t(x10.y()), int64_t(10)); const auto& v15 = rcm::div(int64_t(x10.w()), int64_t(10)); const auto& v16 = rcm::div(int64_t(x10.h()), int64_t(10)); m12.set_x(v13); m12.set_y(v14); m12.set_w(v15); m12.set_h(v16); return m12; }()); } return acc11; }();
+    const auto v1 = rcm::div(int64_t(d.x()), int64_t(10));
+    const auto v2 = rcm::div(int64_t(d.y()), int64_t(10));
+    const auto v3 = rcm::div(int64_t(d.level().flag()), int64_t(10));
+    const auto v9 = [&] { std::vector<::platformer::Spot> acc5; for (const auto& x4 : d.coins()) { acc5.push_back([&] { ::platformer::Spot m6; const auto v7 = rcm::div(int64_t(x4.x()), int64_t(10)); const auto v8 = rcm::div(int64_t(x4.y()), int64_t(10)); m6.set_x(v7); m6.set_y(v8); return m6; }()); } return acc5; }();
+    const auto v17 = [&] { std::vector<::platformer::Rect> acc11; for (const auto& x10 : d.level().platforms()) { acc11.push_back([&] { ::platformer::Rect m12; const auto v13 = rcm::div(int64_t(x10.x()), int64_t(10)); const auto v14 = rcm::div(int64_t(x10.y()), int64_t(10)); const auto v15 = rcm::div(int64_t(x10.w()), int64_t(10)); const auto v16 = rcm::div(int64_t(x10.h()), int64_t(10)); m12.set_x(v13); m12.set_y(v14); m12.set_w(v15); m12.set_h(v16); return m12; }()); } return acc11; }();
     out.set_px(v1);
     out.set_py(v2);
     out.set_flag(v3);

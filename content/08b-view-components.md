@@ -39,6 +39,7 @@ Our additions to A2UI, each marked as ours in the files:
 | `gap` on `Row` | The space between its children, in pixels |
 | `TextField` | A text input drawn by the toolkit (A2UI has one of that name). It shows `text` and sends its `action` on every change, with `{"@value": true}` in the context standing for the new text; `textFieldType: "longText"` is multi-line (the text editor) |
 | `Canvas` | Positioned rectangles and ellipses from a list (bindings read from each item), and the pointer as `press`, `move` (while down) and `release` events with `{x, y}` (the drawing app) |
+| `Stage` | An area of fixed size whose children are placed at their own `x`, `y`; a List in it is a layer, an Embed in it lets each child view place itself (the platformer) |
 | `${path:02}` | In a `formatString`: the value padded with zeros to two digits |
 
 **Layout** uses Row and Column with `justify`, `align` and `weight`, which is a subset of CSS flexbox. Targets without flexbox can use an existing engine: **Yoga**, a C++ flexbox engine, or **Taffy**, a Rust engine for flexbox and CSS grid. [[src:yoga]] [[src:taffy]]

@@ -1,0 +1,117 @@
+# Nested from flatwatch.yaml by `python3 -m rcm nest` (content/16-flat-to-nested.md).
+#   G1 = {Date, UpdateSec, UpdateMin, UpdateHr}: C4 1 any-of-in guard; saves 3
+#       after not moved (L4): UpdateSec -> UpdateMin moves inside the group, so the leaves' after runs again where the group's would not
+#   G2 = {UpdateSec, UpdateMin, UpdateHr}: C1 1 branch on b; saves 2
+#       after not moved (L4): UpdateSec -> UpdateMin moves inside the group, so the leaves' after runs again where the group's would not
+#   G3 = {Alarm1Off, Alarm1On}: C1 1 branch on a; C1 1 branch on c; saves 2
+#       after not moved (L4): Alarm1Off -> Alarm1On moves inside the group, so the leaves' after runs again where the group's would not
+#   G4 = {Update1Hr, Update1Min}: C1 1 branch on b; saves 1
+#       after not moved (L4): Update1Hr -> Update1Min moves inside the group, so the leaves' after runs again where the group's would not
+#   G5 = {ChimeOff, ChimeOn}: C1 1 branch on a; saves 1
+#       after not moved (L4): ChimeOff -> ChimeOn moves inside the group, so the leaves' after runs again where the group's would not
+#   rejected {Time,Date} (would save 1): it crosses {Date,UpdateSec,UpdateMin,UpdateHr}
+#   unique: no, a choice was made (see rejected)
+#   branches, entry/exit actions and timers: 41 flat, 35 nested
+#   to rename or change the groups, pass them back: --group G1=Date,UpdateSec,UpdateMin,UpdateHr --group G2=UpdateSec,UpdateMin,UpdateHr --group G3=Alarm1Off,Alarm1On --group G4=Update1Hr,Update1Min --group G5=ChimeOff,ChimeOn
+# The display cycle of Harel's watch (specs/watch/watch.yaml) written flat: one exclusive root, eleven
+# leaves, no parallel regions, no history. Every leaf but Time returns to Time after 2 minutes, with
+# its own timer. Input for `python3 -m rcm nest` (content/16-flat-to-nested.md, tests/test_rules.py).
+component: FlatWatch
+data:
+  sec: {type: int, init: 0}
+  min: {type: int, init: 0}
+  hr: {type: int, init: 12}
+  t1h: {type: int, init: 12}
+  t1m: {type: int, init: 0}
+  glows: {type: int, init: 0}
+  idle: {type: int, init: 0}
+events: {a: {}, b: {}, c: {}, d: {}, light: {}, tick: {}}
+functions:
+  incSec: "sec := 0"
+  incMin: "min += 1 mod 60"
+  incHr: "hr += 1 mod 24"
+  incT1Hr: "t1h += 1 mod 24"
+  incT1Min: "t1m += 1 mod 60"
+  glow: "glows += 1"
+  countIdle: "idle += 1"
+implementation: {python: flatwatch.py}
+root:
+  initial: Time
+  on:
+    light: {if: {any: [{in: Time}, {in: Date}]}, do: glow}
+    tick: {if: {in: G1}, do: countIdle}
+  states:
+    Time:
+      on:
+        a: {to: G3}
+        d: {to: G1}
+        c: {to: G2}
+    G1:
+      initial: Date
+      states:
+        Date:
+          after: {ms: 120000, to: Time}
+          on:
+            d: {to: Time}
+        G2:
+          initial: UpdateSec
+          on:
+            b: {to: Time}
+          states:
+            UpdateSec:
+              after: {ms: 120000, to: Time}
+              on:
+                c: {to: UpdateMin}
+                d: {do: incSec}
+            UpdateMin:
+              after: {ms: 120000, to: Time}
+              on:
+                c: {to: UpdateHr}
+                d: {do: incMin}
+            UpdateHr:
+              after: {ms: 120000, to: Time}
+              on:
+                c: {to: Time}
+                d: {do: incHr}
+    G3:
+      initial: Alarm1Off
+      on:
+        a: {to: G5}
+        c: {to: G4}
+      states:
+        Alarm1Off:
+          after: {ms: 120000, to: Time}
+          on:
+            d: {to: Alarm1On}
+        Alarm1On:
+          after: {ms: 120000, to: Time}
+          on:
+            d: {to: Alarm1Off}
+    G4:
+      initial: Update1Hr
+      on:
+        b: {to: G3}
+      states:
+        Update1Hr:
+          after: {ms: 120000, to: Time}
+          on:
+            c: {to: Update1Min}
+            d: {do: incT1Hr}
+        Update1Min:
+          after: {ms: 120000, to: Time}
+          on:
+            c: {to: G3}
+            d: {do: incT1Min}
+    G5:
+      initial: ChimeOff
+      on:
+        a: {to: Time}
+      states:
+        ChimeOff:
+          after: {ms: 120000, to: Time}
+          on:
+            d: {to: ChimeOn}
+        ChimeOn:
+          after: {ms: 120000, to: Time}
+          on:
+            d: {to: ChimeOff}

@@ -1,0 +1,60 @@
+# The display cycle of Harel's watch (specs/watch/watch.yaml) written flat: one exclusive root, eleven
+# leaves, no parallel regions, no history. Every leaf but Time returns to Time after 2 minutes, with
+# its own timer. Input for `python3 -m rcm nest` (content/16-flat-to-nested.md, tests/test_rules.py).
+component: FlatWatch
+data:
+  sec: {type: int, init: 0}
+  min: {type: int, init: 0}
+  hr: {type: int, init: 12}
+  t1h: {type: int, init: 12}
+  t1m: {type: int, init: 0}
+  glows: {type: int, init: 0}
+  idle: {type: int, init: 0}
+events: {a: {}, b: {}, c: {}, d: {}, light: {}, tick: {}}
+functions:
+  incSec: "sec := 0"
+  incMin: "min += 1 mod 60"
+  incHr: "hr += 1 mod 24"
+  incT1Hr: "t1h += 1 mod 24"
+  incT1Min: "t1m += 1 mod 60"
+  glow: "glows += 1"
+  countIdle: "idle += 1"
+implementation: {python: flatwatch.py}
+root:
+  initial: Time
+  on:
+    light: {if: {any: [{in: Time}, {in: Date}]}, do: glow}                                  # only on the regular display
+    tick: {if: {any: [{in: Date}, {in: UpdateSec}, {in: UpdateMin}, {in: UpdateHr}]}, do: countIdle}
+  states:
+    Time:
+      on: {a: {to: Alarm1Off}, d: {to: Date}, c: {to: UpdateSec}}
+    Date:
+      after: {ms: 120000, to: Time}
+      on: {d: {to: Time}}
+    UpdateSec:
+      after: {ms: 120000, to: Time}
+      on: {c: {to: UpdateMin}, d: {do: incSec}, b: {to: Time}}
+    UpdateMin:
+      after: {ms: 120000, to: Time}
+      on: {c: {to: UpdateHr}, d: {do: incMin}, b: {to: Time}}
+    UpdateHr:
+      after: {ms: 120000, to: Time}
+      on: {c: {to: Time}, d: {do: incHr}, b: {to: Time}}
+    Alarm1Off:
+      after: {ms: 120000, to: Time}
+      on: {d: {to: Alarm1On}, a: {to: ChimeOff}, c: {to: Update1Hr}}
+    Alarm1On:
+      after: {ms: 120000, to: Time}
+      on: {d: {to: Alarm1Off}, a: {to: ChimeOff}, c: {to: Update1Hr}}
+    Update1Hr:
+      after: {ms: 120000, to: Time}
+      on: {c: {to: Update1Min}, d: {do: incT1Hr}, b: {to: Alarm1Off}}
+    Update1Min:
+      after: {ms: 120000, to: Time}
+      on: {c: {to: Alarm1Off}, d: {do: incT1Min}, b: {to: Alarm1Off}}
+    ChimeOff:
+      after: {ms: 120000, to: Time}
+      on: {d: {to: ChimeOn}, a: {to: Time}}
+    ChimeOn:
+      after: {ms: 120000, to: Time}
+      on: {d: {to: ChimeOff}, a: {to: Time}}

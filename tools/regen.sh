@@ -2,15 +2,16 @@
 # Regenerate every generated file from the specs: view contracts, expanded views and all apps.
 # Run from the repository root: sh tools/regen.sh
 set -e
-for s in mastermind/mastermind hmi/hmi hmi/sim blackjack/blackjack watch/watch watch/sim kitchen/kitchen kitchen/timer image/image image/sim editor/editor editor/sim; do
+for s in mastermind/mastermind hmi/hmi hmi/sim blackjack/blackjack watch/watch watch/sim kitchen/kitchen kitchen/timer image/image image/sim editor/editor editor/sim drawing/drawing; do
     python3 -m rcm contract specs/$s.yaml
 done
 python3 -m rcm expand specs/mastermind/mastermind.yaml neutral specs/mastermind/views/neutral.expanded.json
 python3 -m rcm expand specs/blackjack/blackjack.yaml neutral specs/blackjack/views/neutral.expanded.json
 python3 -m rcm expand specs/watch/watch.yaml neutral specs/watch/views/neutral.expanded.json
 python3 -m rcm expand specs/kitchen/kitchen.yaml neutral specs/kitchen/views/neutral.expanded.json
+python3 -m rcm expand specs/drawing/drawing.yaml neutral specs/drawing/views/neutral.expanded.json
 python3 -m rcm expand specs/image/image.yaml neutral specs/image/views/neutral.expanded.json
-for app in mastermind blackjack kitchen; do
+for app in mastermind blackjack kitchen drawing; do
     python3 -m rcm gen-qml  specs/$app/$app.yaml neutral apps/$app-qml
     python3 -m rcm gen-cpp  specs/$app/$app.yaml neutral apps/$app-cpp
     python3 -m rcm gen-egui specs/$app/$app.yaml neutral apps/$app-egui

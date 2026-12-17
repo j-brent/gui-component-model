@@ -38,6 +38,7 @@ Our additions to A2UI, each marked as ours in the files:
 | `release`, `key` on `Button` | A button that is held: `action` is sent when it is pressed and `release` when it is let go; `key` is a keyboard key that holds it too (the watch) |
 | `gap` on `Row` | The space between its children, in pixels |
 | `TextField` | A text input drawn by the toolkit (A2UI has one of that name). It shows `text` and sends its `action` on every change, with `{"@value": true}` in the context standing for the new text; `textFieldType: "longText"` is multi-line (the text editor) |
+| `Canvas` | Positioned rectangles and ellipses from a list (bindings read from each item), and the pointer as `press`, `move` (while down) and `release` events with `{x, y}` (the drawing app) |
 | `${path:02}` | In a `formatString`: the value padded with zeros to two digits |
 
 **Layout** uses Row and Column with `justify`, `align` and `weight`, which is a subset of CSS flexbox. Targets without flexbox can use an existing engine: **Yoga**, a C++ flexbox engine, or **Taffy**, a Rust engine for flexbox and CSS grid. [[src:yoga]] [[src:taffy]]

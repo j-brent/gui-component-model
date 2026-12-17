@@ -32,5 +32,5 @@
 - view: SaveAs
 - {view: SetName, with: {text: "important.txt"}}
 - view: Save
-- {port: Files.written, with: {name: "important.txt"}}
+- {port: Files.written, with: {name: "important.txt", text: "Important!"}}
 - expect: {in: [Editing], data: {error: "", name: "important.txt"}}

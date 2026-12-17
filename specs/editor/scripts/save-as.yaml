@@ -12,14 +12,14 @@
 - expect: {in: [Saving], data: {target: "list.txt", name: ""}}
 - {view: Edit, with: {text: "Shopping: milk, eggs"}}
 - expect: {in: [Saving], data: {text: "Shopping: milk"}}
-- {port: Files.written, with: {name: "list.txt"}}
+- {port: Files.written, with: {name: "list.txt", text: "Shopping: milk"}}
 - expect: {in: [Editing, Quiet], data: {name: "list.txt", saved: "Shopping: milk"}}
 - view: Save
 - expect: {in: [Editing]}
 - {view: Edit, with: {text: "Shopping: milk, eggs"}}
 - view: Save
 - expect: {in: [Saving], data: {target: "list.txt"}}
-- {port: Files.written, with: {name: "list.txt"}}
+- {port: Files.written, with: {name: "list.txt", text: "Shopping: milk, eggs"}}
 - expect: {in: [Editing], data: {saved: "Shopping: milk, eggs"}}
 # Save as under another name; Cancel keeps everything
 - view: SaveAs
@@ -29,5 +29,5 @@
 - view: SaveAs
 - {view: SetName, with: {text: "copy.txt"}}
 - view: Save
-- {port: Files.written, with: {name: "copy.txt"}}
+- {port: Files.written, with: {name: "copy.txt", text: "Shopping: milk, eggs"}}
 - expect: {in: [Editing], data: {name: "copy.txt"}}

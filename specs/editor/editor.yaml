@@ -92,8 +92,17 @@ functions:
   writeReq:   {kind: payload, in: {d: EditorData}, out: Write, contract: "-> {target, text}",
                cel: '{"name": d.target, "text": d.text}'}
   readReq:    {kind: payload, in: {d: EditorData}, out: Read, contract: "-> {pending}", cel: '{"name": d.pending}'}
-  markSaved:  {kind: action, in: {d: EditorData, ev: Written}, contract: "name := ev.name; saved := text; error := \"\"",
-               cel: '{"name": ev.name, "saved": d.text, "error": ""}'}
+  markSaved:  {kind: action, in: {d: EditorData, ev: Written},
+               contract: "name := ev.name; saved := ev.text (what the store holds, so dirty stays true for edits made since); error := \"\"",
+               cel: '{"name": ev.name, "saved": ev.text, "error": ""}'}
+  forTarget:  {kind: guard, in: {d: EditorData, ev: Written}, contract: "the answer is for the file being saved: ev.name = target",
+               cel: 'ev.name == d.target'}
+  failedTarget: {kind: guard, in: {d: EditorData, ev: Failed}, contract: "ev.name = target", cel: 'ev.name == d.target'}
+  forPending: {kind: guard, in: {d: EditorData, ev: Loaded}, contract: "the answer is for the file being opened: ev.name = pending",
+               cel: 'ev.name == d.pending'}
+  failedPending: {kind: guard, in: {d: EditorData, ev: Failed}, contract: "ev.name = pending", cel: 'ev.name == d.pending'}
+  timedOut:   {kind: action, in: {d: EditorData}, contract: "error := the store did not answer; then := STAY",
+               cel: '{"error": "The file store did not answer.", "then": 0}'}
   load:       {kind: action, in: {d: EditorData, ev: Loaded},
                contract: "the loaded file becomes the document: text, saved := ev.text; name := ev.name; no history; then := STAY",
                cel: '{"text": ev.text, "saved": ev.text, "name": ev.name, "undo": [], "redo": [], "then": 0, "error": "", "pending": ""}'}
@@ -156,6 +165,7 @@ root:
               on: {Edit: {do: setText, to: Typing}}
         Listing:                       # in flight: the Open panel waits for the list of files
           entry: {emit: Files.list}
+          after: {ms: 5000, do: timedOut, to: Editing}
           on:
             Files.listed:     {do: storeListing, to: Choosing}
             Files.listFailed: {do: failed, to: Editing}
@@ -180,9 +190,10 @@ root:
             Cancel:  {do: stay, to: Editing}
         Saving:                        # in flight: the text area is read-only
           entry: {emit: Files.write, with: writeReq}
-          on:
-            Files.written:     {do: markSaved, to: Proceed}
-            Files.writeFailed: {do: failed, to: Editing}
+          after: {ms: 5000, do: timedOut, to: Editing}
+          on:                          # answers for another file are late ones: not accepted
+            Files.written:     {if: forTarget, do: markSaved, to: Proceed}
+            Files.writeFailed: {if: failedTarget, do: failed, to: Editing}
         Proceed:                       # settles at once: what the question was for
           always:
             - {if: isThenNew, do: newDoc, to: Editing}
@@ -190,9 +201,10 @@ root:
             - {to: Editing}
         Loading:                       # in flight: the document is replaced only on success
           entry: {emit: Files.read, with: readReq}
+          after: {ms: 5000, do: timedOut, to: Editing}
           on:
-            Files.loaded:     {do: load, to: Editing}
-            Files.readFailed: {do: failed, to: Editing}
+            Files.loaded:     {if: forPending, do: load, to: Editing}
+            Files.readFailed: {if: failedPending, do: failed, to: Editing}
     Find:                              # the find bar, open or closed beside everything else
       initial: FindClosed
       states:

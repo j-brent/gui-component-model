@@ -1,0 +1,33 @@
+# A live session against the simulated file store (specs/editor/sim.yaml): `view` uses the
+# editor (typing goes into the text area), `sim` presses a button of the store's panel, and
+# `advance` lets time pass. Run: python3 -m rcm live specs/editor/editor.yaml specs/editor/sim.yaml specs/editor/live/play.yaml
+- expect: {in: [Editing], sim_in: [Works, ListIdle, ReadIdle, WriteIdle]}
+- view: Open
+- expect: {in: [Listing], sim_in: [ListBusy]}
+- advance: 600
+- expect: {in: [Choosing], data: {files: [{name: "notes.txt"}, {name: "todo.txt"}]}}
+- {view: Choose, with: {name: "todo.txt"}}
+- expect: {in: [Loading], sim_in: [ReadBusy]}
+- advance: 600
+- expect: {in: [Editing], data: {name: "todo.txt"}, sim_data: {reads: 1}}
+- {view: Edit, with: {text: "1. Write the chapter\n2. Check the traces\n3. Fix the view\n4. Go home"}}
+- advance: 1000
+- view: Save
+- expect: {in: [Saving], sim_in: [WriteBusy]}
+- advance: 600
+- expect: {in: [Editing], sim_data: {writes: 1}}
+# the store breaks: the save fails and the document stays unsaved
+- sim: Fail
+- {view: Edit, with: {text: "Nothing to do."}}
+- view: Save
+- advance: 600
+- expect: {in: [Editing], data: {error: "The file store is broken."}}
+# the store hangs: the editor gives up after 5 s
+- sim: Hang
+- view: Save
+- advance: 5000
+- expect: {in: [Editing], data: {error: "The file store did not answer."}}
+- sim: Work
+- view: Save
+- advance: 600
+- expect: {in: [Editing], data: {error: "", saved: "Nothing to do."}, sim_data: {writes: 2}}

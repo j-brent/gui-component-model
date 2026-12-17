@@ -3,14 +3,15 @@
  "component": "Editor",
  "root": "root",
  "components": [
-  {"id": "root", "component": "Column", "align": "center", "children": ["titleRow", "toolbar", "errorRow", "findBar", "listing", "choosing", "confirm", "naming", "saving", "loading", "area", "status"]},
+  {"id": "root", "component": "Column", "align": "center", "children": ["titleRow", "toolbar", "toolbar2", "errorRow", "findBar", "listing", "choosing", "confirm", "naming", "saving", "loading", "area", "status"]},
 
   {"id": "titleRow", "component": "Row", "children": ["title", "untitled", "modified"]},
   {"id": "title", "component": "Text", "variant": "h3", "text": {"@path": "/data/name"}, "visible": {"@path": "/data/name"}},
   {"id": "untitled", "component": "Text", "variant": "h3", "text": "Untitled", "visible": {"@path": "/derived/doc/untitled"}},
   {"id": "modified", "component": "Text", "variant": "caption", "text": "● modified", "color": "#b5651d", "visible": {"@path": "/derived/doc/dirty"}},
 
-  {"id": "toolbar", "component": "Row", "gap": 4, "visible": {"@path": "/state/Editing"}, "children": ["bNew", "bOpen", "bSave", "bSaveAs", "bUndo", "bRedo", "bFind"]},
+  {"id": "toolbar", "component": "Row", "gap": 4, "visible": {"@path": "/state/Editing"}, "children": ["bNew", "bOpen", "bSave", "bSaveAs"]},
+  {"id": "toolbar2", "component": "Row", "gap": 4, "visible": {"@path": "/state/Editing"}, "children": ["bUndo", "bRedo", "bFind"]},
   {"id": "bNew", "component": "Button", "child": "bNewL", "action": {"event": {"name": "New"}}, "checks": [{"@path": "/enabled/New"}]},
   {"id": "bNewL", "component": "Text", "text": "New"},
   {"id": "bOpen", "component": "Button", "child": "bOpenL", "action": {"event": {"name": "Open"}}, "checks": [{"@path": "/enabled/Open"}]},
@@ -33,13 +34,13 @@
 
   {"id": "findBar", "component": "Box", "border": "#c9bccf", "radius": 6, "visible": {"@path": "/state/FindOpen"}, "children": ["findRow", "replaceRow"]},
   {"id": "findRow", "component": "Row", "children": ["query", "hits", "bCloseFind"]},
-  {"id": "query", "component": "TextField", "label": "Find", "width": 200, "text": {"@path": "/data/query"},
+  {"id": "query", "component": "TextField", "label": "Find", "width": 190, "text": {"@path": "/data/query"},
    "action": {"event": {"name": "SetQuery", "context": {"text": {"@value": true}}}}},
   {"id": "hits", "component": "Text", "variant": "caption", "formatString": "${/derived/info/hits} found"},
   {"id": "bCloseFind", "component": "Button", "variant": "borderless", "child": "bCloseFindL", "action": {"event": {"name": "CloseFind"}}},
   {"id": "bCloseFindL", "component": "Text", "text": "✕"},
   {"id": "replaceRow", "component": "Row", "children": ["replacement", "bReplaceAll"]},
-  {"id": "replacement", "component": "TextField", "label": "Replace with", "width": 200, "text": {"@path": "/data/replacement"},
+  {"id": "replacement", "component": "TextField", "label": "Replace with", "width": 190, "text": {"@path": "/data/replacement"},
    "action": {"event": {"name": "SetReplacement", "context": {"text": {"@value": true}}}}},
   {"id": "bReplaceAll", "component": "Button", "child": "bReplaceAllL", "action": {"event": {"name": "ReplaceAll"}}, "checks": [{"@path": "/enabled/ReplaceAll"}]},
   {"id": "bReplaceAllL", "component": "Text", "text": "Replace all"},
@@ -85,7 +86,7 @@
    "text": {"@path": "/data/text"}, "checks": [{"@path": "/enabled/Edit"}],
    "action": {"event": {"name": "Edit", "context": {"text": {"@value": true}}}}},
   {"id": "status", "component": "Row", "children": ["counts", "typing"]},
-  {"id": "counts", "component": "Text", "variant": "caption", "formatString": "${/derived/info/lines} lines · ${/derived/info/chars} characters"},
+  {"id": "counts", "component": "Text", "variant": "caption", "formatString": "Lines: ${/derived/info/lines} · characters: ${/derived/info/chars}"},
   {"id": "typing", "component": "Text", "variant": "caption", "text": "· typing (one undo step)", "visible": {"@path": "/state/Typing"}}
  ]
 }

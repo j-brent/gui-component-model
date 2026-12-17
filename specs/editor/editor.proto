@@ -49,7 +49,7 @@ message Write { string name = 1; string text = 2; }
 // port Files: events
 message Listing { repeated Entry files = 1; }
 message Loaded  { string name = 1; string text = 2; }
-message Written { string name = 1; }
+message Written { string name = 1; string text = 2; }   // the text the store now holds
 message Failed  { string name = 1; string reason = 2; }
 
 // view-model /derived: never stored
@@ -60,8 +60,9 @@ message TextInfo { int32 hits = 1; int32 lines = 2; int32 chars = 3; }
 message Doc { string name = 1; string text = 2; }
 message DiskData {
   repeated Doc docs = 1;
-  string req  = 2;                 // the name of the request in flight
-  string body = 3;                 // the text of a write in flight
-  int32  reads  = 4;
-  int32  writes = 5;
+  string reading = 2;              // the name of the read in flight
+  string writing = 3;              // the name of the write in flight
+  string body    = 4;              // and its text
+  int32  reads   = 5;              // answered requests, for the panel
+  int32  writes  = 6;
 }

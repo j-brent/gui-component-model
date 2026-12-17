@@ -1,0 +1,106 @@
+# Notation v0.2 — simulated file store for the editor (editor.yaml). Types: editor.proto.
+component: Disk
+doc: >
+  Stands in for the file system behind the editor's port Files. Its ports mirror the Editor's:
+  every command the Editor emits arrives here as an event of the same name, and every command
+  this component emits arrives at the Editor as a port event. Each request is answered after
+  0.6 s, so the editor's in-flight states can be seen. The panel can make the store fail every
+  request, or hang (never answer). A live app connects the two with the loopback of its host;
+  replays and golden traces do not use it.
+
+types: {proto: editor.proto, package: editor, record: DiskData}
+
+data:
+  docs:
+    - {name: "notes.txt", text: "Remember the milk.\nAnd the bread."}
+    - {name: "todo.txt", text: "1. Write the chapter\n2. Check the traces\n3. Fix the view"}
+  reading: ""
+  writing: ""
+  body: ""
+  reads: 0
+  writes: 0
+
+events:                        # buttons of the simulation panel
+  Work:   Empty
+  Fail:   Empty
+  Hang:   Empty
+
+ports:                         # the Editor's port, seen from the other side
+  Files:
+    events:   {list: Empty, read: Read, write: Write}
+    commands: {listed: Listing, listFailed: Failed, loaded: Loaded, readFailed: Failed,
+               written: Written, writeFailed: Failed}
+
+functions:
+  takeRead:   {kind: action, in: {d: DiskData, ev: Read}, contract: "reading := ev.name", cel: '{"reading": ev.name}'}
+  takeWrite:  {kind: action, in: {d: DiskData, ev: Write}, contract: "writing := ev.name; body := ev.text",
+               cel: '{"writing": ev.name, "body": ev.text}'}
+  exists:     {kind: guard, in: {d: DiskData}, contract: "a file called `reading` exists",
+               cel: 'd.docs.exists(f, f.name == d.reading)'}
+  listing:    {kind: payload, in: {d: DiskData}, out: Listing, contract: "-> the names of the files, in store order",
+               cel: '{"files": d.docs.map(f, Entry{name: f.name})}'}
+  contents:   {kind: payload, in: {d: DiskData}, out: Loaded, contract: "-> {reading, its text}",
+               cel: '{"name": d.reading, "text": d.docs.filter(f, f.name == d.reading)[0].text}'}
+  store:      {kind: action, in: {d: DiskData}, contract: "docs := docs without `writing`, then {writing, body} at the end; writes += 1",
+               cel: '{"docs": d.docs.filter(f, f.name != d.writing) + [Doc{name: d.writing, text: d.body}], "writes": d.writes + 1}'}
+  countRead:  {kind: action, in: {d: DiskData}, contract: "reads += 1", cel: '{"reads": d.reads + 1}'}
+  stored:     {kind: payload, in: {d: DiskData}, out: Written, contract: "-> {writing, body}",
+               cel: '{"name": d.writing, "text": d.body}'}
+  listBroken: {kind: payload, in: {d: DiskData}, out: Failed, contract: "-> {reason: the store is broken}",
+               cel: '{"reason": "The file store is broken."}'}
+  readBroken: {kind: payload, in: {d: DiskData}, out: Failed, contract: "-> {reading, reason: the store is broken}",
+               cel: '{"name": d.reading, "reason": "The file store is broken."}'}
+  notFound:   {kind: payload, in: {d: DiskData}, out: Failed, contract: "-> {reading, reason: no such file}",
+               cel: '{"name": d.reading, "reason": "There is no such file."}'}
+  writeBroken: {kind: payload, in: {d: DiskData}, out: Failed, contract: "-> {writing, reason: the store is broken}",
+                cel: '{"name": d.writing, "reason": "The file store is broken."}'}
+
+views:
+  neutral: views/sim.view.json
+
+root:
+  parallel: true
+  states:
+    Health:                    # set from the panel
+      initial: Works
+      states:
+        Works: {on: {Fail: {to: Fails}, Hang: {to: Hangs}}}
+        Fails: {on: {Work: {to: Works}, Hang: {to: Hangs}}}
+        Hangs: {on: {Work: {to: Works}, Fail: {to: Fails}}}   # requests are taken but never answered
+    Lister:                    # one channel per kind of request, so they never wait for each other
+      initial: ListIdle
+      states:
+        ListIdle: {on: {Files.list: {to: ListBusy}}}
+        ListBusy:
+          after: {ms: 600, to: ListDone}
+          on: {Files.list: {to: ListBusy}}
+        ListDone:
+          always:
+            - {if: {in: Hangs}, to: ListIdle}
+            - {if: {in: Fails}, do: {emit: Files.listFailed, with: listBroken}, to: ListIdle}
+            - {do: {emit: Files.listed, with: listing}, to: ListIdle}
+    Reader:
+      initial: ReadIdle
+      states:
+        ReadIdle: {on: {Files.read: {do: takeRead, to: ReadBusy}}}
+        ReadBusy:                # a new request replaces the one in flight
+          after: {ms: 600, to: ReadDone}
+          on: {Files.read: {do: takeRead, to: ReadBusy}}
+        ReadDone:
+          always:
+            - {if: {in: Hangs}, to: ReadIdle}
+            - {if: {in: Fails}, do: {emit: Files.readFailed, with: readBroken}, to: ReadIdle}
+            - {if: exists, do: [{emit: Files.loaded, with: contents}, countRead], to: ReadIdle}
+            - {do: {emit: Files.readFailed, with: notFound}, to: ReadIdle}
+    Writer:
+      initial: WriteIdle
+      states:
+        WriteIdle: {on: {Files.write: {do: takeWrite, to: WriteBusy}}}
+        WriteBusy:
+          after: {ms: 600, to: WriteDone}
+          on: {Files.write: {do: takeWrite, to: WriteBusy}}
+        WriteDone:
+          always:
+            - {if: {in: Hangs}, to: WriteIdle}
+            - {if: {in: Fails}, do: {emit: Files.writeFailed, with: writeBroken}, to: WriteIdle}
+            - {do: [store, {emit: Files.written, with: stored}], to: WriteIdle}

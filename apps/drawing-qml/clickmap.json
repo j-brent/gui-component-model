@@ -1,0 +1,115 @@
+[
+ {
+  "objectName": "selectTool",
+  "event": "SelectTool",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "rectTool",
+  "event": "DrawTool",
+  "context": {
+   "kind": "rect"
+  },
+  "target": null
+ },
+ {
+  "objectName": "ellipseTool",
+  "event": "DrawTool",
+  "context": {
+   "kind": "ellipse"
+  },
+  "target": null
+ },
+ {
+  "objectName": "paintYellow",
+  "event": "Paint",
+  "context": {
+   "fill": "#f5c84c"
+  },
+  "target": null
+ },
+ {
+  "objectName": "paintRed",
+  "event": "Paint",
+  "context": {
+   "fill": "#e5484d"
+  },
+  "target": null
+ },
+ {
+  "objectName": "paintBlue",
+  "event": "Paint",
+  "context": {
+   "fill": "#3e7bfa"
+  },
+  "target": null
+ },
+ {
+  "objectName": "paintGreen",
+  "event": "Paint",
+  "context": {
+   "fill": "#3dbb6b"
+  },
+  "target": null
+ },
+ {
+  "objectName": "paintWhite",
+  "event": "Paint",
+  "context": {
+   "fill": "#ffffff"
+  },
+  "target": null
+ },
+ {
+  "objectName": "canvas",
+  "event": "Press",
+  "context": "pointer",
+  "pointer": "press",
+  "target": null
+ },
+ {
+  "objectName": "canvas",
+  "event": "Move",
+  "context": "pointer",
+  "pointer": "move",
+  "target": null
+ },
+ {
+  "objectName": "canvas",
+  "event": "Release",
+  "context": "pointer",
+  "pointer": "release",
+  "target": null
+ },
+ {
+  "objectName": "delete",
+  "event": "Delete",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "raise",
+  "event": "Raise",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "lower",
+  "event": "Lower",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "undo",
+  "event": "Undo",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "redo",
+  "event": "Redo",
+  "context": {},
+  "target": null
+ }
+]

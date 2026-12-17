@@ -1,0 +1,22 @@
+# Commands on the selection. With nothing selected, Delete, To front and To back do nothing (their
+# buttons are disabled) and a colour only sets the fill of the next shape. With a shape selected,
+# the colour also recolours it; Delete removes it and clears the selection.
+- view: Delete
+- view: Raise
+- {view: Paint, with: {fill: "#e5484d"}}
+- expect: {data: {fill: "#e5484d", undo: []}}
+- {view: DrawTool, with: {kind: ellipse}}
+- {view: Press, with: {x: 80, y: 80}}
+- {view: Release, with: {x: 200, y: 160}}
+- {view: DrawTool, with: {kind: rect}}
+- {view: Press, with: {x: 260, y: 120}}
+- {view: Release, with: {x: 360, y: 260}}
+- {view: Paint, with: {fill: "#3dbb6b"}}
+- expect: {data: {fill: "#3dbb6b", selected: 2}}
+- view: SelectTool
+- {view: Press, with: {x: 140, y: 120}}
+- {view: Release, with: {x: 140, y: 120}}
+- {view: Paint, with: {fill: "#ffffff"}}
+- view: Delete
+- expect: {data: {selected: 0}}
+- view: Delete

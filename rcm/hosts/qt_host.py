@@ -69,15 +69,21 @@ class Bridge(QObject):
     def vm(self):
         return self._vm
 
+    @staticmethod
+    def _js(payload):
+        """A payload from QML: JavaScript has only doubles, so a whole number (a Canvas position,
+        Math.round(x)) arrives as 60.0; it is sent on as the int it is."""
+        return {k: int(v) if isinstance(v, float) and v.is_integer() else v for k, v in dict(payload or {}).items()}
+
     @Slot(str, "QVariantMap")
     def send(self, name, payload):
-        self.rt.send(name, dict(payload or {}), "view")
+        self.rt.send(name, self._js(payload), "view")
         self._after()
 
     @Slot(str, str, "QVariantMap")
     def sendTo(self, target, name, payload):
         """An event from a button in a nested component's view, delivered to that component only."""
-        self.rt.send(name, dict(payload or {}), "view", target=target)
+        self.rt.send(name, self._js(payload), "view", target=target)
         self._after()
 
     def port_event(self, port, ev, payload):
@@ -129,6 +135,8 @@ def _hit(clickmap, ev, ctx, target=None):
             if not (t and "[*]" in t and re.fullmatch(re.escape(t).replace(r"\[\*\]", r"\[[^\]]+\]"), target)):
                 continue
             name = name.replace(t, target, 1)
+        if c["context"] == "pointer":     # a Canvas: the step gives the pointer position
+            return c, name
         if c["context"] == "bound":
             return c, name + json.dumps(ctx, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         if c["context"] == ctx:
@@ -136,11 +144,19 @@ def _hit(clickmap, ev, ctx, target=None):
     return None, None
 
 
-def _activate(btn, hit):
+def _activate(btn, hit, ctx=None):
     """Press a generated button: a click, or for a button held down (phase press / release) the
-    signal its handler listens to."""
+    signal its handler listens to. A Canvas gets the pointer through its `poke` property."""
+    if "pointer" in hit:
+        _activate.n += 1          # a new value every time, so the change is always seen
+        btn.setProperty("poke", {"phase": hit["pointer"], "x": (ctx or {}).get("x", 0),
+                                 "y": (ctx or {}).get("y", 0), "n": _activate.n})
+        return
     phase = hit.get("phase", "click")
     QMetaObject.invokeMethod(btn, {"click": "click", "press": "pressed", "release": "released"}[phase])
+
+
+_activate.n = 0
 
 
 def replay(app, engine, bridge, script, clickmap, golden, shots=None):
@@ -161,7 +177,7 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
                 bridge.send(step["view"], ctx)
                 continue
             elif btn.property("enabled"):
-                _activate(btn, hit)
+                _activate(btn, hit, ctx)
             else:
                 # a disabled button must mean: the event would do nothing. Send it anyway to keep
                 # the trace aligned, and check that nothing fired.
@@ -195,7 +211,7 @@ def _press(win, bridge, clickmap, ev, ctx, problems, i, target=None):
     elif not (btn.property("visible") and btn.property("enabled")):
         problems.append(f"script step {i}: button {oname} is hidden or disabled")
     else:
-        _activate(btn, hit)
+        _activate(btn, hit, ctx)
 
 
 def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_clickmap, shots):

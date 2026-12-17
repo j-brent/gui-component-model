@@ -1,0 +1,20 @@
+# The draw tool: drag out a rectangle and an ellipse (each new shape is selected and on top); a
+# click without a drag draws nothing; a drag right-to-left and upwards draws the same box.
+- {view: DrawTool, with: {kind: rect}}
+- expect: {in: [Draw, Ready], data: {kind: rect}}
+- {view: Press, with: {x: 60, y: 50}}
+- expect: {in: [Sizing]}
+- {view: Move, with: {x: 120, y: 90}}
+- {view: Move, with: {x: 200, y: 140}}
+- {view: Release, with: {x: 220, y: 150}}
+- expect: {in: [Ready], data: {selected: 1, next: 2}}
+- {view: DrawTool, with: {kind: ellipse}}
+- {view: Press, with: {x: 340, y: 270}}
+- {view: Move, with: {x: 290, y: 220}}
+- {view: Release, with: {x: 240, y: 170}}
+- expect: {in: [Ready], data: {selected: 2, next: 3, kind: ellipse}}
+- {view: Press, with: {x: 330, y: 40}}
+- {view: Release, with: {x: 332, y: 41}}
+- expect: {in: [Ready], data: {next: 3, drafts: []}}
+- view: SelectTool
+- expect: {in: [Select, Idle], data: {selected: 2}}

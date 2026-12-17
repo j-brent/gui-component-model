@@ -1,0 +1,504 @@
+{
+ "$comment": "Neutral view of the drawing app. The Canvas draws /derived/scene/shapes bottom to top and sends the pointer as Press, Move (only while down) and Release, each with {x, y} in canvas pixels. How a shape looks by its mark (selected, draft) is decided here, not in the model.",
+ "component": "Drawing",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "tools",
+    "colours",
+    "canvas",
+    "commands",
+    "history",
+    "status"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Drawing"
+  },
+  {
+   "id": "tools",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "selectTool",
+    "rectTool",
+    "ellipseTool"
+   ]
+  },
+  {
+   "id": "selectTool",
+   "component": "Button",
+   "child": "selectToolLabel",
+   "action": {
+    "event": {
+     "name": "SelectTool"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/SelectTool"
+    }
+   ]
+  },
+  {
+   "id": "selectToolLabel",
+   "component": "Text",
+   "text": "Select"
+  },
+  {
+   "id": "rectTool",
+   "component": "Button",
+   "child": "rectToolLabel",
+   "action": {
+    "event": {
+     "name": "DrawTool",
+     "context": {
+      "kind": "rect"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/DrawTool"
+    }
+   ]
+  },
+  {
+   "id": "rectToolLabel",
+   "component": "Text",
+   "text": "Rectangle"
+  },
+  {
+   "id": "ellipseTool",
+   "component": "Button",
+   "child": "ellipseToolLabel",
+   "action": {
+    "event": {
+     "name": "DrawTool",
+     "context": {
+      "kind": "ellipse"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/DrawTool"
+    }
+   ]
+  },
+  {
+   "id": "ellipseToolLabel",
+   "component": "Text",
+   "text": "Ellipse"
+  },
+  {
+   "id": "toolSelect",
+   "component": "Text",
+   "variant": "caption",
+   "text": "tool: select",
+   "visible": {
+    "@path": "/state/Select"
+   }
+  },
+  {
+   "id": "toolDraw",
+   "component": "Text",
+   "variant": "caption",
+   "text": {
+    "@path": "/data/kind",
+    "map": {
+     "rect": "tool: rectangle",
+     "ellipse": "tool: ellipse"
+    }
+   },
+   "visible": {
+    "@path": "/state/Draw"
+   }
+  },
+  {
+   "id": "colours",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "paintYellow",
+    "paintRed",
+    "paintBlue",
+    "paintGreen",
+    "paintWhite"
+   ]
+  },
+  {
+   "id": "paintYellow",
+   "component": "Button",
+   "child": "swYellow",
+   "action": {
+    "event": {
+     "name": "Paint",
+     "context": {
+      "fill": "#f5c84c"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Paint"
+    }
+   ]
+  },
+  {
+   "id": "swYellow",
+   "component": "Box",
+   "fill": "#f5c84c",
+   "border": {
+    "@path": "/data/fill",
+    "map": {
+     "#f5c84c": "#22162a"
+    },
+    "else": "#d9cfe0"
+   },
+   "radius": 4,
+   "width": 26,
+   "height": 26
+  },
+  {
+   "id": "paintRed",
+   "component": "Button",
+   "child": "swRed",
+   "action": {
+    "event": {
+     "name": "Paint",
+     "context": {
+      "fill": "#e5484d"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Paint"
+    }
+   ]
+  },
+  {
+   "id": "swRed",
+   "component": "Box",
+   "fill": "#e5484d",
+   "border": {
+    "@path": "/data/fill",
+    "map": {
+     "#e5484d": "#22162a"
+    },
+    "else": "#d9cfe0"
+   },
+   "radius": 4,
+   "width": 26,
+   "height": 26
+  },
+  {
+   "id": "paintBlue",
+   "component": "Button",
+   "child": "swBlue",
+   "action": {
+    "event": {
+     "name": "Paint",
+     "context": {
+      "fill": "#3e7bfa"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Paint"
+    }
+   ]
+  },
+  {
+   "id": "swBlue",
+   "component": "Box",
+   "fill": "#3e7bfa",
+   "border": {
+    "@path": "/data/fill",
+    "map": {
+     "#3e7bfa": "#22162a"
+    },
+    "else": "#d9cfe0"
+   },
+   "radius": 4,
+   "width": 26,
+   "height": 26
+  },
+  {
+   "id": "paintGreen",
+   "component": "Button",
+   "child": "swGreen",
+   "action": {
+    "event": {
+     "name": "Paint",
+     "context": {
+      "fill": "#3dbb6b"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Paint"
+    }
+   ]
+  },
+  {
+   "id": "swGreen",
+   "component": "Box",
+   "fill": "#3dbb6b",
+   "border": {
+    "@path": "/data/fill",
+    "map": {
+     "#3dbb6b": "#22162a"
+    },
+    "else": "#d9cfe0"
+   },
+   "radius": 4,
+   "width": 26,
+   "height": 26
+  },
+  {
+   "id": "paintWhite",
+   "component": "Button",
+   "child": "swWhite",
+   "action": {
+    "event": {
+     "name": "Paint",
+     "context": {
+      "fill": "#ffffff"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Paint"
+    }
+   ]
+  },
+  {
+   "id": "swWhite",
+   "component": "Box",
+   "fill": "#ffffff",
+   "border": {
+    "@path": "/data/fill",
+    "map": {
+     "#ffffff": "#22162a"
+    },
+    "else": "#d9cfe0"
+   },
+   "radius": 4,
+   "width": 26,
+   "height": 26
+  },
+  {
+   "id": "canvas",
+   "component": "Canvas",
+   "width": 380,
+   "height": 300,
+   "background": "#ffffff",
+   "shapes": {
+    "path": "/derived/scene/shapes",
+    "kind": {
+     "@path": "kind"
+    },
+    "x": {
+     "@path": "x"
+    },
+    "y": {
+     "@path": "y"
+    },
+    "w": {
+     "@path": "w"
+    },
+    "h": {
+     "@path": "h"
+    },
+    "fill": {
+     "@path": "fill"
+    },
+    "stroke": {
+     "@path": "mark",
+     "map": {
+      "selected": "#2563eb",
+      "draft": "#8a7a92"
+     },
+     "else": "#3a3340"
+    },
+    "strokeWidth": {
+     "@path": "mark",
+     "map": {
+      "selected": 3
+     },
+     "else": 1
+    }
+   },
+   "press": {
+    "event": {
+     "name": "Press"
+    }
+   },
+   "move": {
+    "event": {
+     "name": "Move"
+    }
+   },
+   "release": {
+    "event": {
+     "name": "Release"
+    }
+   }
+  },
+  {
+   "id": "commands",
+   "component": "Row",
+   "children": [
+    "delete",
+    "raise",
+    "lower"
+   ]
+  },
+  {
+   "id": "delete",
+   "component": "Button",
+   "child": "deleteLabel",
+   "action": {
+    "event": {
+     "name": "Delete"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Delete"
+    }
+   ]
+  },
+  {
+   "id": "deleteLabel",
+   "component": "Text",
+   "text": "Delete"
+  },
+  {
+   "id": "raise",
+   "component": "Button",
+   "child": "raiseLabel",
+   "action": {
+    "event": {
+     "name": "Raise"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Raise"
+    }
+   ]
+  },
+  {
+   "id": "raiseLabel",
+   "component": "Text",
+   "text": "To front"
+  },
+  {
+   "id": "lower",
+   "component": "Button",
+   "child": "lowerLabel",
+   "action": {
+    "event": {
+     "name": "Lower"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Lower"
+    }
+   ]
+  },
+  {
+   "id": "lowerLabel",
+   "component": "Text",
+   "text": "To back"
+  },
+  {
+   "id": "history",
+   "component": "Row",
+   "children": [
+    "undo",
+    "redo"
+   ]
+  },
+  {
+   "id": "undo",
+   "component": "Button",
+   "child": "undoLabel",
+   "action": {
+    "event": {
+     "name": "Undo"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Undo"
+    }
+   ]
+  },
+  {
+   "id": "undoLabel",
+   "component": "Text",
+   "text": "Undo"
+  },
+  {
+   "id": "redo",
+   "component": "Button",
+   "child": "redoLabel",
+   "action": {
+    "event": {
+     "name": "Redo"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Redo"
+    }
+   ]
+  },
+  {
+   "id": "redoLabel",
+   "component": "Text",
+   "text": "Redo"
+  },
+  {
+   "id": "status",
+   "component": "Row",
+   "children": [
+    "toolSelect",
+    "toolDraw",
+    "count",
+    "selection"
+   ]
+  },
+  {
+   "id": "count",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "· shapes: ${/derived/scene/count}"
+  },
+  {
+   "id": "selection",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "· selected: #${/data/selected}",
+   "visible": {
+    "@path": "/data/selected"
+   }
+  }
+ ]
+}

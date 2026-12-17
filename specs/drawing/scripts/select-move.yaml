@@ -1,0 +1,27 @@
+# The select tool: a click on a shape selects it; a drag of more than 3 px moves it, and the whole
+# drag is one change; a small wobble is still a click; a click on empty canvas deselects.
+- {view: DrawTool, with: {kind: rect}}
+- {view: Press, with: {x: 40, y: 40}}
+- {view: Move, with: {x: 140, y: 120}}
+- {view: Release, with: {x: 140, y: 120}}
+- {view: DrawTool, with: {kind: ellipse}}
+- {view: Press, with: {x: 220, y: 100}}
+- {view: Release, with: {x: 340, y: 200}}
+- view: SelectTool
+- {view: Press, with: {x: 60, y: 60}}
+- expect: {in: [Pressed], data: {selected: 1, ox: 40, oy: 40}}
+- {view: Move, with: {x: 62, y: 61}}
+- expect: {in: [Pressed]}
+- {view: Release, with: {x: 62, y: 61}}
+- expect: {in: [Idle], data: {selected: 1}}
+- {view: Press, with: {x: 280, y: 150}}
+- expect: {in: [Pressed], data: {selected: 2}}
+- {view: Move, with: {x: 290, y: 150}}
+- expect: {in: [Moving]}
+- {view: Move, with: {x: 280, y: 160}}
+- {view: Move, with: {x: 270, y: 170}}
+- {view: Release, with: {x: 260, y: 180}}
+- expect: {in: [Idle], data: {selected: 2}}
+- {view: Press, with: {x: 20, y: 280}}
+- expect: {in: [Idle], data: {selected: 0}}
+- {view: Release, with: {x: 20, y: 280}}

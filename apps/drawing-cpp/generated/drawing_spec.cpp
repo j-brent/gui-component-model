@@ -15,9 +15,9 @@ void pick(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Point>(c_.ev);
-    const auto& v5 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if (((x1.kind() == std::string("ellipse")) ? ((((((((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x1.x()))) - int64_t(x1.w())) * (((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x1.x()))) - int64_t(x1.w()))) * int64_t(x1.h())) * int64_t(x1.h())) + ((((((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x1.y()))) - int64_t(x1.h())) * (((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x1.y()))) - int64_t(x1.h()))) * int64_t(x1.w())) * int64_t(x1.w()))) <= (((int64_t(x1.w()) * int64_t(x1.w())) * int64_t(x1.h())) * int64_t(x1.h()))) : (((int64_t(ev.x()) >= int64_t(x1.x())) && (int64_t(ev.x()) <= (int64_t(x1.x()) + int64_t(x1.w())))) && ((int64_t(ev.y()) >= int64_t(x1.y())) && (int64_t(ev.y()) <= (int64_t(x1.y()) + int64_t(x1.h()))))))) acc2.push_back(x1); } return acc2; }(), (int64_t(([&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if (((x3.kind() == std::string("ellipse")) ? ((((((((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x3.x()))) - int64_t(x3.w())) * (((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x3.x()))) - int64_t(x3.w()))) * int64_t(x3.h())) * int64_t(x3.h())) + ((((((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x3.y()))) - int64_t(x3.h())) * (((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x3.y()))) - int64_t(x3.h()))) * int64_t(x3.w())) * int64_t(x3.w()))) <= (((int64_t(x3.w()) * int64_t(x3.w())) * int64_t(x3.h())) * int64_t(x3.h()))) : (((int64_t(ev.x()) >= int64_t(x3.x())) && (int64_t(ev.x()) <= (int64_t(x3.x()) + int64_t(x3.w())))) && ((int64_t(ev.y()) >= int64_t(x3.y())) && (int64_t(ev.y()) <= (int64_t(x3.y()) + int64_t(x3.h()))))))) acc4.push_back(x3); } return acc4; }()).size()) - int64_t(1))).id());
-    const auto& v6 = int64_t(ev.x());
-    const auto& v7 = int64_t(ev.y());
+    const auto v5 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if (((x1.kind() == std::string("ellipse")) ? ((((((((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x1.x()))) - int64_t(x1.w())) * (((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x1.x()))) - int64_t(x1.w()))) * int64_t(x1.h())) * int64_t(x1.h())) + ((((((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x1.y()))) - int64_t(x1.h())) * (((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x1.y()))) - int64_t(x1.h()))) * int64_t(x1.w())) * int64_t(x1.w()))) <= (((int64_t(x1.w()) * int64_t(x1.w())) * int64_t(x1.h())) * int64_t(x1.h()))) : (((int64_t(ev.x()) >= int64_t(x1.x())) && (int64_t(ev.x()) <= (int64_t(x1.x()) + int64_t(x1.w())))) && ((int64_t(ev.y()) >= int64_t(x1.y())) && (int64_t(ev.y()) <= (int64_t(x1.y()) + int64_t(x1.h()))))))) acc2.push_back(x1); } return acc2; }(), (int64_t(([&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if (((x3.kind() == std::string("ellipse")) ? ((((((((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x3.x()))) - int64_t(x3.w())) * (((int64_t(2) * int64_t(ev.x())) - (int64_t(2) * int64_t(x3.x()))) - int64_t(x3.w()))) * int64_t(x3.h())) * int64_t(x3.h())) + ((((((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x3.y()))) - int64_t(x3.h())) * (((int64_t(2) * int64_t(ev.y())) - (int64_t(2) * int64_t(x3.y()))) - int64_t(x3.h()))) * int64_t(x3.w())) * int64_t(x3.w()))) <= (((int64_t(x3.w()) * int64_t(x3.w())) * int64_t(x3.h())) * int64_t(x3.h()))) : (((int64_t(ev.x()) >= int64_t(x3.x())) && (int64_t(ev.x()) <= (int64_t(x3.x()) + int64_t(x3.w())))) && ((int64_t(ev.y()) >= int64_t(x3.y())) && (int64_t(ev.y()) <= (int64_t(x3.y()) + int64_t(x3.h()))))))) acc4.push_back(x3); } return acc4; }()).size()) - int64_t(1))).id());
+    const auto v6 = int64_t(ev.x());
+    const auto v7 = int64_t(ev.y());
     out.set_selected(v5);
     out.set_ax(v6);
     out.set_ay(v7);
@@ -25,15 +25,15 @@ void pick(rcm::Msg& out_, const rcm::Ctx& c_) {
 void grab(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v3 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) == int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), int64_t(0)).x());
-    const auto& v6 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc5; for (const auto& x4 : d.shapes()) { if ((int64_t(x4.id()) == int64_t(d.selected()))) acc5.push_back(x4); } return acc5; }(), int64_t(0)).y());
+    const auto v3 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) == int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), int64_t(0)).x());
+    const auto v6 = int64_t(rcm::at([&] { std::vector<::drawing::Shape> acc5; for (const auto& x4 : d.shapes()) { if ((int64_t(x4.id()) == int64_t(d.selected()))) acc5.push_back(x4); } return acc5; }(), int64_t(0)).y());
     out.set_ox(v3);
     out.set_oy(v6);
 }
 void deselect(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v1 = int64_t(0);
+    const auto v1 = int64_t(0);
     out.set_selected(v1);
 }
 bool farEnough(const rcm::Ctx& c_) {
@@ -45,7 +45,7 @@ void dragTo(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Point>(c_.ev);
-    const auto& v11 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back(((int64_t(x1.id()) == int64_t(d.selected())) ? [&] { ::drawing::Shape m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = x1.kind(); const auto& v6 = ((int64_t(d.ox()) + int64_t(ev.x())) - int64_t(d.ax())); const auto& v7 = ((int64_t(d.oy()) + int64_t(ev.y())) - int64_t(d.ay())); const auto& v8 = int64_t(x1.w()); const auto& v9 = int64_t(x1.h()); const auto& v10 = x1.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }() : x1)); } return acc2; }();
+    const auto v11 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back(((int64_t(x1.id()) == int64_t(d.selected())) ? [&] { ::drawing::Shape m3; const auto v4 = int64_t(x1.id()); const auto v5 = x1.kind(); const auto v6 = ((int64_t(d.ox()) + int64_t(ev.x())) - int64_t(d.ax())); const auto v7 = ((int64_t(d.oy()) + int64_t(ev.y())) - int64_t(d.ay())); const auto v8 = int64_t(x1.w()); const auto v9 = int64_t(x1.h()); const auto v10 = x1.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }() : x1)); } return acc2; }();
     out.clear_shapes();
     for (const auto& x : v11) *out.add_shapes() = x;
 }
@@ -53,9 +53,9 @@ void startDraft(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Point>(c_.ev);
-    const auto& v1 = int64_t(ev.x());
-    const auto& v2 = int64_t(ev.y());
-    const auto& v11 = std::vector<::drawing::Shape>{[&] { ::drawing::Shape m3; const auto& v4 = int64_t(d.next()); const auto& v5 = d.kind(); const auto& v6 = int64_t(ev.x()); const auto& v7 = int64_t(ev.y()); const auto& v8 = int64_t(0); const auto& v9 = int64_t(0); const auto& v10 = d.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }()};
+    const auto v1 = int64_t(ev.x());
+    const auto v2 = int64_t(ev.y());
+    const auto v11 = std::vector<::drawing::Shape>{[&] { ::drawing::Shape m3; const auto v4 = int64_t(d.next()); const auto v5 = d.kind(); const auto v6 = int64_t(ev.x()); const auto v7 = int64_t(ev.y()); const auto v8 = int64_t(0); const auto v9 = int64_t(0); const auto v10 = d.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }()};
     out.set_ax(v1);
     out.set_ay(v2);
     out.clear_drafts();
@@ -65,7 +65,7 @@ void sizeDraft(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Point>(c_.ev);
-    const auto& v9 = std::vector<::drawing::Shape>{[&] { ::drawing::Shape m1; const auto& v2 = int64_t(d.next()); const auto& v3 = d.kind(); const auto& v4 = ((int64_t(ev.x()) < int64_t(d.ax())) ? int64_t(ev.x()) : int64_t(d.ax())); const auto& v5 = ((int64_t(ev.y()) < int64_t(d.ay())) ? int64_t(ev.y()) : int64_t(d.ay())); const auto& v6 = ((int64_t(ev.x()) < int64_t(d.ax())) ? (int64_t(d.ax()) - int64_t(ev.x())) : (int64_t(ev.x()) - int64_t(d.ax()))); const auto& v7 = ((int64_t(ev.y()) < int64_t(d.ay())) ? (int64_t(d.ay()) - int64_t(ev.y())) : (int64_t(ev.y()) - int64_t(d.ay()))); const auto& v8 = d.fill(); m1.set_id(v2); m1.set_kind(v3); m1.set_x(v4); m1.set_y(v5); m1.set_w(v6); m1.set_h(v7); m1.set_fill(v8); return m1; }()};
+    const auto v9 = std::vector<::drawing::Shape>{[&] { ::drawing::Shape m1; const auto v2 = int64_t(d.next()); const auto v3 = d.kind(); const auto v4 = ((int64_t(ev.x()) < int64_t(d.ax())) ? int64_t(ev.x()) : int64_t(d.ax())); const auto v5 = ((int64_t(ev.y()) < int64_t(d.ay())) ? int64_t(ev.y()) : int64_t(d.ay())); const auto v6 = ((int64_t(ev.x()) < int64_t(d.ax())) ? (int64_t(d.ax()) - int64_t(ev.x())) : (int64_t(ev.x()) - int64_t(d.ax()))); const auto v7 = ((int64_t(ev.y()) < int64_t(d.ay())) ? (int64_t(d.ay()) - int64_t(ev.y())) : (int64_t(ev.y()) - int64_t(d.ay()))); const auto v8 = d.fill(); m1.set_id(v2); m1.set_kind(v3); m1.set_x(v4); m1.set_y(v5); m1.set_w(v6); m1.set_h(v7); m1.set_fill(v8); return m1; }()};
     out.clear_drafts();
     for (const auto& x : v9) *out.add_drafts() = x;
 }
@@ -77,9 +77,9 @@ bool bigEnough(const rcm::Ctx& c_) {
 void addDraft(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v1 = rcm::mconcat<::drawing::Shape>(d.shapes(), d.drafts());
-    const auto& v2 = int64_t(d.next());
-    const auto& v3 = (int64_t(d.next()) + int64_t(1));
+    const auto v1 = rcm::mconcat<::drawing::Shape>(d.shapes(), d.drafts());
+    const auto v2 = int64_t(d.next());
+    const auto v3 = (int64_t(d.next()) + int64_t(1));
     out.clear_shapes();
     for (const auto& x : v1) *out.add_shapes() = x;
     out.set_selected(v2);
@@ -95,21 +95,21 @@ void setKind(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Kind>(c_.ev);
-    const auto& v1 = ev.kind();
+    const auto v1 = ev.kind();
     out.set_kind(v1);
 }
 void setFill(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Paint>(c_.ev);
-    const auto& v1 = ev.fill();
+    const auto v1 = ev.fill();
     out.set_fill(v1);
 }
 void recolour(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::drawing::Paint>(c_.ev);
-    const auto& v11 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back(((int64_t(x1.id()) == int64_t(d.selected())) ? [&] { ::drawing::Shape m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = x1.kind(); const auto& v6 = int64_t(x1.x()); const auto& v7 = int64_t(x1.y()); const auto& v8 = int64_t(x1.w()); const auto& v9 = int64_t(x1.h()); const auto& v10 = ev.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }() : x1)); } return acc2; }();
+    const auto v11 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back(((int64_t(x1.id()) == int64_t(d.selected())) ? [&] { ::drawing::Shape m3; const auto v4 = int64_t(x1.id()); const auto v5 = x1.kind(); const auto v6 = int64_t(x1.x()); const auto v7 = int64_t(x1.y()); const auto v8 = int64_t(x1.w()); const auto v9 = int64_t(x1.h()); const auto v10 = ev.fill(); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); return m3; }() : x1)); } return acc2; }();
     out.clear_shapes();
     for (const auto& x : v11) *out.add_shapes() = x;
 }
@@ -123,8 +123,8 @@ bool pointerUp(const rcm::Ctx& c_) {
 void remove(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v3 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) != int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }();
-    const auto& v4 = int64_t(0);
+    const auto v3 = [&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) != int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }();
+    const auto v4 = int64_t(0);
     out.clear_shapes();
     for (const auto& x : v3) *out.add_shapes() = x;
     out.set_selected(v4);
@@ -132,14 +132,14 @@ void remove(rcm::Msg& out_, const rcm::Ctx& c_) {
 void toFront(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v5 = rcm::mconcat<::drawing::Shape>([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) != int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), [&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if ((int64_t(x3.id()) == int64_t(d.selected()))) acc4.push_back(x3); } return acc4; }());
+    const auto v5 = rcm::mconcat<::drawing::Shape>([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) != int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), [&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if ((int64_t(x3.id()) == int64_t(d.selected()))) acc4.push_back(x3); } return acc4; }());
     out.clear_shapes();
     for (const auto& x : v5) *out.add_shapes() = x;
 }
 void toBack(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v5 = rcm::mconcat<::drawing::Shape>([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) == int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), [&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if ((int64_t(x3.id()) != int64_t(d.selected()))) acc4.push_back(x3); } return acc4; }());
+    const auto v5 = rcm::mconcat<::drawing::Shape>([&] { std::vector<::drawing::Shape> acc2; for (const auto& x1 : d.shapes()) { if ((int64_t(x1.id()) == int64_t(d.selected()))) acc2.push_back(x1); } return acc2; }(), [&] { std::vector<::drawing::Shape> acc4; for (const auto& x3 : d.shapes()) { if ((int64_t(x3.id()) != int64_t(d.selected()))) acc4.push_back(x3); } return acc4; }());
     out.clear_shapes();
     for (const auto& x : v5) *out.add_shapes() = x;
 }
@@ -154,7 +154,7 @@ bool canRedo(const rcm::Ctx& c_) {
 void remember(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v4 = rcm::mconcat<::drawing::Snapshot>(d.undo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m1; const auto& v2 = (int64_t((d.undo()).size()) + int64_t(1)); const auto& v3 = d.shapes(); m1.set_n(v2); *m1.mutable_shapes() = v3; return m1; }()});
+    const auto v4 = rcm::mconcat<::drawing::Snapshot>(d.undo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m1; const auto v2 = (int64_t((d.undo()).size()) + int64_t(1)); const auto v3 = d.shapes(); m1.set_n(v2); *m1.mutable_shapes() = v3; return m1; }()});
     out.clear_undo();
     for (const auto& x : v4) *out.add_undo() = x;
     out.clear_redo();
@@ -162,9 +162,9 @@ void remember(rcm::Msg& out_, const rcm::Ctx& c_) {
 void undoOne(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v1 = rcm::at(d.undo(), (int64_t((d.undo()).size()) - int64_t(1))).shapes();
-    const auto& v4 = [&] { std::vector<::drawing::Snapshot> acc3; for (const auto& x2 : d.undo()) { if ((int64_t(x2.n()) < int64_t((d.undo()).size()))) acc3.push_back(x2); } return acc3; }();
-    const auto& v8 = rcm::mconcat<::drawing::Snapshot>(d.redo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m5; const auto& v6 = (int64_t((d.redo()).size()) + int64_t(1)); const auto& v7 = d.shapes(); m5.set_n(v6); *m5.mutable_shapes() = v7; return m5; }()});
+    const auto v1 = rcm::at(d.undo(), (int64_t((d.undo()).size()) - int64_t(1))).shapes();
+    const auto v4 = [&] { std::vector<::drawing::Snapshot> acc3; for (const auto& x2 : d.undo()) { if ((int64_t(x2.n()) < int64_t((d.undo()).size()))) acc3.push_back(x2); } return acc3; }();
+    const auto v8 = rcm::mconcat<::drawing::Snapshot>(d.redo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m5; const auto v6 = (int64_t((d.redo()).size()) + int64_t(1)); const auto v7 = d.shapes(); m5.set_n(v6); *m5.mutable_shapes() = v7; return m5; }()});
     *out.mutable_shapes() = v1;
     out.clear_undo();
     for (const auto& x : v4) *out.add_undo() = x;
@@ -174,9 +174,9 @@ void undoOne(rcm::Msg& out_, const rcm::Ctx& c_) {
 void redoOne(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v1 = rcm::at(d.redo(), (int64_t((d.redo()).size()) - int64_t(1))).shapes();
-    const auto& v4 = [&] { std::vector<::drawing::Snapshot> acc3; for (const auto& x2 : d.redo()) { if ((int64_t(x2.n()) < int64_t((d.redo()).size()))) acc3.push_back(x2); } return acc3; }();
-    const auto& v8 = rcm::mconcat<::drawing::Snapshot>(d.undo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m5; const auto& v6 = (int64_t((d.undo()).size()) + int64_t(1)); const auto& v7 = d.shapes(); m5.set_n(v6); *m5.mutable_shapes() = v7; return m5; }()});
+    const auto v1 = rcm::at(d.redo(), (int64_t((d.redo()).size()) - int64_t(1))).shapes();
+    const auto v4 = [&] { std::vector<::drawing::Snapshot> acc3; for (const auto& x2 : d.redo()) { if ((int64_t(x2.n()) < int64_t((d.redo()).size()))) acc3.push_back(x2); } return acc3; }();
+    const auto v8 = rcm::mconcat<::drawing::Snapshot>(d.undo(), std::vector<::drawing::Snapshot>{[&] { ::drawing::Snapshot m5; const auto v6 = (int64_t((d.undo()).size()) + int64_t(1)); const auto v7 = d.shapes(); m5.set_n(v6); *m5.mutable_shapes() = v7; return m5; }()});
     *out.mutable_shapes() = v1;
     out.clear_redo();
     for (const auto& x : v4) *out.add_redo() = x;
@@ -186,14 +186,14 @@ void redoOne(rcm::Msg& out_, const rcm::Ctx& c_) {
 void keepSelection(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::drawing::DrawingData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v3 = ([&] { bool acc2 = false; for (const auto& x1 : d.shapes()) { if (!((!acc2))) break; acc2 = (acc2 || (int64_t(x1.id()) == int64_t(d.selected()))); } return acc2; }() ? int64_t(d.selected()) : int64_t(0));
+    const auto v3 = ([&] { bool acc2 = false; for (const auto& x1 : d.shapes()) { if (!((!acc2))) break; acc2 = (acc2 || (int64_t(x1.id()) == int64_t(d.selected()))); } return acc2; }() ? int64_t(d.selected()) : int64_t(0));
     out.set_selected(v3);
 }
 QJsonObject scene(const rcm::Ctx& c_) {
     ::drawing::Scene out;
     [[maybe_unused]] const auto& d = rcm::as<::drawing::DrawingData>(c_.d);
-    const auto& v23 = rcm::mconcat<::drawing::SceneShape>([&] { std::vector<::drawing::SceneShape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back([&] { ::drawing::SceneShape m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = x1.kind(); const auto& v6 = int64_t(x1.x()); const auto& v7 = int64_t(x1.y()); const auto& v8 = int64_t(x1.w()); const auto& v9 = int64_t(x1.h()); const auto& v10 = x1.fill(); const auto& v11 = ((int64_t(x1.id()) == int64_t(d.selected())) ? std::string("selected") : std::string("")); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); m3.set_mark(v11); return m3; }()); } return acc2; }(), [&] { std::vector<::drawing::SceneShape> acc13; for (const auto& x12 : d.drafts()) { acc13.push_back([&] { ::drawing::SceneShape m14; const auto& v15 = int64_t(x12.id()); const auto& v16 = x12.kind(); const auto& v17 = int64_t(x12.x()); const auto& v18 = int64_t(x12.y()); const auto& v19 = int64_t(x12.w()); const auto& v20 = int64_t(x12.h()); const auto& v21 = x12.fill(); const auto& v22 = std::string("draft"); m14.set_id(v15); m14.set_kind(v16); m14.set_x(v17); m14.set_y(v18); m14.set_w(v19); m14.set_h(v20); m14.set_fill(v21); m14.set_mark(v22); return m14; }()); } return acc13; }());
-    const auto& v24 = int64_t((d.shapes()).size());
+    const auto v23 = rcm::mconcat<::drawing::SceneShape>([&] { std::vector<::drawing::SceneShape> acc2; for (const auto& x1 : d.shapes()) { acc2.push_back([&] { ::drawing::SceneShape m3; const auto v4 = int64_t(x1.id()); const auto v5 = x1.kind(); const auto v6 = int64_t(x1.x()); const auto v7 = int64_t(x1.y()); const auto v8 = int64_t(x1.w()); const auto v9 = int64_t(x1.h()); const auto v10 = x1.fill(); const auto v11 = ((int64_t(x1.id()) == int64_t(d.selected())) ? std::string("selected") : std::string("")); m3.set_id(v4); m3.set_kind(v5); m3.set_x(v6); m3.set_y(v7); m3.set_w(v8); m3.set_h(v9); m3.set_fill(v10); m3.set_mark(v11); return m3; }()); } return acc2; }(), [&] { std::vector<::drawing::SceneShape> acc13; for (const auto& x12 : d.drafts()) { acc13.push_back([&] { ::drawing::SceneShape m14; const auto v15 = int64_t(x12.id()); const auto v16 = x12.kind(); const auto v17 = int64_t(x12.x()); const auto v18 = int64_t(x12.y()); const auto v19 = int64_t(x12.w()); const auto v20 = int64_t(x12.h()); const auto v21 = x12.fill(); const auto v22 = std::string("draft"); m14.set_id(v15); m14.set_kind(v16); m14.set_x(v17); m14.set_y(v18); m14.set_w(v19); m14.set_h(v20); m14.set_fill(v21); m14.set_mark(v22); return m14; }()); } return acc13; }());
+    const auto v24 = int64_t((d.shapes()).size());
     out.clear_shapes();
     for (const auto& x : v23) *out.add_shapes() = x;
     out.set_count(v24);

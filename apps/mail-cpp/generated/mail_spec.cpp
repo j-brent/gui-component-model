@@ -10,13 +10,13 @@ namespace mail::fn {
 void nextReq(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = (int64_t(d.req()) + int64_t(1));
+    const auto v1 = (int64_t(d.req()) + int64_t(1));
     out.set_req(v1);
 }
 QJsonObject fetchReq(const rcm::Ctx& c_) {
     ::mail::Fetch out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = int64_t(d.req());
+    const auto v1 = int64_t(d.req());
     out.set_req(v1);
     return rcm::toJson(out);
 }
@@ -29,20 +29,20 @@ void merge(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Fetched>(c_.ev);
-    const auto& v13 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : ev.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = x1.folder(); const auto& v6 = x1.sender(); const auto& v7 = x1.to(); const auto& v8 = x1.subject(); const auto& v9 = x1.body(); const auto& v12 = (x1.read() || [&] { bool acc11 = false; for (const auto& x10 : d.messages()) { if (!((!acc11))) break; acc11 = (acc11 || ((int64_t(x10.id()) == int64_t(x1.id())) && x10.read())); } return acc11; }()); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v12); return m3; }()); } return acc2; }();
+    const auto v13 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : ev.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto v4 = int64_t(x1.id()); const auto v5 = x1.folder(); const auto v6 = x1.sender(); const auto v7 = x1.to(); const auto v8 = x1.subject(); const auto v9 = x1.body(); const auto v12 = (x1.read() || [&] { bool acc11 = false; for (const auto& x10 : d.messages()) { if (!((!acc11))) break; acc11 = (acc11 || ((int64_t(x10.id()) == int64_t(x1.id())) && x10.read())); } return acc11; }()); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v12); return m3; }()); } return acc2; }();
     out.clear_messages();
     for (const auto& x : v13) *out.add_messages() = x;
 }
 void countStale(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = (int64_t(d.stale()) + int64_t(1));
+    const auto v1 = (int64_t(d.stale()) + int64_t(1));
     out.set_stale(v1);
 }
 void pickFolder(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Pick>(c_.ev);
-    const auto& v1 = ev.folder();
+    const auto v1 = ev.folder();
     out.set_folder(v1);
 }
 bool known(const rcm::Ctx& c_) {
@@ -54,8 +54,8 @@ void openMessage(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Open>(c_.ev);
-    const auto& v1 = int64_t(ev.id());
-    const auto& v12 = [&] { std::vector<::mail::Mail> acc3; for (const auto& x2 : d.messages()) { acc3.push_back([&] { ::mail::Mail m4; const auto& v5 = int64_t(x2.id()); const auto& v6 = x2.folder(); const auto& v7 = x2.sender(); const auto& v8 = x2.to(); const auto& v9 = x2.subject(); const auto& v10 = x2.body(); const auto& v11 = (x2.read() || (int64_t(x2.id()) == int64_t(ev.id()))); m4.set_id(v5); m4.set_folder(v6); m4.set_sender(v7); m4.set_to(v8); m4.set_subject(v9); m4.set_body(v10); m4.set_read(v11); return m4; }()); } return acc3; }();
+    const auto v1 = int64_t(ev.id());
+    const auto v12 = [&] { std::vector<::mail::Mail> acc3; for (const auto& x2 : d.messages()) { acc3.push_back([&] { ::mail::Mail m4; const auto v5 = int64_t(x2.id()); const auto v6 = x2.folder(); const auto v7 = x2.sender(); const auto v8 = x2.to(); const auto v9 = x2.subject(); const auto v10 = x2.body(); const auto v11 = (x2.read() || (int64_t(x2.id()) == int64_t(ev.id()))); m4.set_id(v5); m4.set_folder(v6); m4.set_sender(v7); m4.set_to(v8); m4.set_subject(v9); m4.set_body(v10); m4.set_read(v11); return m4; }()); } return acc3; }();
     out.set_open(v1);
     out.clear_messages();
     for (const auto& x : v12) *out.add_messages() = x;
@@ -75,22 +75,22 @@ bool canTrash(const rcm::Ctx& c_) {
 void archiveOpen(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v11 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = ((int64_t(x1.id()) == int64_t(d.open())) ? std::string("archive") : x1.folder()); const auto& v6 = x1.sender(); const auto& v7 = x1.to(); const auto& v8 = x1.subject(); const auto& v9 = x1.body(); const auto& v10 = x1.read(); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v10); return m3; }()); } return acc2; }();
+    const auto v11 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto v4 = int64_t(x1.id()); const auto v5 = ((int64_t(x1.id()) == int64_t(d.open())) ? std::string("archive") : x1.folder()); const auto v6 = x1.sender(); const auto v7 = x1.to(); const auto v8 = x1.subject(); const auto v9 = x1.body(); const auto v10 = x1.read(); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v10); return m3; }()); } return acc2; }();
     out.clear_messages();
     for (const auto& x : v11) *out.add_messages() = x;
 }
 void trashOpen(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v11 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto& v4 = int64_t(x1.id()); const auto& v5 = ((int64_t(x1.id()) == int64_t(d.open())) ? std::string("trash") : x1.folder()); const auto& v6 = x1.sender(); const auto& v7 = x1.to(); const auto& v8 = x1.subject(); const auto& v9 = x1.body(); const auto& v10 = x1.read(); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v10); return m3; }()); } return acc2; }();
+    const auto v11 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { acc2.push_back([&] { ::mail::Mail m3; const auto v4 = int64_t(x1.id()); const auto v5 = ((int64_t(x1.id()) == int64_t(d.open())) ? std::string("trash") : x1.folder()); const auto v6 = x1.sender(); const auto v7 = x1.to(); const auto v8 = x1.subject(); const auto v9 = x1.body(); const auto v10 = x1.read(); m3.set_id(v4); m3.set_folder(v5); m3.set_sender(v6); m3.set_to(v7); m3.set_subject(v8); m3.set_body(v9); m3.set_read(v10); return m3; }()); } return acc2; }();
     out.clear_messages();
     for (const auto& x : v11) *out.add_messages() = x;
 }
 QJsonObject toArchive(const rcm::Ctx& c_) {
     ::mail::Move out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = int64_t(d.open());
-    const auto& v2 = std::string("archive");
+    const auto v1 = int64_t(d.open());
+    const auto v2 = std::string("archive");
     out.set_id(v1);
     out.set_folder(v2);
     return rcm::toJson(out);
@@ -98,8 +98,8 @@ QJsonObject toArchive(const rcm::Ctx& c_) {
 QJsonObject toTrash(const rcm::Ctx& c_) {
     ::mail::Move out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = int64_t(d.open());
-    const auto& v2 = std::string("trash");
+    const auto v1 = int64_t(d.open());
+    const auto v2 = std::string("trash");
     out.set_id(v1);
     out.set_folder(v2);
     return rcm::toJson(out);
@@ -119,9 +119,9 @@ void replyDraft(rcm::Msg& out_, const rcm::Ctx& c_) {
 QJsonObject draftProps(const rcm::Ctx& c_) {
     ::mail::Draft out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = d.draft().to();
-    const auto& v2 = d.draft().subject();
-    const auto& v3 = d.draft().body();
+    const auto v1 = d.draft().to();
+    const auto v2 = d.draft().subject();
+    const auto v3 = d.draft().body();
     out.set_to(v1);
     out.set_subject(v2);
     out.set_body(v3);
@@ -131,8 +131,8 @@ void queue(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Draft>(c_.ev);
-    const auto& v6 = rcm::mconcat<::mail::Outgoing>(d.outbox(), std::vector<::mail::Outgoing>{[&] { ::mail::Outgoing m1; const auto& v2 = int64_t(d.next()); const auto& v3 = ev.to(); const auto& v4 = ev.subject(); const auto& v5 = ev.body(); m1.set_id(v2); m1.set_to(v3); m1.set_subject(v4); m1.set_body(v5); return m1; }()});
-    const auto& v7 = (int64_t(d.next()) + int64_t(1));
+    const auto v6 = rcm::mconcat<::mail::Outgoing>(d.outbox(), std::vector<::mail::Outgoing>{[&] { ::mail::Outgoing m1; const auto v2 = int64_t(d.next()); const auto v3 = ev.to(); const auto v4 = ev.subject(); const auto v5 = ev.body(); m1.set_id(v2); m1.set_to(v3); m1.set_subject(v4); m1.set_body(v5); return m1; }()});
+    const auto v7 = (int64_t(d.next()) + int64_t(1));
     out.clear_outbox();
     for (const auto& x : v6) *out.add_outbox() = x;
     out.set_next(v7);
@@ -141,7 +141,7 @@ void cancel(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Cancel>(c_.ev);
-    const auto& v3 = [&] { std::vector<::mail::Outgoing> acc2; for (const auto& x1 : d.outbox()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
+    const auto v3 = [&] { std::vector<::mail::Outgoing> acc2; for (const auto& x1 : d.outbox()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
     out.clear_outbox();
     for (const auto& x : v3) *out.add_outbox() = x;
 }
@@ -152,10 +152,10 @@ bool hasOutbox(const rcm::Ctx& c_) {
 QJsonObject head(const rcm::Ctx& c_) {
     ::mail::Outgoing out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v1 = int64_t(rcm::at(d.outbox(), int64_t(0)).id());
-    const auto& v2 = rcm::at(d.outbox(), int64_t(0)).to();
-    const auto& v3 = rcm::at(d.outbox(), int64_t(0)).subject();
-    const auto& v4 = rcm::at(d.outbox(), int64_t(0)).body();
+    const auto v1 = int64_t(rcm::at(d.outbox(), int64_t(0)).id());
+    const auto v2 = rcm::at(d.outbox(), int64_t(0)).to();
+    const auto v3 = rcm::at(d.outbox(), int64_t(0)).subject();
+    const auto v4 = rcm::at(d.outbox(), int64_t(0)).body();
     out.set_id(v1);
     out.set_to(v2);
     out.set_subject(v3);
@@ -176,8 +176,8 @@ void dropSent(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Sent>(c_.ev);
-    const auto& v3 = [&] { std::vector<::mail::Outgoing> acc2; for (const auto& x1 : d.outbox()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
-    const auto& v4 = std::string("");
+    const auto v3 = [&] { std::vector<::mail::Outgoing> acc2; for (const auto& x1 : d.outbox()) { if ((int64_t(x1.id()) != int64_t(ev.id()))) acc2.push_back(x1); } return acc2; }();
+    const auto v4 = std::string("");
     out.clear_outbox();
     for (const auto& x : v3) *out.add_outbox() = x;
     out.set_error(v4);
@@ -185,16 +185,16 @@ void dropSent(rcm::Msg& out_, const rcm::Ctx& c_) {
 void noteFailure(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::MailData&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Failed>(c_.ev);
-    const auto& v1 = ev.reason();
+    const auto v1 = ev.reason();
     out.set_error(v1);
 }
 QJsonObject view(const rcm::Ctx& c_) {
     ::mail::MailView out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::MailData>(c_.d);
-    const auto& v3 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { if ((x1.folder() == d.folder())) acc2.push_back(x1); } return acc2; }();
-    const auto& v6 = [&] { std::vector<::mail::Mail> acc5; for (const auto& x4 : d.messages()) { if ((int64_t(x4.id()) == int64_t(d.open()))) acc5.push_back(x4); } return acc5; }();
-    const auto& v9 = int64_t(([&] { std::vector<::mail::Mail> acc8; for (const auto& x7 : d.messages()) { if (((x7.folder() == std::string("inbox")) && (!x7.read()))) acc8.push_back(x7); } return acc8; }()).size());
-    const auto& v10 = int64_t((d.outbox()).size());
+    const auto v3 = [&] { std::vector<::mail::Mail> acc2; for (const auto& x1 : d.messages()) { if ((x1.folder() == d.folder())) acc2.push_back(x1); } return acc2; }();
+    const auto v6 = [&] { std::vector<::mail::Mail> acc5; for (const auto& x4 : d.messages()) { if ((int64_t(x4.id()) == int64_t(d.open()))) acc5.push_back(x4); } return acc5; }();
+    const auto v9 = int64_t(([&] { std::vector<::mail::Mail> acc8; for (const auto& x7 : d.messages()) { if (((x7.folder() == std::string("inbox")) && (!x7.read()))) acc8.push_back(x7); } return acc8; }()).size());
+    const auto v10 = int64_t((d.outbox()).size());
     out.clear_shown();
     for (const auto& x : v3) *out.add_shown() = x;
     out.clear_reading();

@@ -9,9 +9,9 @@ namespace compose::fn {
 void load(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::Draft&>(out_);
     [[maybe_unused]] const auto& props = rcm::as<::mail::Draft>(c_.props);
-    const auto& v1 = props.to();
-    const auto& v2 = props.subject();
-    const auto& v3 = props.body();
+    const auto v1 = props.to();
+    const auto v2 = props.subject();
+    const auto v3 = props.body();
     out.set_to(v1);
     out.set_subject(v2);
     out.set_body(v3);
@@ -19,19 +19,19 @@ void load(rcm::Msg& out_, const rcm::Ctx& c_) {
 void setTo(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::Draft&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::To>(c_.ev);
-    const auto& v1 = ev.to();
+    const auto v1 = ev.to();
     out.set_to(v1);
 }
 void setSubject(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::Draft&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Subject>(c_.ev);
-    const auto& v1 = ev.subject();
+    const auto v1 = ev.subject();
     out.set_subject(v1);
 }
 void setBody(rcm::Msg& out_, const rcm::Ctx& c_) {
     auto& out = static_cast<::mail::Draft&>(out_);
     [[maybe_unused]] const auto& ev = rcm::as<::mail::Body>(c_.ev);
-    const auto& v1 = ev.body();
+    const auto v1 = ev.body();
     out.set_body(v1);
 }
 bool complete(const rcm::Ctx& c_) {
@@ -45,9 +45,9 @@ bool hasText(const rcm::Ctx& c_) {
 QJsonObject draft(const rcm::Ctx& c_) {
     ::mail::Draft out;
     [[maybe_unused]] const auto& d = rcm::as<::mail::Draft>(c_.d);
-    const auto& v1 = d.to();
-    const auto& v2 = d.subject();
-    const auto& v3 = d.body();
+    const auto v1 = d.to();
+    const auto v2 = d.subject();
+    const auto v3 = d.body();
     out.set_to(v1);
     out.set_subject(v2);
     out.set_body(v3);

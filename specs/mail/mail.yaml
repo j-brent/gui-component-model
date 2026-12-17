@@ -87,7 +87,7 @@ functions:
   toTrash:     {kind: payload, in: {d: MailData}, out: Move, contract: "-> {id: open, folder: trash}", cel: '{"id": d.open, "folder": "trash"}'}
 
   # writing
-  newDraft:    {kind: action, in: {}, contract: "draft := an empty draft", cel: '{"draft": Draft{}}'}
+  newDraft:    {kind: action, in: {d: MailData}, contract: "draft := an empty draft", cel: '{"draft": Draft{}}'}
   replyDraft:
     kind: action
     in: {d: MailData}

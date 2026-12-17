@@ -289,6 +289,8 @@ class Translator:
         ops = {"_+_": "add", "_-_": "sub", "_*_": "mul", "_/_": "div", "_%_": "rem"}
         if fn in ops and all(k == "int" for k in kinds):
             return f"{C}::{ops[fn]}({args[0][0]}, {args[1][0]})?", ("int",)
+        if fn == "_+_" and kinds == ["string", "string"]:
+            return f"format!(\"{{}}{{}}\", {args[0][0]}, {args[1][0]})", ("string",)
         if fn == "_+_" and all(k in ("rep_int", "vec_int", "empty") for k in kinds):
             return f"{C}::concat({self.ints(*args[0])}, {self.ints(*args[1])})", ("vec_int",)
         if fn == "_+_" and all(k in ("rep_msg", "vec_msg", "empty") for k in kinds):

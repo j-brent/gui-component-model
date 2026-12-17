@@ -1,0 +1,182 @@
+[
+ {
+  "objectName": "refresh",
+  "event": "Refresh",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "new",
+  "event": "New",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "inbox",
+  "event": "Pick",
+  "context": {
+   "folder": "inbox"
+  },
+  "target": null
+ },
+ {
+  "objectName": "archive",
+  "event": "Pick",
+  "context": {
+   "folder": "archive"
+  },
+  "target": null
+ },
+ {
+  "objectName": "sent",
+  "event": "Pick",
+  "context": {
+   "folder": "sent"
+  },
+  "target": null
+ },
+ {
+  "objectName": "trash",
+  "event": "Pick",
+  "context": {
+   "folder": "trash"
+  },
+  "target": null
+ },
+ {
+  "objectName": "outbox",
+  "event": "ShowOutbox",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "openRow",
+  "event": "Open",
+  "context": "bound",
+  "target": null
+ },
+ {
+  "objectName": "back",
+  "event": "Back",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "reply",
+  "event": "Reply",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "archiveIt",
+  "event": "Archive",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "deleteIt",
+  "event": "Delete",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "cancelRow",
+  "event": "Cancel",
+  "context": "bound",
+  "target": null
+ },
+ {
+  "objectName": "retry",
+  "event": "Retry",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "Compose.toAlex",
+  "event": "To",
+  "context": {
+   "to": "alex@example.com"
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.toSam",
+  "event": "To",
+  "context": {
+   "to": "sam@example.com"
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.sStatus",
+  "event": "Subject",
+  "context": {
+   "subject": "Status update"
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.sLunch",
+  "event": "Subject",
+  "context": {
+   "subject": "Lunch?"
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.bGood",
+  "event": "Body",
+  "context": {
+   "body": "Sounds good, see you then."
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.bLook",
+  "event": "Body",
+  "context": {
+   "body": "Thanks! I'll take a look today."
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.bMove",
+  "event": "Body",
+  "context": {
+   "body": "Can we move this to next week?"
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.bDone",
+  "event": "Body",
+  "context": {
+   "body": "All done here, see you on Monday."
+  },
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.yes",
+  "event": "ConfirmDiscard",
+  "context": {},
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.keep",
+  "event": "KeepEditing",
+  "context": {},
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.send",
+  "event": "Send",
+  "context": {},
+  "target": "Compose"
+ },
+ {
+  "objectName": "Compose.discard",
+  "event": "Discard",
+  "context": {},
+  "target": "Compose"
+ }
+]

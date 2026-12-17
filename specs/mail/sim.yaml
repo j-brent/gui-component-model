@@ -11,13 +11,13 @@ types: {proto: mail.proto, package: mail, record: SimData}
 data:
   mailbox:
     - {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"}
-    - {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."}
+    - {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."}
     - {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true}
     - {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}
   arriving:
     - {id: 5, folder: inbox, sender: Robin, to: me, subject: Train tickets, body: "Booked for the 9:12. See you on the platform."}
     - {id: 6, folder: inbox, sender: Sam, to: me, subject: "Re: Quarterly report", body: "Thanks for the comments, all in."}
-    - {id: 7, folder: inbox, sender: Kim, to: me, subject: Dinner, body: "Saturday at ours? Bring nothing but yourselves."}
+    - {id: 7, folder: inbox, sender: Kim, to: me, subject: Dinner, body: "Saturday at ours? Bring nothing."}
   delivered: []
   fetches: []
 

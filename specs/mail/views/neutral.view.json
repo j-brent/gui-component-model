@@ -9,7 +9,8 @@
    "align": "center",
    "children": [
     "top",
-    "body",
+    "folders",
+    "pane",
     "status"
    ]
   },
@@ -22,7 +23,8 @@
     "linkOff",
     "linkSync",
     "linkFresh",
-    "refresh"
+    "refresh",
+    "new"
    ]
   },
   {
@@ -81,25 +83,36 @@
    "text": "Refresh"
   },
   {
-   "id": "body",
-   "component": "Row",
-   "align": "start",
-   "gap": 16,
-   "children": [
-    "side",
-    "pane"
+   "id": "new",
+   "component": "Button",
+   "child": "newLabel",
+   "action": {
+    "event": {
+     "name": "New"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/New"
+    }
    ]
   },
   {
-   "id": "side",
-   "component": "Column",
+   "id": "newLabel",
+   "component": "Text",
+   "text": "New"
+  },
+  {
+   "id": "folders",
+   "component": "Row",
+   "gap": 4,
    "children": [
     "inbox",
     "archive",
     "sent",
     "trash",
-    "outbox",
-    "new"
+    "outbox"
    ]
   },
   {
@@ -215,33 +228,12 @@
    "formatString": "Outbox (${/derived/box/waiting})"
   },
   {
-   "id": "new",
-   "component": "Button",
-   "child": "newLabel",
-   "action": {
-    "event": {
-     "name": "New"
-    }
-   },
-   "variant": "primary",
-   "checks": [
-    {
-     "@path": "/enabled/New"
-    }
-   ]
-  },
-  {
-   "id": "newLabel",
-   "component": "Text",
-   "text": "New message"
-  },
-  {
    "id": "pane",
    "component": "Box",
    "border": "#d9cfe0",
    "radius": 10,
-   "width": 500,
-   "height": 380,
+   "width": 404,
+   "height": 400,
    "children": [
     "folderPane",
     "readPane",
@@ -483,7 +475,7 @@
    "id": "outboxNote",
    "component": "Text",
    "variant": "caption",
-   "text": "Sent in this order while online. The first one cannot be cancelled while it is on its way."
+   "text": "Sent in this order while online."
   },
   {
    "id": "queued",
@@ -553,7 +545,7 @@
    "id": "offline",
    "component": "Text",
    "variant": "caption",
-   "formatString": "Offline: ${/derived/box/waiting} message(s) wait in the outbox. Archive and delete need the connection.",
+   "formatString": "Offline: ${/derived/box/waiting} waiting in the outbox.",
    "visible": {
     "@path": "/state/Offline"
    }
@@ -583,7 +575,7 @@
    "id": "failedText",
    "component": "Text",
    "color": "#b91c1c",
-   "formatString": "Not sent: ${/data/error}. Trying again in 10 s."
+   "formatString": "Not sent: ${/data/error}."
   },
   {
    "id": "retry",
@@ -609,7 +601,7 @@
    "id": "stale",
    "component": "Text",
    "variant": "caption",
-   "formatString": "Sync replies dropped as out of date: ${/data/stale}"
+   "formatString": "Old sync replies dropped: ${/data/stale}"
   }
  ]
 }

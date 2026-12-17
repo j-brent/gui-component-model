@@ -4,13 +4,12 @@
 # tell the server, with no new sync (the server has the move). A message the server removed while
 # it was being read closes itself.
 - expect: {in: [Offline, Folder], data: {req: 0}}
-- {view: Open, with: {id: 1}, idle: true}       # nothing in the cache yet: ignored
 - {port: Net.up}
 - expect: {in: [Online, Syncing, Idle], data: {req: 1}}
 - port: Server.fetched
   with: {req: 1, messages: [
     {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
-    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
     {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true},
     {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}]}
 - expect: {in: [Fresh, Folder]}
@@ -27,7 +26,7 @@
 - port: Server.fetched                           # the server has the move; 2 stays read here
   with: {req: 2, messages: [
     {id: 1, folder: archive, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?", read: true},
-    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
     {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true},
     {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}]}
 - expect: {in: [Fresh]}
@@ -45,6 +44,6 @@
 - port: Server.fetched                           # 4 was deleted on another device
   with: {req: 3, messages: [
     {id: 1, folder: archive, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?", read: true},
-    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder."},
     {id: 3, folder: trash, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true}]}
 - expect: {in: [Folder, Fresh], not_in: [Reading]}

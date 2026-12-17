@@ -140,9 +140,16 @@ static QJsonDocument readJson(const QString& path) {
 // Press a generated button: a click, or for a button held down (clickmap phase "press" /
 // "release") the signal its handler listens to. Qt >= 6.8 has an invokable click(); older
 // versions only the clicked() signal.
+// A Canvas (clickmap context "pointer") gets the pointer through its `poke` property.
 static void activate(QObject* btn, const QJsonObject& hit, const QJsonObject& ctx = {}) {
     if (hit.contains("input")) {                // a TextField: type the step's text into it
         btn->setProperty("text", ctx[hit["input"].toString()].toString());
+        return;
+    }
+    if (hit.contains("pointer")) {
+        static int n = 0;                      // a new value every time, so the change is always seen
+        btn->setProperty("poke", QVariantMap{{"phase", hit["pointer"].toString()}, {"x", ctx["x"].toInt()},
+                                             {"y", ctx["y"].toInt()}, {"n", ++n}});
         return;
     }
     QString phase = hit["phase"].toString("click");
@@ -187,6 +194,8 @@ static bool findHit(const QJsonArray& clickmap, const QString& ev, const QJsonOb
             rest.remove(o["input"].toString());
             lit.remove(o["input"].toString());
             if (!ctx.contains(o["input"].toString()) || rest != lit) continue;
+        } else if (o["context"].isString() && o["context"].toString() == "pointer") {
+            // a Canvas: the step gives the pointer position
         } else if (o["context"].isString() && o["context"].toString() == "bound") {
             name += QString::fromUtf8(QJsonDocument(ctx).toJson(QJsonDocument::Compact));
         } else if (o["context"].toObject() != ctx) {

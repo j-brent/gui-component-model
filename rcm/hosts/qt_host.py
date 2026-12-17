@@ -69,15 +69,21 @@ class Bridge(QObject):
     def vm(self):
         return self._vm
 
+    @staticmethod
+    def _js(payload):
+        """A payload from QML: JavaScript has only doubles, so a whole number (a Canvas position,
+        Math.round(x)) arrives as 60.0; it is sent on as the int it is."""
+        return {k: int(v) if isinstance(v, float) and v.is_integer() else v for k, v in dict(payload or {}).items()}
+
     @Slot(str, "QVariantMap")
     def send(self, name, payload):
-        self.rt.send(name, dict(payload or {}), "view")
+        self.rt.send(name, self._js(payload), "view")
         self._after()
 
     @Slot(str, str, "QVariantMap")
     def sendTo(self, target, name, payload):
         """An event from a button in a nested component's view, delivered to that component only."""
-        self.rt.send(name, dict(payload or {}), "view", target=target)
+        self.rt.send(name, self._js(payload), "view", target=target)
         self._after()
 
     def port_event(self, port, ev, payload):
@@ -136,6 +142,8 @@ def _hit(clickmap, ev, ctx, target=None):
                     {k: v for k, v in c["context"].items() if k != f}:
                 return c, name
             continue
+        if c["context"] == "pointer":     # a Canvas: the step gives the pointer position
+            return c, name
         if c["context"] == "bound":
             return c, name + json.dumps(ctx, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         if c["context"] == ctx:
@@ -145,12 +153,21 @@ def _hit(clickmap, ev, ctx, target=None):
 
 def _activate(btn, hit, ctx=None):
     """Press a generated button: a click, or for a button held down (phase press / release) the
-    signal its handler listens to. A TextField gets the step's text typed into it."""
+    signal its handler listens to. A TextField gets the step's text typed into it; a Canvas gets
+    the pointer through its `poke` property."""
     if hit.get("input"):
         btn.setProperty("text", (ctx or {})[hit["input"]])
         return
+    if "pointer" in hit:
+        _activate.n += 1          # a new value every time, so the change is always seen
+        btn.setProperty("poke", {"phase": hit["pointer"], "x": (ctx or {}).get("x", 0),
+                                 "y": (ctx or {}).get("y", 0), "n": _activate.n})
+        return
     phase = hit.get("phase", "click")
     QMetaObject.invokeMethod(btn, {"click": "click", "press": "pressed", "release": "released"}[phase])
+
+
+_activate.n = 0
 
 
 def replay(app, engine, bridge, script, clickmap, golden, shots=None):

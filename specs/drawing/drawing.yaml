@@ -1,0 +1,248 @@
+# Notation v0.2 — an Inkscape-like drawing app: rectangles and ellipses on a canvas. Types: drawing.proto.
+# Tools are modes (Select, Draw), each with its own pointer gesture inside. The scene is a list in
+# the record, and its order is the z-order. Undo and redo keep whole scenes.
+component: Drawing
+doc: >
+  Draw rectangles and ellipses by dragging on the canvas; select a shape by clicking it and move
+  it by dragging; recolour, delete, raise or lower the selected shape; undo and redo every change
+  to the scene.
+
+types: {proto: drawing.proto, package: drawing, record: DrawingData}
+
+data: {shapes: [], selected: 0, next: 1, kind: rect, fill: "#f5c84c", ax: 0, ay: 0, ox: 0, oy: 0,
+       drafts: [], undo: [], redo: []}
+
+events:                    # all from the view: the tool bar, the canvas and the command buttons
+  SelectTool: Empty
+  DrawTool:   Kind
+  Press:      Point        # the canvas: the pointer went down,
+  Move:       Point        #   moved while down,
+  Release:    Point        #   and went up
+  Paint:      Paint
+  Delete:     Empty
+  Raise:      Empty
+  Lower:      Empty
+  Undo:       Empty
+  Redo:       Empty
+
+functions:
+  # ---- hit testing: the topmost shape under the pointer (the last one in the list)
+  onShape:
+    kind: guard
+    in: {d: DrawingData, ev: Point}
+    contract: "some shape contains the point: inside its box (rect) or its ellipse"
+    cel: >-
+      d.shapes.exists(s, s.kind == "ellipse"
+        ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h
+          + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h
+        : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)
+  pick:
+    kind: action
+    in: {d: DrawingData, ev: Point}
+    contract: "selected := the last shape containing the point; ax, ay := the point"
+    cel: >-
+      {"selected": d.shapes.filter(s, s.kind == "ellipse"
+          ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h
+            + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h
+          : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)
+        [size(d.shapes.filter(s, s.kind == "ellipse"
+          ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h
+            + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h
+          : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)) - 1].id,
+       "ax": ev.x, "ay": ev.y}
+  grab:
+    kind: action
+    in: {d: DrawingData}
+    contract: "ox, oy := the position of the selected shape"
+    cel: '{"ox": d.shapes.filter(s, s.id == d.selected)[0].x, "oy": d.shapes.filter(s, s.id == d.selected)[0].y}'
+  deselect:  {kind: action, in: {d: DrawingData}, contract: "selected := 0", cel: '{"selected": 0}'}
+
+  # ---- moving the selected shape
+  farEnough:
+    kind: guard
+    in: {d: DrawingData, ev: Point}
+    contract: "the pointer is more than 3 px from where it went down (a drag, not a click)"
+    cel: '(ev.x - d.ax) * (ev.x - d.ax) + (ev.y - d.ay) * (ev.y - d.ay) > 9'
+  dragTo:
+    kind: action
+    in: {d: DrawingData, ev: Point}
+    contract: "the selected shape's position := ox, oy + (the point - the anchor)"
+    cel: >-
+      {"shapes": d.shapes.map(s, s.id == d.selected
+        ? Shape{id: s.id, kind: s.kind, x: d.ox + ev.x - d.ax, y: d.oy + ev.y - d.ay, w: s.w, h: s.h, fill: s.fill}
+        : s)}
+
+  # ---- drawing a new shape: the draft spans the anchor and the pointer
+  startDraft:
+    kind: action
+    in: {d: DrawingData, ev: Point}
+    contract: "ax, ay := the point; drafts := [a shape of the tool's kind and size 0 there]"
+    cel: >-
+      {"ax": ev.x, "ay": ev.y,
+       "drafts": [Shape{id: d.next, kind: d.kind, x: ev.x, y: ev.y, w: 0, h: 0, fill: d.fill}]}
+  sizeDraft:
+    kind: action
+    in: {d: DrawingData, ev: Point}
+    contract: "drafts := [the shape whose box has the anchor and the point as opposite corners]"
+    cel: >-
+      {"drafts": [Shape{id: d.next, kind: d.kind,
+        x: ev.x < d.ax ? ev.x : d.ax, y: ev.y < d.ay ? ev.y : d.ay,
+        w: ev.x < d.ax ? d.ax - ev.x : ev.x - d.ax, h: ev.y < d.ay ? d.ay - ev.y : ev.y - d.ay,
+        fill: d.fill}]}
+  bigEnough:
+    kind: guard
+    in: {d: DrawingData, ev: Point}
+    contract: "the box from the anchor to the point is at least 4 px wide and high"
+    cel: '(ev.x - d.ax >= 4 || d.ax - ev.x >= 4) && (ev.y - d.ay >= 4 || d.ay - ev.y >= 4)'
+  addDraft:
+    kind: action
+    in: {d: DrawingData}
+    contract: "shapes += drafts (on top); selected := its id; next += 1; drafts := []"
+    cel: '{"shapes": d.shapes + d.drafts, "selected": d.next, "next": d.next + 1, "drafts": []}'
+  dropDraft: {kind: action, in: {d: DrawingData}, contract: "drafts := []", cel: '{"drafts": []}'}
+
+  # ---- tools and style
+  setKind:   {kind: action, in: {d: DrawingData, ev: Kind}, contract: "kind := ev.kind", cel: '{"kind": ev.kind}'}
+  setFill:   {kind: action, in: {d: DrawingData, ev: Paint}, contract: "fill := ev.fill", cel: '{"fill": ev.fill}'}
+  recolour:
+    kind: action
+    in: {d: DrawingData, ev: Paint}
+    contract: "the selected shape's fill := ev.fill"
+    cel: >-
+      {"shapes": d.shapes.map(s, s.id == d.selected
+        ? Shape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h, fill: ev.fill} : s)}
+
+  # ---- commands on the selected shape; z-order is list order
+  hasSelection: {kind: guard, in: {d: DrawingData}, contract: "selected != 0", cel: 'd.selected != 0'}
+  pointerUp:
+    kind: guard
+    in: {state: active}
+    contract: "no pointer gesture is going on (not Pressed, Moving or Sizing)"
+    cel: '!state.Pressed && !state.Moving && !state.Sizing'
+  remove:
+    kind: action
+    in: {d: DrawingData}
+    contract: "shapes := shapes without the selected one; selected := 0"
+    cel: '{"shapes": d.shapes.filter(s, s.id != d.selected), "selected": 0}'
+  toFront:
+    kind: action
+    in: {d: DrawingData}
+    contract: "the selected shape moves to the end of the list (on top)"
+    cel: '{"shapes": d.shapes.filter(s, s.id != d.selected) + d.shapes.filter(s, s.id == d.selected)}'
+  toBack:
+    kind: action
+    in: {d: DrawingData}
+    contract: "the selected shape moves to the start of the list (at the bottom)"
+    cel: '{"shapes": d.shapes.filter(s, s.id == d.selected) + d.shapes.filter(s, s.id != d.selected)}'
+
+  # ---- undo and redo: stacks of whole scenes
+  canUndo: {kind: guard, in: {d: DrawingData}, contract: "undo is not empty", cel: 'size(d.undo) > 0'}
+  canRedo: {kind: guard, in: {d: DrawingData}, contract: "redo is not empty", cel: 'size(d.redo) > 0'}
+  remember:
+    kind: action
+    in: {d: DrawingData}
+    contract: "push shapes onto undo; redo := [] (a new change forgets what was undone)"
+    cel: '{"undo": d.undo + [Snapshot{n: size(d.undo) + 1, shapes: d.shapes}], "redo": []}'
+  undoOne:
+    kind: action
+    in: {d: DrawingData}
+    contract: "push shapes onto redo; shapes := the top of undo, popped"
+    cel: >-
+      {"shapes": d.undo[size(d.undo) - 1].shapes,
+       "undo": d.undo.filter(u, u.n < size(d.undo)),
+       "redo": d.redo + [Snapshot{n: size(d.redo) + 1, shapes: d.shapes}]}
+  redoOne:
+    kind: action
+    in: {d: DrawingData}
+    contract: "push shapes onto undo; shapes := the top of redo, popped"
+    cel: >-
+      {"shapes": d.redo[size(d.redo) - 1].shapes,
+       "redo": d.redo.filter(r, r.n < size(d.redo)),
+       "undo": d.undo + [Snapshot{n: size(d.undo) + 1, shapes: d.shapes}]}
+  keepSelection:
+    kind: action
+    in: {d: DrawingData}
+    contract: "selected := 0 if the selected shape is no longer in the scene"
+    cel: '{"selected": d.shapes.exists(s, s.id == d.selected) ? d.selected : 0}'
+
+  # ---- for the view and the invariants
+  scene:
+    kind: payload
+    in: {d: DrawingData}
+    out: Scene
+    contract: "shapes then drafts, each with mark selected / draft / \"\"; count := size(shapes)"
+    cel: >-
+      {"shapes": d.shapes.map(s, SceneShape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h,
+                                             fill: s.fill, mark: s.id == d.selected ? "selected" : ""})
+               + d.drafts.map(s, SceneShape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h,
+                                             fill: s.fill, mark: "draft"}),
+       "count": size(d.shapes)}
+  selectionExists:
+    kind: guard
+    in: {d: DrawingData}
+    contract: "selected is 0 or the id of a shape in the scene"
+    cel: 'd.selected == 0 || d.shapes.exists(s, s.id == d.selected)'
+  hasDraft: {kind: guard, in: {d: DrawingData}, contract: "drafts has one item", cel: 'size(d.drafts) == 1'}
+  noDraft:  {kind: guard, in: {d: DrawingData}, contract: "drafts is empty", cel: 'size(d.drafts) == 0'}
+  undoNumbered:
+    kind: guard
+    in: {d: DrawingData}
+    contract: "the n of every stack entry is its place in the stack, 1 at the bottom"
+    cel: 'd.undo.all(u, d.undo[u.n - 1].n == u.n) && d.redo.all(r, d.redo[r.n - 1].n == r.n)'
+
+derived:                   # view-model /derived/<name>: computed after every step, never stored
+  scene: scene
+
+views:
+  neutral: views/neutral.view.json
+
+invariants:                # checked after every step of every trace
+  selectionExists: selectionExists
+  draftOnlyWhileSizing: {all: [{implies: [{in: Sizing}, hasDraft]}, {implies: [{not: {in: Sizing}}, noDraft]}]}
+  movingHasSelection: {implies: [{in: Moving}, hasSelection]}
+  pressedHasSelection: {implies: [{in: Pressed}, hasSelection]}
+  stacksNumbered: undoNumbered
+
+root:
+  initial: Select
+  on:                      # commands, while no gesture is going on; each change can be undone
+    Paint:
+      - {if: {all: [pointerUp, hasSelection]}, do: [setFill, remember, recolour]}
+      - {if: pointerUp, do: setFill}
+    Delete: {if: {all: [pointerUp, hasSelection]}, do: [remember, remove]}
+    Raise:  {if: {all: [pointerUp, hasSelection]}, do: [remember, toFront]}
+    Lower:  {if: {all: [pointerUp, hasSelection]}, do: [remember, toBack]}
+    Undo:   {if: {all: [pointerUp, canUndo]}, do: [undoOne, keepSelection]}
+    Redo:   {if: {all: [pointerUp, canRedo]}, do: [redoOne, keepSelection]}
+    DrawTool: {if: pointerUp, do: setKind, to: Draw}
+  states:
+    Select:                # the select tool: click a shape to select it, drag it to move it
+      initial: Idle
+      states:
+        Idle:
+          on:
+            Press:
+              - {if: onShape, do: [pick, grab], to: Pressed}
+              - {do: deselect}
+        Pressed:           # down on a shape: a click so far
+          on:
+            Move: {if: farEnough, do: [remember, dragTo], to: Moving}
+            Release: {to: Idle}
+        Moving:            # one drag is one change: remembered once, when it starts
+          on:
+            Move: {do: dragTo}
+            Release: {do: dragTo, to: Idle}
+    Draw:                  # the draw tool: drag out a new shape of `kind`
+      initial: Ready
+      on:
+        SelectTool: {if: pointerUp, to: Select}
+      states:
+        Ready:
+          on:
+            Press: {do: startDraft, to: Sizing}
+        Sizing:
+          on:
+            Move: {do: sizeDraft}
+            Release:
+              - {if: bigEnough, do: [sizeDraft, remember, addDraft], to: Ready}
+              - {do: dropDraft, to: Ready}

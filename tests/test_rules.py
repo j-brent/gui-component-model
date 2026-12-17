@@ -139,6 +139,25 @@ check("TextField: an unknown textFieldType is reported", "query: textFieldType" 
 check("TextField: {'@value': true} outside a TextField is reported", "bUndo: {'@value': true} belongs in the action of a TextField" in errs)
 check("TextField: the text into a payload without that field is reported", "fileName: action context does not fit the 'Choose' payload" in errs)
 
+# 7a. Canvas: its shape bindings are read from each item; its events carry the pointer {x, y}.
+DR = ROOT / "specs" / "drawing"
+dd = ComponentDef(DR / "drawing.yaml")
+bad = json.loads((DR / "views" / "neutral.view.json").read_text())
+for c in bad["components"]:
+    if c["id"] == "canvas":
+        c["shapes"]["w"] = {"@path": "width"}                       # not a field of the items
+        c["shapes"]["colour"] = "red"                               # not a shape key
+        c["move"]["event"]["name"] = "Delete"                       # its payload has no x, y
+        c["press"]["event"]["context"] = {"x": 1}                   # the payload is the pointer
+    if c["id"] == "delete":
+        c["move"] = {"event": {"name": "Move"}}                     # only a Canvas has move
+errs = "\n".join(validate_view(dd, bad))
+check("canvas: a shape binding is resolved in the items", "shape path 'width' does not exist" in errs)
+check("canvas: an unknown shape key is reported", "Canvas shapes have no 'colour'" in errs)
+check("canvas: an event without x and y is reported", "the 'Delete' payload has no int fields x and y" in errs)
+check("canvas: a context on a canvas event is reported", "a Canvas event has no context" in errs)
+check("canvas: move outside a Canvas is reported", "delete: `shapes`, `press` and `move` belong on a Canvas" in errs)
+
 # 7b. History: entering through it restores what was left; `clear` forgets it.
 W = ROOT / "specs" / "watch" / "watch.yaml"
 rt = Runtime(W)

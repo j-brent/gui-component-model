@@ -1,0 +1,22 @@
+# While the pointer is down nothing else happens: commands and tool changes wait until it is up
+# (their buttons are disabled). Releasing over empty canvas, or a Release without a Press, is fine.
+- {view: DrawTool, with: {kind: rect}}
+- {view: Press, with: {x: 100, y: 100}}
+- {view: Release, with: {x: 220, y: 200}}
+- {view: Press, with: {x: 250, y: 100}}
+- {view: Move, with: {x: 290, y: 140}}
+- view: Undo
+- view: SelectTool
+- {view: DrawTool, with: {kind: ellipse}}
+- {view: Paint, with: {fill: "#3e7bfa"}}
+- expect: {in: [Sizing], data: {kind: rect, fill: "#f5c84c"}}
+- {view: Release, with: {x: 350, y: 180}}
+- view: SelectTool
+- {view: Press, with: {x: 150, y: 150}}
+- {view: Move, with: {x: 180, y: 170}}
+- view: Delete
+- view: Undo
+- expect: {in: [Moving], data: {selected: 1}}
+- {view: Release, with: {x: 200, y: 180}}
+- {view: Release, with: {x: 10, y: 10}}
+- expect: {in: [Idle], data: {selected: 1}}

@@ -1,0 +1,38 @@
+# Undo and redo keep whole scenes. Every change can be undone: a new shape, a move (one drag is one
+# step), a colour, a delete, a change of z-order. Undo of a new shape drops its selection; a new
+# change after an undo forgets the redo stack.
+- view: Undo
+- {view: DrawTool, with: {kind: rect}}
+- {view: Press, with: {x: 50, y: 50}}
+- {view: Release, with: {x: 150, y: 130}}
+- {view: Press, with: {x: 200, y: 60}}
+- {view: Release, with: {x: 320, y: 160}}
+- view: SelectTool
+- {view: Press, with: {x: 100, y: 100}}
+- {view: Move, with: {x: 140, y: 120}}
+- {view: Move, with: {x: 180, y: 200}}
+- {view: Release, with: {x: 180, y: 200}}
+- {view: Paint, with: {fill: "#e5484d"}}
+- view: Raise
+- view: Delete
+- expect: {data: {selected: 0}}
+- view: Undo
+- view: Undo
+- view: Undo
+- expect: {data: {selected: 0}}
+- view: Undo
+- view: Undo
+- expect: {data: {selected: 0}}
+- view: Redo
+- view: Redo
+- view: Redo
+- {view: Press, with: {x: 230, y: 90}}
+- {view: Release, with: {x: 230, y: 90}}
+- view: Lower
+- view: Redo
+- view: Undo
+- view: Undo
+- view: Undo
+- view: Undo
+- view: Undo
+- view: Undo

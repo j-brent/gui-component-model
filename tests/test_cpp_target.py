@@ -1,6 +1,6 @@
 """Conformance of a generated C++/QML app: replay each script through the QML buttons,
 compare its trace with the golden trace (as JSON values, so number formatting does not matter).
-Run: python3 tests/test_cpp_target.py BUILD_DIR [mastermind|hmi|blackjack|watch|kitchen|editor]
+Run: python3 tests/test_cpp_target.py BUILD_DIR [mastermind|hmi|blackjack|watch|kitchen|image|editor|drawing|...]
      (after building apps/<app>-cpp into BUILD_DIR; the default app is mastermind)"""
 import json
 import os
@@ -25,6 +25,7 @@ APPS = {
     "kitchen": {"spec": "kitchen", "exe": "kitchen_app", "project": "apps/kitchen-cpp", "shots": {}},
     "image": {"spec": "image", "exe": "image_app", "project": "apps/image-cpp", "shots": {}},
     "editor": {"spec": "editor", "exe": "editor_app", "project": "apps/editor-cpp", "shots": {}},
+    "drawing": {"spec": "drawing", "exe": "drawing_app", "project": "apps/drawing-cpp", "shots": {}},
 }
 
 name = sys.argv[2] if len(sys.argv) > 2 else "mastermind"

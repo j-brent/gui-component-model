@@ -213,6 +213,65 @@ pub fn hold_button(ui: &mut Ui, press: &Button, release: &Button, key: Option<eg
     }
 }
 
+/// One shape a Canvas draws: an ellipse or a rectangle, its box in canvas pixels, its colours
+/// and the width of its outline (drawn inside the box, as in the QML targets).
+pub struct CanvasShape {
+    pub ellipse: bool,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub fill: Color32,
+    pub stroke: Color32,
+    pub line: f32,
+}
+
+/// The Canvas: positioned shapes, bottom to top, clipped to its box, and the pointer as events.
+/// The pointer going down on the canvas sends `press`, moving while down sends `move`, and
+/// letting go (anywhere) sends `release`, each with {x, y} in canvas pixels, rounded.
+pub fn canvas(ui: &mut Ui, size: Vec2, background: Color32, shapes: &[CanvasShape],
+              events: [Option<&Button>; 3], out: &mut Vec<Press>) {
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 0.0, background);
+    for s in shapes {
+        let r = egui::Rect::from_min_size(rect.min + Vec2::new(s.x, s.y), Vec2::new(s.w.max(0.0), s.h.max(0.0)));
+        let stroke = Stroke::new(s.line, s.stroke);
+        if s.ellipse {
+            // a polygon close to the ellipse, its outline centred half a line inside the box
+            let (c, rx, ry) = (r.center(), (s.w - s.line).max(0.0) / 2.0, (s.h - s.line).max(0.0) / 2.0);
+            let pts: Vec<egui::Pos2> = (0..64)
+                .map(|i| {
+                    let a = i as f32 / 64.0 * std::f32::consts::TAU;
+                    c + Vec2::new(rx * a.cos(), ry * a.sin())
+                })
+                .collect();
+            p.add(egui::Shape::convex_polygon(pts, s.fill, stroke));
+        } else {
+            p.rect(r, 0.0, s.fill, stroke, egui::StrokeKind::Inside);
+        }
+    }
+    p.rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::from_rgb(0xd9, 0xcf, 0xe0)), egui::StrokeKind::Inside);
+    // the pointer: down on the canvas starts a gesture, which ends when it goes up anywhere
+    let id = resp.id.with("canvas-down");
+    let was: bool = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(false);
+    let (pressed, released, pos, delta) =
+        ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released(), i.pointer.latest_pos(), i.pointer.delta()));
+    let phase = match pos {
+        Some(at) if pressed && !was && rect.contains(at) => Some(0),
+        Some(_) if was && released => Some(2),
+        Some(_) if was && delta != Vec2::ZERO => Some(1),
+        _ => None,
+    };
+    if let (Some(k), Some(at)) = (phase, pos) {
+        ui.ctx().data_mut(|d| d.insert_temp(id, k != 2));
+        if let Some(b) = events[k] {
+            let xy = serde_json::json!({"x": (at.x - rect.min.x).round() as i64, "y": (at.y - rect.min.y).round() as i64});
+            out.push(Press { target: b.target.map(String::from), event: b.event.to_string(), payload: xy });
+        }
+    }
+}
+
 fn key_held(ui: &Ui, key: Option<egui::Key>) -> bool {
     key.map(|k| ui.input(|i| i.key_down(k))).unwrap_or(false)
 }

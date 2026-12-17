@@ -204,6 +204,8 @@ class QmlGen:
                 props.append("enabled: " + " && ".join(checks))
             self.clickmap.append({"objectName": oname, "event": ev["name"], "context": ev.get("context") or {},
                                   "target": self.target, "input": field})
+        elif k == "Canvas":
+            qtype, props, body = self.canvas(cid, c, item, ind, props)
         elif k == "Button":
             qtype = "Button"
             oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
@@ -262,6 +264,71 @@ class QmlGen:
             raise ValueError(f"no QML mapping for component '{k}'")
         lines = [f"{pad}{qtype} {{"] + [f"{pad}    {p}" for p in props] + body + [f"{pad}}}"]
         return "\n".join(lines)
+
+    def canvas(self, cid, c, item, ind, props):
+        """Canvas: positioned rectangles and ellipses from a list, bottom to top, and the pointer as
+        events. pointer(phase, x, y) sends press / move / release with {x, y}; the mouse calls it,
+        and a replay calls it by setting `poke` (clickmap context "pointer")."""
+        self.uses_paint = True
+        pad = "    " * ind
+        sh = c["shapes"]
+        var = f"it{ind}"
+        v = lambda key, dflt: self.value(sh[key], var) if key in sh else _js(dflt)  # noqa: E731
+        oname = self.prefix + (cid if self.target is None else f"{self.target}.{cid}")
+        oexpr = f"root.target + {_js('.' + cid)}" if self.dynamic() else _js(oname)
+        calls = []
+        for phase in ("press", "move", "release"):
+            ev = (c.get(phase) or {}).get("event")
+            if not ev:
+                continue
+            call = self.send_call({"name": ev["name"], "context": {}}, item).replace(
+                "{}", '{"x": Math.round(x), "y": Math.round(y)}')
+            calls.append(f'if (phase === {_js(phase)}) {call}')
+            if item is None:
+                self.clickmap.append({"objectName": oname, "event": ev["name"], "context": "pointer",
+                                      "pointer": phase, "target": self.target})
+        bg = f"root.paint({self.value(c['background'], item)})" if "background" in c else '"white"'
+        props += [f"objectName: {oexpr}",
+                  f"implicitWidth: {self.value(c.get('width', 400), item)}",
+                  f"implicitHeight: {self.value(c.get('height', 300), item)}",
+                  f"color: {bg}", 'border.color: "#d9cfe0"', "border.width: 1", "clip: true",
+                  "property var poke: null        // set by a replay: {phase, x, y, n}",
+                  "onPokeChanged: if (poke) pointer(poke.phase, poke.x, poke.y)",
+                  "function pointer(phase, x, y) { " + "; else ".join(calls) + " }"]
+        # each shape: an outer shape in the stroke colour and an inner one in the fill colour, inset
+        # by the stroke width; an ellipse is a circle of the box's width, stretched to its height
+        shape = lambda name, inset, colour: [  # noqa: E731
+            f"{pad}            Rectangle {{  // {name}",
+            f"{pad}                id: {name}_{re.sub(r'\W', '_', cid)}",
+            f"{pad}                x: {inset}; y: {inset}",
+            f"{pad}                width: Math.max(0, parent.width - 2 * {inset})",
+            f"{pad}                readonly property real h: Math.max(0, parent.height - 2 * {inset})",
+            f"{pad}                height: parent.round ? width : h",
+            f"{pad}                radius: parent.round ? width / 2 : 0",
+            f"{pad}                color: {colour}",
+            f"{pad}                transform: Scale {{ yScale: {name}_{re.sub(r'\W', '_', cid)}.parent.round && "
+            f"{name}_{re.sub(r'\W', '_', cid)}.width > 0 ? {name}_{re.sub(r'\W', '_', cid)}.h / {name}_{re.sub(r'\W', '_', cid)}.width : 1 }}",
+            f"{pad}            }}"]
+        body = [f"{pad}    Repeater {{",
+                f"{pad}        model: {self.path(sh['path'], item)} || []",
+                f"{pad}        delegate: Item {{",
+                f"{pad}            required property var modelData",
+                f"{pad}            readonly property var {var}: modelData",
+                f"{pad}            readonly property bool round: String({v('kind', 'rect')}) === \"ellipse\"",
+                f"{pad}            readonly property real line: Number({v('strokeWidth', 1)})",
+                f"{pad}            x: {v('x', 0)}; y: {v('y', 0)}; width: {v('w', 0)}; height: {v('h', 0)}"]
+        body += shape("stroke", "0", f"root.paint({v('stroke', '#1a1a1a')})")
+        body += shape("fill", "parent.line", f"root.paint({v('fill', '#ffffff')})")
+        body += [f"{pad}        }}", f"{pad}    }}",
+                 f"{pad}    MouseArea {{",
+                 f"{pad}        anchors.fill: parent",
+                 f"{pad}        preventStealing: true          // a drag is the canvas's, not the scroll view's",
+                 f"{pad}        onPressed: (m) => parent.pointer(\"press\", m.x, m.y)",
+                 f"{pad}        onPositionChanged: (m) => parent.pointer(\"move\", m.x, m.y)   // only while pressed",
+                 f"{pad}        onReleased: (m) => parent.pointer(\"release\", m.x, m.y)",
+                 f"{pad}        onCanceled: parent.pointer(\"release\", mouseX, mouseY)   // a lost grab ends the gesture too",
+                 f"{pad}    }}"]
+        return "Rectangle", props, body
 
     def children(self, c, item, ind):
         ch = c.get("children")

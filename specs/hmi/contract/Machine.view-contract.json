@@ -31,10 +31,19 @@
     "Disconnected": {
      "type": "boolean"
     },
+    "EStop": {
+     "type": "boolean"
+    },
     "Fault": {
      "type": "boolean"
     },
+    "FaultStop": {
+     "type": "boolean"
+    },
     "Link": {
+     "type": "boolean"
+    },
+    "LinkLost": {
      "type": "boolean"
     },
     "Login": {
@@ -92,8 +101,11 @@
     "Connected",
     "DeviceLink",
     "Disconnected",
+    "EStop",
     "Fault",
+    "FaultStop",
     "Link",
+    "LinkLost",
     "Login",
     "Machine",
     "Moving",

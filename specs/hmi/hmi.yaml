@@ -13,7 +13,7 @@ events:                        # intents from the view
   Start:  Empty
   Done:   Empty
 
-internal: [safety.stop, safety.stopped]
+internal: [safety.linkLost, safety.fault, safety.stopped]
 
 ports:
   Device:
@@ -100,7 +100,7 @@ root:
         Connected:
           initial: Ready
           on:
-            Device.disconnected: {do: {raise: safety.stop}, to: Disconnected}
+            Device.disconnected: {do: {raise: safety.linkLost}, to: Disconnected}
             Device.fault:        {to: Fault}
           states:
             Ready:
@@ -108,21 +108,34 @@ root:
             Moving:
               on: {Device.stopped: {to: Ready}}
         Fault:
-          entry: {raise: safety.stop}
+          entry: {raise: safety.fault}
           on: {Device.cleared: {to: Connected}}
 
-    Safety:
+    Safety:                    # Stopped remembers why, so that only the matching all-clear ends it
       initial: Normal
       states:
         Normal:
           on:
-            Device.estop: {to: Stopped}
-            safety.stop:  {to: Stopped}
+            Device.estop:     {to: EStop}
+            safety.linkLost:  {to: LinkLost}
+            safety.fault:     {to: FaultStop}
         Stopped:
           entry: [{emit: Device.release}, {raise: safety.stopped}]
-          on:
-            Device.estopReleased: {if: {not: {in: Fault}}, to: Normal}
-            Device.cleared:       {to: Normal}
+          states:
+            EStop:             # the emergency stop is pressed; it outranks the other causes
+              on:
+                Device.estopReleased:
+                  - {if: {in: Fault}, to: FaultStop}
+                  - {if: {in: Disconnected}, to: LinkLost}
+                  - {to: Normal}
+            LinkLost:          # the cable is out: back to Normal when the device connects again
+              on:
+                Device.connected: {to: Normal}
+                Device.estop:     {to: EStop}
+            FaultStop:         # the device reported a fault: back to Normal when it is cleared
+              on:
+                Device.cleared:   {to: Normal}
+                Device.estop:     {to: EStop}
 
     Link:
       initial: Online
@@ -132,5 +145,5 @@ root:
         Offline:
           on:
             Net.online:
-              - {if: hasOutbox, do: [{emit: Backend.upload, with: outboxUpload}, clearOutbox], to: Online}
+              - {if: hasOutbox, do: [{emit: Backend.upload, with: outboxUpload}, clearOutbox, {emit: Storage.persist, with: outboxReq}], to: Online}
               - {to: Online}

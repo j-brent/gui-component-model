@@ -70,9 +70,5 @@
 - sim: PlugIn
 - advance: 1000
 - expect: {in: [Ready], sim_in: [Holding]}
-# Found by playing: after a disconnect the Machine stays in its safety stop (Stopped) until the
-# device reports estopReleased or cleared. Pressing and releasing the e-stop brings it back.
-- expect: {in: [Stopped]}
-- sim: PressEstop
-- sim: ReleaseEstop
+# Found by playing, and fixed: the safety stop of a pulled cable now ends when it is plugged in.
 - expect: {in: [Normal]}

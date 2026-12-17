@@ -390,7 +390,11 @@ pub fn live_script(host: &mut Host, buttons: &[Button], sim_buttons: &[Button], 
                     }
                 }
                 Some(b) => problems.push(format!("script step {i}: button {} is disabled", b.id)),
-                None => problems.push(format!("script step {i}: no button sends {ev} {ctx}")),
+                // a button in a list template sends what its item binds: the step gives that payload
+                None => match table.iter().rfind(|b| !b.top_level && b.event == ev && b.targets(target)) {
+                    Some(b) if !is_sim => host.send_to(target.or(b.target), ev, ctx)?,
+                    _ => problems.push(format!("script step {i}: no button sends {ev} {ctx}")),
+                },
             }
         }
         if let Some(ms) = st.get("advance").and_then(Value::as_i64) {

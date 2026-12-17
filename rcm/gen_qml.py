@@ -288,9 +288,11 @@ class QmlGen:
         body += [f"{pad}        }}", f"{pad}    }}",
                  f"{pad}    MouseArea {{",
                  f"{pad}        anchors.fill: parent",
+                 f"{pad}        preventStealing: true          // a drag is the canvas's, not the scroll view's",
                  f"{pad}        onPressed: (m) => parent.pointer(\"press\", m.x, m.y)",
                  f"{pad}        onPositionChanged: (m) => parent.pointer(\"move\", m.x, m.y)   // only while pressed",
                  f"{pad}        onReleased: (m) => parent.pointer(\"release\", m.x, m.y)",
+                 f"{pad}        onCanceled: parent.pointer(\"release\", mouseX, mouseY)   // a lost grab ends the gesture too",
                  f"{pad}    }}"]
         return "Rectangle", props, body
 

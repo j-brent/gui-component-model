@@ -250,9 +250,11 @@ ApplicationWindow {
                     }
                     MouseArea {
                         anchors.fill: parent
+                        preventStealing: true          // a drag is the canvas's, not the scroll view's
                         onPressed: (m) => parent.pointer("press", m.x, m.y)
                         onPositionChanged: (m) => parent.pointer("move", m.x, m.y)   // only while pressed
                         onReleased: (m) => parent.pointer("release", m.x, m.y)
+                        onCanceled: parent.pointer("release", mouseX, mouseY)   // a lost grab ends the gesture too
                     }
                 }
                 RowLayout {

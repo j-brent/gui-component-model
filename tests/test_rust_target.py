@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from rcm.runtime import load_yaml  # noqa: E402
 
-APPS = ["mastermind", "hmi", "blackjack", "watch", "kitchen"]
+APPS = ["mastermind", "hmi", "blackjack", "watch", "kitchen", "drawing"]
 
 argv = sys.argv[1:]
 binary = None

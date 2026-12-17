@@ -659,6 +659,35 @@ class EguiViewGen:
                 raise SystemExit(f"{cid}: a Button's child must be a Text, or a Box of fixed size without children, "
                                  "in the egui generator")
             return [f"{p}ui::button(ui, &BUTTONS[{i}], vm, item, {content}, {rust_str(c.get('variant', ''))}, out);  // {cid}"]
+        if k == "Canvas":
+            # the pointer events go into the button table (outside list templates: a replay gives
+            # their payload, the pointer position, as for a button in a list template)
+            evs = []
+            for phase in ("press", "move", "release"):
+                ev = (c.get(phase) or {}).get("event")
+                if ev:
+                    evs.append(f"Some(&BUTTONS[{len(self.buttons)}])")
+                    self.buttons.append((f"{cid}.{phase}", ev["name"], {}, [], False, self.target))
+                else:
+                    evs.append("None")
+            self.shared["paint"] = True
+            sh = c["shapes"]
+            val = lambda key, dflt: sh.get(key, dflt)  # noqa: E731
+            kind = val("kind", "rect")
+            kind_code = f"show({self.binding(kind)})" if isinstance(kind, dict) else rust_str(str(kind)) + ".to_string()"
+            bg = self.paint(c["background"]) if "background" in c else "Color32::WHITE"
+            return [f"{p}{{  // {cid}",
+                    f"{p}    let items = resolve({rust_str(sh['path'])}, vm, item).as_array().map(Vec::as_slice).unwrap_or_default();",
+                    f"{p}    let shapes: Vec<ui::CanvasShape> = items.iter().map(|it| {{",
+                    f"{p}        let item = Some(it);",
+                    f"{p}        ui::CanvasShape {{ ellipse: {kind_code} == \"ellipse\", "
+                    f"x: {self.num(val('x', 0))}, y: {self.num(val('y', 0))}, w: {self.num(val('w', 0))}, h: {self.num(val('h', 0))},",
+                    f"{p}            fill: {self.paint(val('fill', '#ffffff'))}, stroke: {self.paint(val('stroke', '#1a1a1a'))}, "
+                    f"line: {self.num(val('strokeWidth', 1))} }}",
+                    f"{p}    }}).collect();",
+                    f"{p}    ui::canvas(ui, rcm_engine::ui::eframe::egui::vec2({self.num(c.get('width', 400))}, {self.num(c.get('height', 300))}), "
+                    f"{bg}, &shapes, [{', '.join(evs)}], out);",
+                    f"{p}}}"]
         if k == "Embed":
             if self.d is None:
                 raise SystemExit(f"{cid}: Embed needs the component definition")

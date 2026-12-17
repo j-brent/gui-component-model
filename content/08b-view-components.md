@@ -35,6 +35,9 @@ Our additions to A2UI, each marked as ours in the files:
 | `Text` `color` | An optional, bindable text colour |
 | `Embed` | Draws a nested component's own view from `/children/<State>` |
 | `imports` | Brings user-defined view components into a view |
+| `release`, `key` on `Button` | A button that is held: `action` is sent when it is pressed and `release` when it is let go; `key` is a keyboard key that holds it too (the watch) |
+| `gap` on `Row` | The space between its children, in pixels |
+| `${path:02}` | In a `formatString`: the value padded with zeros to two digits |
 
 **Layout** uses Row and Column with `justify`, `align` and `weight`, which is a subset of CSS flexbox. Targets without flexbox can use an existing engine: **Yoga**, a C++ flexbox engine, or **Taffy**, a Rust engine for flexbox and CSS grid. [[src:yoga]] [[src:taffy]]
 
@@ -71,7 +74,7 @@ A view uses it like a built-in view component. It passes values or bindings for 
  "on": {"press": {"event": {"name": "Place", "context": {"colour": "red"}}}}}
 ```
 
-**The limits are deliberate.** Inside a definition the body reads only `{"@input": …}` and sends only `{"emit": …}`. It cannot read the view-model, and it cannot name a model event. So a definition knows nothing about Mastermind and can be reused by any view. Input types are `string`, `number`, `bool`, `colour` or `any`.
+**The limits are deliberate.** Inside a definition the body reads only `{"@input": …}` (in a `formatString`: `${@input}`, padded as `${@input:02}`) and sends only `{"emit": …}`. It cannot read the view-model, and it cannot name a model event. So a definition knows nothing about Mastermind and can be reused by any view. Input types are `string`, `number`, `bool`, `colour` or `any`.
 
 **Presentation-only state is allowed in principle and not implemented yet.** A view component may one day keep its own hover, focus, scroll position or text cursor. Anything that changes what the app does belongs in a model component instead. Today's definitions have no state at all.
 

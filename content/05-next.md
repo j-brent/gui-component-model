@@ -57,9 +57,16 @@
 2. **User-defined view components** with declared inputs and events. Generators expand them, or (`gen-qml --native`) draw them with hand-written QML types.
 3. **No presentation in the model:** Blackjack's colours and words moved from `derived` into the view, through lookup tables on bindings. `Swatch` left the built-in set; Mastermind's peg is now a user-defined `Peg`.
 
+# Done in round eleven: the watch
+
+1. **Harel's digital watch** (Fig. 31, as in your `j-brent/watch-me`) on all three targets and on the Pages site, with a simulated battery and piezo.
+2. **History in the notation** (shallow, deep, and `clear` for `clh`), in all three engines.
+3. **CEL integer division and remainder**, and conditional actions, translated to C++ and Rust: every watch function is CEL.
+4. **Held buttons** (`release`, `key`), `Row` `gap` and zero-padded numbers in the neutral views.
+
 # Next steps
 
-1. The watch (`j-brent/watch-me`) as the fourth app, on all three targets and on the Pages site.
+1. Cross-check the watch against watch-me's own conformance walk (`tools/verify.py`, 68 runs), and review the watch decisions (chapter *The watch*).
 2. Replicate in the interpreter (one instance per list item), then the platformer and mail client as specs.
 3. A mapping of notation v0 to SCXML, listing what SCXML cannot express.
 4. Fix the two HMI flaws the simulator found (the machine stays stopped after a cable is replugged; the outbox is not persisted after an offline upload).

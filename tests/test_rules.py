@@ -118,6 +118,29 @@ bad["components"][0]["visible"] = {"@path": "/state/Playing", "map": ["x"]}
 check("view: a map that is not an object is reported", "a map is an object" in "\n".join(
     validate_view(d, expand(bad, MM / "views", []))))
 
+# 7b. History: entering through it restores what was left; `clear` forgets it.
+W = ROOT / "specs" / "watch" / "watch.yaml"
+rt = Runtime(W)
+rt.send("Battery.inserted", {}, "port:Battery")
+for e in ["aDown", "aUp", "dDown", "dUp", "aDown", "aUp", "aDown", "aUp", "aDown", "aUp", "aDown", "aUp", "aDown", "aUp"]:
+    rt.send(e)                                   # alarm 1 on, round the displays, back to alarm 1
+check("shallow history restores alarm1.on", rt.is_in(rt.root, "Alarm1On"))
+rt.send("Battery.weakens", {}, "port:Battery")
+rt.send("Battery.dies", {}, "port:Battery")
+rt.send("Battery.inserted", {}, "port:Battery")
+rt.send("aDown")
+check("clear (clh) forgets it: a new battery shows alarm1.off", rt.is_in(rt.root, "Alarm1Off"))
+src = (W.parent / "watch.yaml").read_text().replace("aDown: {to: Alarm1, history: true}", "aDown: {to: Wait, history: true}")
+tmp = W.parent / "_bad_history.yaml"
+tmp.write_text(src)
+try:
+    ComponentDef(tmp)
+    check("history: true on a target without history is rejected", False)
+except SpecError as e:
+    check("history: true on a target without history is rejected", "needs a target that declares history" in str(e))
+finally:
+    tmp.unlink()
+
 # 8. Every view-model of every golden script fits the component's view contract.
 from jsonschema import Draft202012Validator  # noqa: E402
 from referencing import Registry, Resource  # noqa: E402
@@ -134,8 +157,8 @@ def contracts(cd, out):
 
 
 for spec in sorted((ROOT / "specs").glob("*/*.yaml")):
-    if spec.parent.name == "hmi" and spec.name != "hmi.yaml":
-        continue                                  # workout and sim are components, not apps with scripts
+    if spec.stem != spec.parent.name:
+        continue                                  # workouts and simulators are components, not apps with scripts
     cd = ComponentDef(spec)
     cs = contracts(cd, {})
     on_disk = {f.name: json.loads(f.read_text()) for f in (spec.parent / "contract").glob("*.json")}

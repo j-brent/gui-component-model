@@ -95,15 +95,19 @@ class QmlGen:
         out.append(_js(rest))
         return " + ".join(x for x in out if x != '""') or '""'
 
-    def node(self, cid, item, ind, layout=True):
+    def node(self, cid, item, ind, layout=True, staged=False):
+        """staged: a child of a Stage (or an item of a List in one): placed at its x, y, not laid out."""
         c = self.comps[cid]
         k = c["component"]
         pad = "    " * ind
         props = []
         if "visible" in c:
             props.append(f"visible: Boolean({self.value(c['visible'], item)})")
-        if layout:
+        if layout and not staged:
             props.append("Layout.alignment: Qt.AlignHCenter")
+        for xy in ("x", "y"):         # counts in a Stage, and at the root of a view embedded in one
+            if xy in c:
+                props.append(f"{xy}: {self.value(c[xy], item)} ?? 0")
         body = []
         if k in self.native:
             # a user-defined view component drawn by a hand-written QML type: each input becomes a
@@ -121,6 +125,18 @@ class QmlGen:
                 call = (f"{self.bridge}.send({_js(ev['name'])}, {payload})" if self.target is None else
                         f"{self.bridge}.sendTo({self.target_js()}, {_js(ev['name'])}, {payload})")
                 props.append(f"on{e[0].upper()}{e[1:]}: {call}")
+        elif k == "Stage":
+            # an area of fixed size: its children are placed at their own x, y (pixels)
+            self.uses_paint = True
+            fill = f"root.paint({self.value(c['fill'], item)})" if "fill" in c else '"transparent"'
+            props += [f"color: {fill}", "clip: true",
+                      f"implicitWidth: {self.value(c['width'], item)}", f"implicitHeight: {self.value(c['height'], item)}"]
+            body = self.children(c, item, ind + 1, staged=True)
+            qtype = "Rectangle"
+        elif k == "List" and staged:
+            # a layer of the Stage: each item placed at its own x, y
+            qtype = "Item"
+            body = self.children(c, item, ind + 1, staged=True)
         elif k in ("Column", "List", "Row"):
             qtype = "RowLayout" if k == "Row" else "ColumnLayout"
             props.append(f"spacing: {c.get('gap', 8 if k == 'Row' else 10)}")
@@ -146,7 +162,14 @@ class QmlGen:
             path = here if self.target is None else f"{self.target}/{here}"
             child = QmlGen(load_views(cd)[c["view"]], cd, target=path)
             self.embeds.append((tname, child))
-            if node.replicate:
+            if node.replicate and staged:
+                # in a Stage: one view per instance, each placed where its root says
+                qtype = "Item"
+                body = [f"{pad}    Repeater {{",
+                        f'{pad}        model: root.vm?.["children"]?.[{_js(c["state"])}] ?? []',
+                        f"{pad}        delegate: {tname} {{ vm: modelData.vm; target: modelData.path }}",
+                        f"{pad}    }}"]
+            elif node.replicate:
                 # one view per instance, in list order; each sends to its own instance
                 qtype = "ColumnLayout"
                 props.append("spacing: 8")
@@ -330,16 +353,16 @@ class QmlGen:
                  f"{pad}    }}"]
         return "Rectangle", props, body
 
-    def children(self, c, item, ind):
+    def children(self, c, item, ind, staged=False):
         ch = c.get("children")
         pad = "    " * ind
         if isinstance(ch, list):
-            return [self.node(x, item, ind) for x in ch]
+            return [self.node(x, item, ind, staged=staged) for x in ch]
         if isinstance(ch, dict):
             model = self.path(ch["path"], item)
             var = f"it{ind}"          # unique name per nesting level
             out = [f"{pad}Repeater {{", f"{pad}    model: {model} || []",
-                   f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1).lstrip()
+                   f"{pad}    delegate: " + self.node(ch["componentId"], var, ind + 1, staged=staged).lstrip()
                    .replace("{", f"{{\n{pad}        required property var modelData\n{pad}        readonly property var {var}: modelData", 1),
                    f"{pad}}}"]
             if c.get("placeholder"):

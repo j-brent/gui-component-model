@@ -122,14 +122,16 @@ class AppGen:
 
     def payload_types(self):
         """Every message that travels as a payload: events, port messages, outputs, the inputs
-        ev and props of functions, and what payload functions return."""
+        ev, props and item of functions, what payload functions return, and the items of a
+        replicating state (a props function reads its item)."""
         used = set()
         for d in self.comps:
             used |= set(d.msg_types.values()) | set(self.outputs(d).values())
+            used |= {d.item_type(n) for n in d.nodes.values() if n.replicate}
             if isinstance(d.spec.get("props"), str):
                 used.add(d.spec["props"])
             for f in d.contracts.values():
-                used |= {v for k, v in (f.get("in") or {}).items() if k in ("ev", "props")}
+                used |= {v for k, v in (f.get("in") or {}).items() if k in ("ev", "props", "item")}
                 if f.get("kind") == "payload" and f.get("out"):
                     used.add(f["out"])
         return sorted(used)
@@ -597,11 +599,19 @@ class EguiViewGen:
             v = c["visible"]
             test = f"truthy({self.binding(v)})" if isinstance(v, dict) else ("true" if v else "false")
             out.append(f"{p}if {test} {{")
-            out += self.body(c, k, cid, in_row, ind + 1, top)
+            out += self.placed(c, k, cid, in_row, ind + 1, top)
             out.append(f"{p}}}")
         else:
-            out += self.body(c, k, cid, in_row, ind, top)
+            out += self.placed(c, k, cid, in_row, ind, top)
         return out
+
+    def placed(self, c, k, cid, in_row, ind, top):
+        """In a Stage (or at the root of a view embedded in one): drawn at its x, y (ui::place)."""
+        if "x" not in c and "y" not in c:
+            return self.body(c, k, cid, in_row, ind, top)
+        p = "    " * ind
+        return ([f"{p}ui::place(ui, {self.num(c.get('x', 0))}, {self.num(c.get('y', 0))}, |ui| {{  // {cid}"]
+                + self.body(c, k, cid, True, ind + 1, top) + [f"{p}}});"])
 
     def body(self, c, k, cid, in_row, ind, top):
         p = "    " * ind
@@ -618,6 +628,13 @@ class EguiViewGen:
                 self.shared["paint"] = True
                 return [f"{p}ui::text_coloured(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))}, {self.paint(c['color'])});"]
             return [f"{p}ui::text(ui, {self.text_of(c)}, {rust_str(c.get('variant', ''))});"]
+        if k == "Stage":
+            # an area of fixed size; its children place themselves (ui::place), a List in it is a layer
+            self.shared["paint"] = True
+            fill = f"Some({self.paint(c['fill'])})" if "fill" in c else "None"
+            salt = "None" if in_row else f"Some({rust_str(cid if self.target is None else f'{self.target}.{cid}')})"
+            return ([f"{p}ui::stage(ui, {salt}, rcm_engine::ui::eframe::egui::vec2({self.num(c['width'])}, {self.num(c['height'])}), {fill}, |ui| {{  // {cid}"]
+                    + self.children(c, True, ind + 1, top) + [f"{p}}});"])
         if k == "Box":
             self.shared["paint"] = True
             opt = lambda key: f"Some({self.paint(c[key])})" if key in c else "None"  # noqa: E731

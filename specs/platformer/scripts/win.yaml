@@ -1,0 +1,27 @@
+# A whole level: up the low ledge, up the high ledge over the pit (three coins on the way), down to
+# the right ledge, a short hop over g3, and down to the flag. Won leaves the Game, which stops every
+# Enemy instance. Start goes back to the title, and a new game starts from the level again.
+- view: Start
+- view: RightDown
+- advance: 200
+- view: JumpDown                    # a full jump: the key is held for 0.6 s
+- advance: 600
+- view: JumpUp
+- expect: {in: [Jumping], data: {collected: 0}}
+- advance: 400
+- expect: {in: [Running], data: {y: 1540, collected: 1}}
+- view: JumpDown
+- advance: 500
+- view: JumpUp
+- advance: 2500
+- expect: {in: [Running, "Enemies[g3]/Walking"], data: {y: 1540, collected: 3}}
+- view: JumpDown                    # a short hop over g3
+- advance: 100
+- view: JumpUp
+- advance: 1600
+- expect: {in: [Won], not_in: [Game, "Enemies[g3]/Walking"], data: {collected: 4, lives: 3}}
+- view: RightUp
+- view: Start
+- expect: {in: [Title]}
+- view: Start
+- expect: {in: [Standing, "Enemies[g1]/Walking"], data: {collected: 0, score: 0, lives: 3, x: 160, y: 2040}}

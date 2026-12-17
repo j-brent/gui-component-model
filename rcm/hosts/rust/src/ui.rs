@@ -105,6 +105,43 @@ pub fn boxed(ui: &mut Ui, salt: Option<&str>, fill: Option<Color32>, border: Opt
     }
 }
 
+/// The Stage: an area of fixed size whose children are not laid out but placed by `place` at
+/// their own x, y from its top-left corner. The corner is kept in the context while the
+/// children are drawn, so the root of an embedded view placed in the Stage finds it too.
+pub fn stage(ui: &mut Ui, salt: Option<&str>, size: Vec2, fill: Option<Color32>, add: impl FnOnce(&mut Ui)) {
+    let draw = |ui: &mut Ui| {
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        ui.painter().rect_filled(rect, 0.0, fill.unwrap_or(Color32::TRANSPARENT));
+        let key = egui::Id::unique("rcm.stage.origin");
+        let outer: Option<egui::Pos2> = ui.ctx().data(|d| d.get_temp(key));
+        ui.ctx().data_mut(|d| d.insert_temp(key, rect.min));
+        let b = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min));
+        let mut child = ui.new_child(b);
+        child.set_clip_rect(rect.intersect(ui.clip_rect()));
+        add(&mut child);
+        ui.ctx().data_mut(|d| {
+            if let Some(p) = outer {
+                d.insert_temp(key, p);
+            } else {
+                d.remove::<egui::Pos2>(key);
+            }
+        });
+    };
+    match salt {
+        Some(s) => centered_row(ui, s, draw),
+        None => draw(ui),
+    }
+}
+
+/// Draws `add` with its top-left corner at x, y from the corner of the Stage being drawn (outside a
+/// Stage: from the top-left of the ui). It does not move the cursor: placed children may overlap.
+pub fn place(ui: &mut Ui, x: f32, y: f32, add: impl FnOnce(&mut Ui)) {
+    let origin = ui.ctx().data(|d| d.get_temp::<egui::Pos2>(egui::Id::unique("rcm.stage.origin"))).unwrap_or(ui.max_rect().min);
+    let rect = egui::Rect::from_min_size(origin + Vec2::new(x, y), Vec2::splat(10_000.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
+    add(&mut child);
+}
+
 pub fn placeholder(ui: &mut Ui, s: &str) {
     ui.label(RichText::new(s).italics().color(PLACEHOLDER));
 }

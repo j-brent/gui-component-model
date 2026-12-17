@@ -1,0 +1,56 @@
+[
+ {
+  "objectName": "left",
+  "event": "LeftDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "left",
+  "event": "LeftUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "jump",
+  "event": "JumpDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "jump",
+  "event": "JumpUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "right",
+  "event": "RightDown",
+  "context": {},
+  "target": null,
+  "phase": "press"
+ },
+ {
+  "objectName": "right",
+  "event": "RightUp",
+  "context": {},
+  "target": null,
+  "phase": "release"
+ },
+ {
+  "objectName": "start",
+  "event": "Start",
+  "context": {},
+  "target": null
+ },
+ {
+  "objectName": "pause",
+  "event": "Pause",
+  "context": {},
+  "target": null
+ }
+]

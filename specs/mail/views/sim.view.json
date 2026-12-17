@@ -1,0 +1,225 @@
+{
+ "$comment": "The simulation panel of the mail client: the line and the server. Not part of the app.",
+ "component": "MailSim",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "title",
+    "note",
+    "lineUp",
+    "lineDown",
+    "lineRow",
+    "mailRow",
+    "policyAcc",
+    "policyRef",
+    "policyRow",
+    "answering",
+    "accepted",
+    "refused"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Simulated server"
+  },
+  {
+   "id": "note",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Plays the mail server and the line to it."
+  },
+  {
+   "id": "lineUp",
+   "component": "Text",
+   "text": "The line is up.",
+   "visible": {
+    "@path": "/state/Up"
+   }
+  },
+  {
+   "id": "lineDown",
+   "component": "Text",
+   "text": "The line is down.",
+   "color": "#b45309",
+   "visible": {
+    "@path": "/state/Down"
+   }
+  },
+  {
+   "id": "lineRow",
+   "component": "Row",
+   "children": [
+    "goOff",
+    "goOn"
+   ]
+  },
+  {
+   "id": "goOff",
+   "component": "Button",
+   "child": "goOffLabel",
+   "action": {
+    "event": {
+     "name": "GoOffline"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/GoOffline"
+    }
+   ]
+  },
+  {
+   "id": "goOffLabel",
+   "component": "Text",
+   "text": "Cut the line"
+  },
+  {
+   "id": "goOn",
+   "component": "Button",
+   "child": "goOnLabel",
+   "action": {
+    "event": {
+     "name": "GoOnline"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/GoOnline"
+    }
+   ]
+  },
+  {
+   "id": "goOnLabel",
+   "component": "Text",
+   "text": "Restore it"
+  },
+  {
+   "id": "mailRow",
+   "component": "Row",
+   "children": [
+    "deliver"
+   ]
+  },
+  {
+   "id": "deliver",
+   "component": "Button",
+   "child": "deliverLabel",
+   "action": {
+    "event": {
+     "name": "Deliver"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Deliver"
+    }
+   ]
+  },
+  {
+   "id": "deliverLabel",
+   "component": "Text",
+   "text": "New mail arrives"
+  },
+  {
+   "id": "policyAcc",
+   "component": "Text",
+   "variant": "caption",
+   "text": "The server accepts messages.",
+   "visible": {
+    "@path": "/state/Accepting"
+   }
+  },
+  {
+   "id": "policyRef",
+   "component": "Text",
+   "variant": "caption",
+   "text": "The server refuses messages.",
+   "color": "#b91c1c",
+   "visible": {
+    "@path": "/state/Refusing"
+   }
+  },
+  {
+   "id": "policyRow",
+   "component": "Row",
+   "children": [
+    "fail",
+    "accept"
+   ]
+  },
+  {
+   "id": "fail",
+   "component": "Button",
+   "child": "failLabel",
+   "action": {
+    "event": {
+     "name": "FailSends"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/FailSends"
+    }
+   ]
+  },
+  {
+   "id": "failLabel",
+   "component": "Text",
+   "text": "Refuse sends"
+  },
+  {
+   "id": "accept",
+   "component": "Button",
+   "child": "acceptLabel",
+   "action": {
+    "event": {
+     "name": "AcceptSends"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/AcceptSends"
+    }
+   ]
+  },
+  {
+   "id": "acceptLabel",
+   "component": "Text",
+   "text": "Accept sends"
+  },
+  {
+   "id": "answering",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Answering a sync request…",
+   "visible": {
+    "@path": "/state/Answering"
+   }
+  },
+  {
+   "id": "accepted",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Taking a message…",
+   "visible": {
+    "@path": "/state/Accepted"
+   }
+  },
+  {
+   "id": "refused",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Refusing a message…",
+   "visible": {
+    "@path": "/state/Refused"
+   }
+  }
+ ]
+}

@@ -1,0 +1,382 @@
+{
+ "$comment": "Neutral view of the Compose component. With no text field in the view components, the message is put together from a few choices (chapter 21, decision 6).",
+ "component": "Compose",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "choices",
+    "confirm",
+    "actions"
+   ]
+  },
+  {
+   "id": "choices",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Editing"
+   },
+   "children": [
+    "toText",
+    "toRow",
+    "subjText",
+    "subjRow",
+    "bodyText",
+    "bodyRow1",
+    "bodyRow2"
+   ]
+  },
+  {
+   "id": "toText",
+   "component": "Text",
+   "formatString": "To: ${/data/to}"
+  },
+  {
+   "id": "toRow",
+   "component": "Row",
+   "children": [
+    "toAlex",
+    "toSam"
+   ]
+  },
+  {
+   "id": "toAlex",
+   "component": "Button",
+   "child": "toAlexLabel",
+   "action": {
+    "event": {
+     "name": "To",
+     "context": {
+      "to": "alex@example.com"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/To"
+    }
+   ]
+  },
+  {
+   "id": "toAlexLabel",
+   "component": "Text",
+   "text": "alex@example.com"
+  },
+  {
+   "id": "toSam",
+   "component": "Button",
+   "child": "toSamLabel",
+   "action": {
+    "event": {
+     "name": "To",
+     "context": {
+      "to": "sam@example.com"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/To"
+    }
+   ]
+  },
+  {
+   "id": "toSamLabel",
+   "component": "Text",
+   "text": "sam@example.com"
+  },
+  {
+   "id": "subjText",
+   "component": "Text",
+   "formatString": "Subject: ${/data/subject}"
+  },
+  {
+   "id": "subjRow",
+   "component": "Row",
+   "children": [
+    "sStatus",
+    "sLunch"
+   ]
+  },
+  {
+   "id": "sStatus",
+   "component": "Button",
+   "child": "sStatusLabel",
+   "action": {
+    "event": {
+     "name": "Subject",
+     "context": {
+      "subject": "Status update"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Subject"
+    }
+   ]
+  },
+  {
+   "id": "sStatusLabel",
+   "component": "Text",
+   "text": "Status update"
+  },
+  {
+   "id": "sLunch",
+   "component": "Button",
+   "child": "sLunchLabel",
+   "action": {
+    "event": {
+     "name": "Subject",
+     "context": {
+      "subject": "Lunch?"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Subject"
+    }
+   ]
+  },
+  {
+   "id": "sLunchLabel",
+   "component": "Text",
+   "text": "Lunch?"
+  },
+  {
+   "id": "bodyText",
+   "component": "Text",
+   "formatString": "${/data/body}"
+  },
+  {
+   "id": "bodyRow1",
+   "component": "Row",
+   "children": [
+    "bGood",
+    "bLook"
+   ]
+  },
+  {
+   "id": "bodyRow2",
+   "component": "Row",
+   "children": [
+    "bMove",
+    "bDone"
+   ]
+  },
+  {
+   "id": "bGood",
+   "component": "Button",
+   "child": "bGoodLabel",
+   "action": {
+    "event": {
+     "name": "Body",
+     "context": {
+      "body": "Sounds good, see you then."
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Body"
+    }
+   ]
+  },
+  {
+   "id": "bGoodLabel",
+   "component": "Text",
+   "text": "Sounds good…"
+  },
+  {
+   "id": "bLook",
+   "component": "Button",
+   "child": "bLookLabel",
+   "action": {
+    "event": {
+     "name": "Body",
+     "context": {
+      "body": "Thanks! I'll take a look today."
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Body"
+    }
+   ]
+  },
+  {
+   "id": "bLookLabel",
+   "component": "Text",
+   "text": "I'll take a look…"
+  },
+  {
+   "id": "bMove",
+   "component": "Button",
+   "child": "bMoveLabel",
+   "action": {
+    "event": {
+     "name": "Body",
+     "context": {
+      "body": "Can we move this to next week?"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Body"
+    }
+   ]
+  },
+  {
+   "id": "bMoveLabel",
+   "component": "Text",
+   "text": "Next week?"
+  },
+  {
+   "id": "bDone",
+   "component": "Button",
+   "child": "bDoneLabel",
+   "action": {
+    "event": {
+     "name": "Body",
+     "context": {
+      "body": "All done here, see you on Monday."
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Body"
+    }
+   ]
+  },
+  {
+   "id": "bDoneLabel",
+   "component": "Text",
+   "text": "All done…"
+  },
+  {
+   "id": "confirm",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Confirming"
+   },
+   "children": [
+    "askText",
+    "askRow"
+   ]
+  },
+  {
+   "id": "askText",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Throw away this text?"
+  },
+  {
+   "id": "askRow",
+   "component": "Row",
+   "children": [
+    "yes",
+    "keep"
+   ]
+  },
+  {
+   "id": "yes",
+   "component": "Button",
+   "child": "yesLabel",
+   "action": {
+    "event": {
+     "name": "ConfirmDiscard"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/ConfirmDiscard"
+    }
+   ]
+  },
+  {
+   "id": "yesLabel",
+   "component": "Text",
+   "text": "Throw away"
+  },
+  {
+   "id": "keep",
+   "component": "Button",
+   "child": "keepLabel",
+   "action": {
+    "event": {
+     "name": "KeepEditing"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/KeepEditing"
+    }
+   ]
+  },
+  {
+   "id": "keepLabel",
+   "component": "Text",
+   "text": "Keep editing"
+  },
+  {
+   "id": "actions",
+   "component": "Row",
+   "visible": {
+    "@path": "/state/Editing"
+   },
+   "children": [
+    "send",
+    "discard"
+   ]
+  },
+  {
+   "id": "send",
+   "component": "Button",
+   "child": "sendLabel",
+   "action": {
+    "event": {
+     "name": "Send"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/Send"
+    }
+   ]
+  },
+  {
+   "id": "sendLabel",
+   "component": "Text",
+   "text": "Send"
+  },
+  {
+   "id": "discard",
+   "component": "Button",
+   "child": "discardLabel",
+   "action": {
+    "event": {
+     "name": "Discard"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Discard"
+    }
+   ]
+  },
+  {
+   "id": "discardLabel",
+   "component": "Text",
+   "text": "Discard"
+  }
+ ]
+}

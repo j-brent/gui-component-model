@@ -1,0 +1,37 @@
+# Compose, send and reply. Send is enabled once the message has a recipient, a subject and a
+# text. The message goes to the outbox and is sent at once (in flight: Sending); when the server
+# accepts it, it leaves the outbox and a sync fetches it in the Sent folder. A reply starts with
+# the sender and "Re: " and the subject.
+- {port: Net.up}
+- port: Server.fetched
+  with: {req: 1, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"}]}
+- view: New
+- expect: {in: [Compose, Compose/Editing], data: {Compose/to: ""}}
+- {view: Send, target: Compose, idle: true}      # nothing written yet: not enabled
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: Status update}, target: Compose}
+- {view: Body, with: {body: "All done here, see you on Monday."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Folder, Sending], not_in: [Compose], data: {next: 2}}
+- port: Server.sent                              # about another message: ignored
+  with: {id: 7}
+- expect: {in: [Sending]}
+- port: Server.sent
+  with: {id: 1}
+- expect: {in: [Idle, Syncing], data: {outbox: [], req: 2}}
+- port: Server.fetched
+  with: {req: 2, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 1001, folder: sent, sender: me, to: sam@example.com, subject: Status update, body: "All done here, see you on Monday.", read: true}]}
+- {view: Pick, with: {folder: sent}}
+- {view: Pick, with: {folder: inbox}}
+- {view: Open, with: {id: 1}}
+- view: Reply
+- expect: {in: [Compose/Editing], data: {Compose/to: Alex, Compose/subject: "Re: Lunch on Friday?", Compose/body: ""}}
+- {view: Body, with: {body: "Sounds good, see you then."}, target: Compose}
+- {view: Send, target: Compose}
+- expect: {in: [Sending, Folder], data: {next: 3}}
+- port: Server.sent
+  with: {id: 2}
+- expect: {in: [Idle], data: {outbox: []}}

@@ -1,0 +1,51 @@
+# Sync with "latest wins". Every request carries a new id (req) and only the reply to the latest
+# one is used; older replies are counted in `stale` and dropped. Refresh pressed twice, a push
+# while a sync is under way, the periodic sync, and a move while a sync is under way: the reply
+# that was already on its way does not have the move, so it must not undo it.
+- {port: Net.up}
+- port: Server.fetched
+  with: {req: 1, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."}]}
+- expect: {in: [Fresh], data: {req: 1, stale: 0}}
+- view: Refresh
+- view: Refresh                                  # pressed again before the reply came
+- expect: {in: [Syncing], data: {req: 3}}
+- port: Server.fetched                           # the reply to the first press: dropped
+  with: {req: 2, messages: []}
+- expect: {in: [Syncing], data: {stale: 1}}
+- {port: Server.newMail}                         # pushed while syncing: ask again
+- expect: {in: [Syncing], data: {req: 4}}
+- port: Server.fetched
+  with: {req: 3, messages: []}
+- port: Server.fetched
+  with: {req: 4, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 5, folder: inbox, sender: Robin, to: me, subject: Train tickets, body: "Booked for the 9:12. See you on the platform."}]}
+- expect: {in: [Fresh], data: {stale: 2}}
+- port: Server.fetched                           # a very late reply, after the latest: dropped too
+  with: {req: 3, messages: []}
+- expect: {in: [Fresh], data: {stale: 3}}
+- advance: 60000                                 # the periodic sync
+- expect: {in: [Syncing], data: {req: 5}}
+- {view: Open, with: {id: 5}}
+- view: Archive                                  # while the sync is under way: ask again
+- expect: {in: [Syncing, Folder], data: {req: 6}}
+- port: Server.fetched                           # sent before the move reached the server
+  with: {req: 5, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 5, folder: inbox, sender: Robin, to: me, subject: Train tickets, body: "Booked for the 9:12. See you on the platform."}]}
+- expect: {in: [Syncing], data: {stale: 4}}
+- port: Server.fetched
+  with: {req: 6, messages: [
+    {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"},
+    {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."},
+    {id: 5, folder: archive, sender: Robin, to: me, subject: Train tickets, body: "Booked for the 9:12. See you on the platform.", read: true}]}
+- expect: {in: [Fresh]}
+- {port: Net.down}                               # a sync under way when the line drops
+- view: Refresh
+- expect: {in: [Offline], data: {req: 6}}        # Refresh does nothing offline
+- {port: Net.up}
+- expect: {in: [Syncing], data: {req: 7}}        # reconnecting syncs

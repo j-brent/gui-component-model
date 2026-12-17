@@ -1,0 +1,56 @@
+# Notation v0.2 — the compose window of the mail client, nested in its Compose state. Types: mail.proto.
+component: Compose
+doc: >
+  Writes one message, starting from the draft it is given (empty, or a reply). Sends it up when
+  it has a recipient, a subject and a text; asks before throwing away a text.
+
+types: {proto: mail.proto, package: mail, record: Draft}
+props: Draft                   # what to start with
+
+data: {to: "", subject: "", body: ""}
+
+events:                        # from its own view. There is no text field: the view offers a few
+  To:             To           # recipients, subjects and texts to choose from (see chapter 21)
+  Subject:        Subject
+  Body:           Body
+  Send:           Empty
+  Discard:        Empty
+  ConfirmDiscard: Empty
+  KeepEditing:    Empty
+
+outputs:
+  send:      Draft
+  discarded: Empty
+
+functions:
+  load:       {kind: action, in: {props: Draft}, contract: "the draft := props",
+               cel: '{"to": props.to, "subject": props.subject, "body": props.body}'}
+  setTo:      {kind: action, in: {ev: To}, contract: "to := ev.to", cel: '{"to": ev.to}'}
+  setSubject: {kind: action, in: {ev: Subject}, contract: "subject := ev.subject", cel: '{"subject": ev.subject}'}
+  setBody:    {kind: action, in: {ev: Body}, contract: "body := ev.body", cel: '{"body": ev.body}'}
+  complete:   {kind: guard, in: {d: Draft}, contract: "to, subject and body are all filled in",
+               cel: 'd.to != "" && d.subject != "" && d.body != ""'}
+  hasText:    {kind: guard, in: {d: Draft}, contract: "body is not empty", cel: 'd.body != ""'}
+  draft:      {kind: payload, in: {d: Draft}, out: Draft, contract: "-> the draft",
+               cel: '{"to": d.to, "subject": d.subject, "body": d.body}'}
+
+views:
+  neutral: views/compose.view.json
+
+root:
+  entry: load
+  initial: Editing
+  states:
+    Editing:
+      on:
+        To:      {do: setTo}
+        Subject: {do: setSubject}
+        Body:    {do: setBody}
+        Send:    {if: complete, do: {output: send, with: draft}}
+        Discard:
+          - {if: hasText, to: Confirming}
+          - {do: {output: discarded}}
+    Confirming:                # "Throw away this text?"
+      on:
+        ConfirmDiscard: {do: {output: discarded}}
+        KeepEditing:    {to: Editing}

@@ -1,0 +1,18 @@
+# The compose window's own states. An empty draft is thrown away at once; a written text asks
+# first, and "keep editing" returns to it unchanged.
+- view: New
+- {view: Discard, target: Compose}
+- expect: {in: [Folder], not_in: [Compose]}
+- view: New
+- {view: To, with: {to: alex@example.com}, target: Compose}
+- {view: Discard, target: Compose}               # no text yet: gone without asking
+- expect: {in: [Folder]}
+- view: New
+- {view: Body, with: {body: "Thanks! I'll take a look today."}, target: Compose}
+- {view: Discard, target: Compose}
+- expect: {in: [Compose/Confirming]}
+- {view: KeepEditing, target: Compose}
+- expect: {in: [Compose/Editing], data: {Compose/body: "Thanks! I'll take a look today."}}
+- {view: Discard, target: Compose}
+- {view: ConfirmDiscard, target: Compose}
+- expect: {in: [Folder], not_in: [Compose], data: {outbox: []}}

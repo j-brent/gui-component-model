@@ -1,0 +1,615 @@
+{
+ "$comment": "Neutral view of the mail client. The message list is a List over /derived/box/shown, not Replicate: a row has no states of its own. The compose window is the nested Compose component, drawn by its own view through Embed.",
+ "component": "Mail",
+ "root": "root",
+ "components": [
+  {
+   "id": "root",
+   "component": "Column",
+   "align": "center",
+   "children": [
+    "top",
+    "body",
+    "status"
+   ]
+  },
+  {
+   "id": "top",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "title",
+    "linkOff",
+    "linkSync",
+    "linkFresh",
+    "refresh"
+   ]
+  },
+  {
+   "id": "title",
+   "component": "Text",
+   "variant": "h2",
+   "text": "Mail"
+  },
+  {
+   "id": "linkOff",
+   "component": "Text",
+   "variant": "caption",
+   "text": "offline",
+   "color": "#b45309",
+   "visible": {
+    "@path": "/state/Offline"
+   }
+  },
+  {
+   "id": "linkSync",
+   "component": "Text",
+   "variant": "caption",
+   "text": "syncing…",
+   "visible": {
+    "@path": "/state/Syncing"
+   }
+  },
+  {
+   "id": "linkFresh",
+   "component": "Text",
+   "variant": "caption",
+   "text": "up to date",
+   "color": "#15803d",
+   "visible": {
+    "@path": "/state/Fresh"
+   }
+  },
+  {
+   "id": "refresh",
+   "component": "Button",
+   "child": "refreshLabel",
+   "action": {
+    "event": {
+     "name": "Refresh"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Refresh"
+    }
+   ]
+  },
+  {
+   "id": "refreshLabel",
+   "component": "Text",
+   "text": "Refresh"
+  },
+  {
+   "id": "body",
+   "component": "Row",
+   "align": "start",
+   "gap": 16,
+   "children": [
+    "side",
+    "pane"
+   ]
+  },
+  {
+   "id": "side",
+   "component": "Column",
+   "children": [
+    "inbox",
+    "archive",
+    "sent",
+    "trash",
+    "outbox",
+    "new"
+   ]
+  },
+  {
+   "id": "inbox",
+   "component": "Button",
+   "child": "inboxLabel",
+   "action": {
+    "event": {
+     "name": "Pick",
+     "context": {
+      "folder": "inbox"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pick"
+    }
+   ]
+  },
+  {
+   "id": "inboxLabel",
+   "component": "Text",
+   "formatString": "Inbox (${/derived/box/unread})"
+  },
+  {
+   "id": "archive",
+   "component": "Button",
+   "child": "archiveLabel",
+   "action": {
+    "event": {
+     "name": "Pick",
+     "context": {
+      "folder": "archive"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pick"
+    }
+   ]
+  },
+  {
+   "id": "archiveLabel",
+   "component": "Text",
+   "text": "Archive"
+  },
+  {
+   "id": "sent",
+   "component": "Button",
+   "child": "sentLabel",
+   "action": {
+    "event": {
+     "name": "Pick",
+     "context": {
+      "folder": "sent"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pick"
+    }
+   ]
+  },
+  {
+   "id": "sentLabel",
+   "component": "Text",
+   "text": "Sent"
+  },
+  {
+   "id": "trash",
+   "component": "Button",
+   "child": "trashLabel",
+   "action": {
+    "event": {
+     "name": "Pick",
+     "context": {
+      "folder": "trash"
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Pick"
+    }
+   ]
+  },
+  {
+   "id": "trashLabel",
+   "component": "Text",
+   "text": "Trash"
+  },
+  {
+   "id": "outbox",
+   "component": "Button",
+   "child": "outboxLabel",
+   "action": {
+    "event": {
+     "name": "ShowOutbox"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/ShowOutbox"
+    }
+   ]
+  },
+  {
+   "id": "outboxLabel",
+   "component": "Text",
+   "formatString": "Outbox (${/derived/box/waiting})"
+  },
+  {
+   "id": "new",
+   "component": "Button",
+   "child": "newLabel",
+   "action": {
+    "event": {
+     "name": "New"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/New"
+    }
+   ]
+  },
+  {
+   "id": "newLabel",
+   "component": "Text",
+   "text": "New message"
+  },
+  {
+   "id": "pane",
+   "component": "Box",
+   "border": "#d9cfe0",
+   "radius": 10,
+   "width": 500,
+   "height": 380,
+   "children": [
+    "folderPane",
+    "readPane",
+    "outboxPane",
+    "compose"
+   ]
+  },
+  {
+   "id": "folderPane",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Folder"
+   },
+   "children": [
+    "folderName",
+    "list"
+   ]
+  },
+  {
+   "id": "folderName",
+   "component": "Text",
+   "variant": "h3",
+   "text": {
+    "@path": "/data/folder",
+    "map": {
+     "inbox": "Inbox",
+     "archive": "Archive",
+     "sent": "Sent",
+     "trash": "Trash"
+    }
+   }
+  },
+  {
+   "id": "list",
+   "component": "List",
+   "children": {
+    "path": "/derived/box/shown",
+    "componentId": "row"
+   },
+   "placeholder": "No messages here."
+  },
+  {
+   "id": "row",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "dot",
+    "openRow"
+   ]
+  },
+  {
+   "id": "dot",
+   "component": "Text",
+   "text": {
+    "@path": "read",
+    "map": {
+     "false": "●"
+    },
+    "else": " "
+   },
+   "color": "#2563eb"
+  },
+  {
+   "id": "openRow",
+   "component": "Button",
+   "variant": "borderless",
+   "child": "openRowLabel",
+   "action": {
+    "event": {
+     "name": "Open",
+     "context": {
+      "id": {
+       "@path": "id"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "openRowLabel",
+   "component": "Text",
+   "formatString": "${sender}: ${subject}"
+  },
+  {
+   "id": "readPane",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Reading"
+   },
+   "children": [
+    "message",
+    "readButtons"
+   ]
+  },
+  {
+   "id": "message",
+   "component": "List",
+   "children": {
+    "path": "/derived/box/reading",
+    "componentId": "msg"
+   }
+  },
+  {
+   "id": "msg",
+   "component": "Column",
+   "children": [
+    "msgSubject",
+    "msgFrom",
+    "msgBody"
+   ]
+  },
+  {
+   "id": "msgSubject",
+   "component": "Text",
+   "variant": "h3",
+   "formatString": "${subject}"
+  },
+  {
+   "id": "msgFrom",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "From ${sender} to ${to}"
+  },
+  {
+   "id": "msgBody",
+   "component": "Text",
+   "formatString": "${body}"
+  },
+  {
+   "id": "readButtons",
+   "component": "Row",
+   "children": [
+    "back",
+    "reply",
+    "archiveIt",
+    "deleteIt"
+   ]
+  },
+  {
+   "id": "back",
+   "component": "Button",
+   "child": "backLabel",
+   "action": {
+    "event": {
+     "name": "Back"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Back"
+    }
+   ]
+  },
+  {
+   "id": "backLabel",
+   "component": "Text",
+   "text": "Back"
+  },
+  {
+   "id": "reply",
+   "component": "Button",
+   "child": "replyLabel",
+   "action": {
+    "event": {
+     "name": "Reply"
+    }
+   },
+   "variant": "primary",
+   "checks": [
+    {
+     "@path": "/enabled/Reply"
+    }
+   ]
+  },
+  {
+   "id": "replyLabel",
+   "component": "Text",
+   "text": "Reply"
+  },
+  {
+   "id": "archiveIt",
+   "component": "Button",
+   "child": "archiveItLabel",
+   "action": {
+    "event": {
+     "name": "Archive"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Archive"
+    }
+   ]
+  },
+  {
+   "id": "archiveItLabel",
+   "component": "Text",
+   "text": "Archive"
+  },
+  {
+   "id": "deleteIt",
+   "component": "Button",
+   "child": "deleteItLabel",
+   "action": {
+    "event": {
+     "name": "Delete"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Delete"
+    }
+   ]
+  },
+  {
+   "id": "deleteItLabel",
+   "component": "Text",
+   "text": "Delete"
+  },
+  {
+   "id": "outboxPane",
+   "component": "Column",
+   "visible": {
+    "@path": "/state/Outbox"
+   },
+   "children": [
+    "outboxName",
+    "outboxNote",
+    "queued"
+   ]
+  },
+  {
+   "id": "outboxName",
+   "component": "Text",
+   "variant": "h3",
+   "text": "Outbox"
+  },
+  {
+   "id": "outboxNote",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Sent in this order while online. The first one cannot be cancelled while it is on its way."
+  },
+  {
+   "id": "queued",
+   "component": "List",
+   "children": {
+    "path": "/data/outbox",
+    "componentId": "qrow"
+   },
+   "placeholder": "Nothing waiting."
+  },
+  {
+   "id": "qrow",
+   "component": "Row",
+   "align": "center",
+   "children": [
+    "qLabel",
+    "cancelRow"
+   ]
+  },
+  {
+   "id": "qLabel",
+   "component": "Text",
+   "formatString": "To ${to}: ${subject}"
+  },
+  {
+   "id": "cancelRow",
+   "component": "Button",
+   "child": "cancelRowLabel",
+   "action": {
+    "event": {
+     "name": "Cancel",
+     "context": {
+      "id": {
+       "@path": "id"
+      }
+     }
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Cancel"
+    }
+   ]
+  },
+  {
+   "id": "cancelRowLabel",
+   "component": "Text",
+   "text": "Cancel"
+  },
+  {
+   "id": "compose",
+   "component": "Embed",
+   "state": "Compose",
+   "view": "neutral"
+  },
+  {
+   "id": "status",
+   "component": "Column",
+   "children": [
+    "offline",
+    "sending",
+    "failed",
+    "stale"
+   ]
+  },
+  {
+   "id": "offline",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Offline: ${/derived/box/waiting} message(s) wait in the outbox. Archive and delete need the connection.",
+   "visible": {
+    "@path": "/state/Offline"
+   }
+  },
+  {
+   "id": "sending",
+   "component": "Text",
+   "variant": "caption",
+   "text": "Sending…",
+   "visible": {
+    "@path": "/state/Sending"
+   }
+  },
+  {
+   "id": "failed",
+   "component": "Row",
+   "align": "center",
+   "visible": {
+    "@path": "/state/Failed"
+   },
+   "children": [
+    "failedText",
+    "retry"
+   ]
+  },
+  {
+   "id": "failedText",
+   "component": "Text",
+   "color": "#b91c1c",
+   "formatString": "Not sent: ${/data/error}. Trying again in 10 s."
+  },
+  {
+   "id": "retry",
+   "component": "Button",
+   "child": "retryLabel",
+   "action": {
+    "event": {
+     "name": "Retry"
+    }
+   },
+   "checks": [
+    {
+     "@path": "/enabled/Retry"
+    }
+   ]
+  },
+  {
+   "id": "retryLabel",
+   "component": "Text",
+   "text": "Retry now"
+  },
+  {
+   "id": "stale",
+   "component": "Text",
+   "variant": "caption",
+   "formatString": "Sync replies dropped as out of date: ${/data/stale}"
+  }
+ ]
+}

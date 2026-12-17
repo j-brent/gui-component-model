@@ -1,0 +1,126 @@
+# Notation v0.2 — simulated mail server and network for the mail client (mail.yaml). Types: mail.proto.
+component: MailSim
+doc: >
+  Stands in for the mail server and the line to it. Its ports mirror the Mail component's: every
+  command the app sends arrives here as an event of the same name, and every command this
+  component emits arrives at the app as a port event. A live app connects the two with the
+  generic loopback of its host; replays and golden traces do not use it.
+
+types: {proto: mail.proto, package: mail, record: SimData}
+
+data:
+  mailbox:
+    - {id: 1, folder: inbox, sender: Alex, to: me, subject: "Lunch on Friday?", body: "Shall we try the new place on Friday at noon?"}
+    - {id: 2, folder: inbox, sender: Sam, to: me, subject: Quarterly report, body: "The draft is in the shared folder. Comments by Thursday, please."}
+    - {id: 3, folder: inbox, sender: Kim, to: me, subject: Photos from the trip, body: "Here they are, finally!", read: true}
+    - {id: 4, folder: archive, sender: Alex, to: me, subject: Welcome, body: Good to have you on the team., read: true}
+  arriving:
+    - {id: 5, folder: inbox, sender: Robin, to: me, subject: Train tickets, body: "Booked for the 9:12. See you on the platform."}
+    - {id: 6, folder: inbox, sender: Sam, to: me, subject: "Re: Quarterly report", body: "Thanks for the comments, all in."}
+    - {id: 7, folder: inbox, sender: Kim, to: me, subject: Dinner, body: "Saturday at ours? Bring nothing but yourselves."}
+  delivered: []
+  fetches: []
+
+events:                        # buttons of the simulation panel
+  GoOffline:   Empty
+  GoOnline:    Empty
+  Deliver:     Empty           # the next arriving message reaches the mailbox
+  FailSends:   Empty           # from now on the server refuses messages
+  AcceptSends: Empty
+
+ports:                         # the Mail component's ports, seen from the other side
+  Server:
+    events:   {fetch: Fetch, send: Outgoing, move: Move}
+    commands: {fetched: Fetched, sent: Sent, failed: Failed, newMail: Empty}
+  Net:
+    commands: {up: Empty, down: Empty}
+
+functions:
+  queueFetch:  {kind: action, in: {d: SimData, ev: Fetch}, contract: "fetches += [ev.req]", cel: '{"fetches": d.fetches + [ev.req]}'}
+  hasFetches:  {kind: guard, in: {d: SimData}, contract: "a request is waiting", cel: 'size(d.fetches) > 0'}
+  answer:      {kind: payload, in: {d: SimData}, out: Fetched, contract: "-> {req: the oldest request, messages: the mailbox}",
+                cel: '{"req": d.fetches[0], "messages": d.mailbox}'}
+  popFetch:    {kind: action, in: {d: SimData}, contract: "fetches := fetches without the oldest",
+                cel: '{"fetches": d.fetches.filter(r, r != d.fetches[0])}'}
+  dropFetches: {kind: action, in: {}, contract: "fetches := [] (lost with the line)", cel: '{"fetches": []}'}
+  hold:        {kind: action, in: {ev: Outgoing}, contract: "holding := ev", cel: '{"holding": ev}'}
+  known:       {kind: guard, in: {d: SimData, ev: Outgoing}, contract: "ev.id was delivered before (a resend)",
+                cel: 'd.delivered.exists(x, x == ev.id)'}
+  deliver:
+    kind: action
+    in: {d: SimData, ev: Outgoing}
+    contract: "the message goes to the Sent folder with id 1000 + ev.id; delivered += [ev.id]"
+    cel: >
+      {"mailbox": d.mailbox + [Mail{id: 1000 + ev.id, folder: "sent", sender: "me", to: ev.to, subject: ev.subject,
+        body: ev.body, read: true}], "delivered": d.delivered + [ev.id]}
+  accepted:    {kind: payload, in: {d: SimData}, out: Sent, contract: "-> {id: holding.id}", cel: '{"id": d.holding.id}'}
+  refused:     {kind: payload, in: {d: SimData}, out: Failed, contract: "-> {id: holding.id, reason}",
+                cel: '{"id": d.holding.id, "reason": "550 mailbox unavailable"}'}
+  move:
+    kind: action
+    in: {d: SimData, ev: Move}
+    contract: "the message ev.id moves to ev.folder"
+    cel: >
+      {"mailbox": d.mailbox.map(m, Mail{id: m.id, folder: m.id == ev.id ? ev.folder : m.folder, sender: m.sender,
+        to: m.to, subject: m.subject, body: m.body, read: m.read})}
+  hasArriving: {kind: guard, in: {d: SimData}, contract: "a message is left to deliver", cel: 'size(d.arriving) > 0'}
+  arrive:      {kind: action, in: {d: SimData}, contract: "the first arriving message moves to the mailbox",
+                cel: '{"mailbox": d.mailbox + [d.arriving[0]], "arriving": d.arriving.filter(m, m.id != d.arriving[0].id)}'}
+
+views:
+  neutral: views/sim.view.json
+
+root:
+  parallel: true
+  states:
+    Network:                   # the line between the app and the server
+      initial: Up
+      states:
+        Up:
+          entry: {emit: Net.up}
+          on: {GoOffline: {to: Down}}
+        Down:
+          entry: {emit: Net.down}
+          on: {GoOnline: {to: Up}}
+
+    Fetches:                   # answers sync requests in order, 0.8 s each
+      initial: Waiting
+      states:
+        Waiting:
+          on: {Server.fetch: {if: {in: Up}, do: queueFetch, to: Answering}}
+        Answering:
+          always:
+            - {if: {in: Down}, do: dropFetches, to: Waiting}     # the requests are lost with the line
+            - {if: {not: hasFetches}, to: Waiting}
+          after: {ms: 800, do: [{emit: Server.fetched, with: answer}, popFetch], to: Answering}
+          on: {Server.fetch: {do: queueFetch}}
+
+    Sends:                     # takes one message at a time and answers after 0.7 s
+      initial: Ready
+      states:
+        Ready:
+          on:
+            Server.send:
+              - {if: {not: {in: Up}}}                            # lost on the way
+              - {if: {in: Refusing}, do: hold, to: Refused}
+              - {if: known, do: hold, to: Accepted}              # a resend: delivered once only
+              - {do: [hold, deliver], to: Accepted}
+        Accepted:              # if the line drops now, the message is delivered but the reply is lost
+          always: [{if: {in: Down}, to: Ready}]
+          after: {ms: 700, do: {emit: Server.sent, with: accepted}, to: Ready}
+        Refused:
+          always: [{if: {in: Down}, to: Ready}]
+          after: {ms: 700, do: {emit: Server.failed, with: refused}, to: Ready}
+
+    Policy:
+      initial: Accepting
+      states:
+        Accepting: {on: {FailSends: {to: Refusing}}}
+        Refusing:  {on: {AcceptSends: {to: Accepting}}}
+
+    Mailbox:                   # moves from the app, and new mail from the panel
+      on:
+        Server.move: {do: move}
+        Deliver:
+          - {if: {all: [hasArriving, {in: Up}]}, do: [arrive, {emit: Server.newMail}]}
+          - {if: hasArriving, do: arrive}

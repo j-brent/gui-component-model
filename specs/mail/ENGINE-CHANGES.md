@@ -1,7 +1,8 @@
 # Engine changes for the mail client
 
-Two small changes, both in the CEL translators (Python code that writes C++ and Rust). No engine
-(`rcm/runtime.py`, `rcm/hosts/cpp`, `rcm/hosts/rust`) and no view renderer changed.
+Three small changes: two in the CEL translators (Python code that writes C++ and Rust), one in the
+Rust host's live mode. No engine (`rcm/runtime.py`, `rcm/hosts/cpp/engine.*`,
+`rcm/hosts/rust/src/engine.rs`) and no view renderer changed.
 
 ## 1. `+` on strings, in the C++ and Rust translators
 
@@ -22,6 +23,17 @@ Two small changes, both in the CEL translators (Python code that writes C++ and 
   scripts. Values that do not come from a temporary keep the reference, so no other app's
   generated code changes.
 - **File:** `rcm/cel_cpp.py` (`Translator.fill`).
+
+## 3. Rust host: a live script may press a button of a list template
+
+- **What:** `live_script` in `rcm/hosts/rust/src/host.rs` now does what `replay` already did: when no
+  top-level button matches a `view` (or `sim`) step but a button inside a list template sends that
+  event, the step's payload is sent, as if that row's button had been pressed.
+- **Why:** the mail client's live script opens messages, and every Open button is a row of the
+  message list. The QML and C++ hosts already allowed this in live mode; the Rust host reported
+  "no button sends Open {"id":2}". The new branch is taken only where the old code reported that
+  problem, so every live script that passed before plays the same.
+- **File:** `rcm/hosts/rust/src/host.rs` (`live_script`).
 
 ## Tests re-run
 

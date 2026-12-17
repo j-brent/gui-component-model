@@ -42,6 +42,7 @@ The data is the cache (`messages`), the folder shown, the id of the open message
 | An optimistic move (archive, delete) | The move is made in the cache at once and sent as `Server.move`. If a sync is under way, the internal event `moved` makes `Syncing` ask again: its reply may predate the move. | no |
 | Reply: `"Re: " + subject` | String concatenation in CEL. | **yes**: the C++ and Rust translators lacked `+` on strings |
 | A string read from a list built on the fly (`messages.filter(…)[0].subject`) | — | **fix**: the C++ translator kept a reference to it after the list was gone (a crash in two scripts) |
+| Opening a message (a button in a list row) in a live session | — | **fix**: the Rust host's live mode could only press buttons outside lists; replays and the other hosts already could |
 
 Everything else is notation that already existed: Nest with props and outputs for the compose window, parallel regions, timers, guards on `{in: State}`, internal events, `derived`, and a simulator looped to the ports.
 

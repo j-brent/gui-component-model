@@ -74,11 +74,11 @@ jobs:
         with:
           filters: |
             common: &common
-              - .github/workflows/tests.yml
               - requirements.txt
               - specs/**
             python:
               - *common
+              - .github/workflows/tests.yml   # an edit to this workflow runs only the quick job; push to main runs all
               - rcm/**
               - tests/test_rules.py
               - tests/test_viz.py
@@ -90,7 +90,13 @@ jobs:
               - tools/regen.sh
             qml:
               - *common
-              - rcm/**
+              - rcm/__init__.py
+              - rcm/hosts/__init__.py
+              - rcm/hosts/qt_host.py
+              - rcm/runtime.py
+              - rcm/loopback.py
+              - rcm/typing_cel.py
+              - rcm/view.py
               - apps/*-qml/**
               - apps/mastermind-qml-native/**
               - tests/test_qt_host.py

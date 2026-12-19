@@ -135,7 +135,7 @@ def main(argv):
             bad += bool(errs)
         return 1 if bad else 0
     if cmd == "graph":
-        from .graph import main as gmain
+        from .viz.graph import main as gmain
         return gmain(args)
     if cmd == "viz-all":
         from .viz import main_all

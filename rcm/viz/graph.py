@@ -18,14 +18,14 @@ Fields read and written come from the CEL body when there is one (`d.field` read
 action's result map are writes) and otherwise from the contract text (`field :=`, `field +=`). The
 `rw_from` of each function says which.
 
-    python3 -m rcm.graph detail SPEC SCRIPT       (used by viz) a trace with every delivery, firing, state
+    python3 -m rcm.viz.graph detail SPEC SCRIPT       (used by viz) a trace with every delivery, firing, state
                                                   entered, command, raise, tell and output in order
 """
 import json
 import re
 from pathlib import Path
 
-from .runtime import ComponentDef, Comp, Runtime, _actions, load_yaml
+from ..runtime import ComponentDef, Comp, Runtime, _actions, load_yaml
 
 TRIGGERS = ("view", "port", "internal", "child", "timer", "always", "entry", "exit")
 

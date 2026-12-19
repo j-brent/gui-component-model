@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from rcm.graph import graph, detail, reads_writes  # noqa: E402
+from rcm.viz.graph import graph, detail, reads_writes  # noqa: E402
 from rcm.runtime import ComponentDef  # noqa: E402
 from rcm.viz import find_specs, model, page  # noqa: E402
 

@@ -14,7 +14,7 @@ import glob
 import json
 from pathlib import Path
 
-from ..graph import graph, detail
+from .graph import graph, detail
 
 HERE = Path(__file__).resolve().parent
 

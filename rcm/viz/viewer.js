@@ -1,5 +1,5 @@
 /* rcm model viewer. Reads the model from <script id="model" type="application/json">:
-   {title, spec, graph: (python3 -m rcm graph), traces: [{name, steps: (python3 -m rcm.graph detail)}]}
+   {title, spec, graph: (python3 -m rcm graph), traces: [{name, steps: (python3 -m rcm.viz.graph detail)}]}
    and draws it in seven views that share one selection (the focus lens). No libraries. */
 {
 const M = JSON.parse(document.getElementById('model').textContent);

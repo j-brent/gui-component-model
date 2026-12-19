@@ -14,7 +14,7 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `specs/<name>/contract/` – each component's view contract (JSON Schema), from `python3 -m rcm contract SPEC`
 - `specs/<name>/views/components/` – user-defined view components; `content/08-views.md` and `08b-view-components.md` explain both
 - `tools/regen.sh` – regenerates every contract, expanded view, app and replay frame from the specs
-- `rcm/graph.py` – `python3 -m rcm graph SPEC` writes every primitive of a spec (states, transitions, events, ports, data, functions with the fields they read and write, nested components) and their links as JSON
+- `rcm/viz/graph.py` – `python3 -m rcm graph SPEC` writes every primitive of a spec (states, transitions, events, ports, data, functions with the fields they read and write, nested components) and their links as JSON
 - `rcm/viz/` – `python3 -m rcm viz SPEC OUT.html` writes one self-contained page of model views (chart with transitions, ports and data, sequence diagrams of the golden traces, state × event table, ports map, data map, region graph, interfaces, a shared focus lens); `python3 -m rcm viz-all specs viz --graphs content/graphs` does it for every `specs/<name>/<name>.yaml`; see `content/23-model-views.md`
 - `viz/` – the generated model views, one page per spec; `content/graphs/` – the graphs the explainer draws its statecharts from
 - `tests/test_viz.py` – checks of the graph export and the views (`--browser` also opens every page in Chromium)

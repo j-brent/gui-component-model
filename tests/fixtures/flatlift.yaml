@@ -1,0 +1,24 @@
+# A flat statechart where a group may take a timer and an entry action (L4: nothing moves between B and
+# C), and where a shared branch is not lifted because it is not the last one in B's list (L2).
+component: FlatLift
+data:
+  hot: {type: bool, init: false}
+  marks: {type: int, init: 0}
+  pings: {type: int, init: 0}
+events: {x: {}, y: {}, z: {}, h: {}}
+functions: {heat: "hot := true", mark: "marks += 1", ping: "pings += 1", hot: "hot"}
+implementation: {python: flatlift.py}
+root:
+  initial: A
+  on: {h: {do: heat}}
+  states:
+    A:
+      on: {x: {to: B}, y: {to: C}}
+    B:
+      entry: ping
+      after: {ms: 1000, to: A}
+      on: {z: [{if: hot, to: A}, {do: mark}], x: {to: A}}
+    C:
+      entry: ping
+      after: {ms: 1000, to: A}
+      on: {z: {if: hot, to: A}, x: {to: A}}

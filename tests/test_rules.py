@@ -219,4 +219,94 @@ for spec in sorted((ROOT / "specs").glob("*/*.yaml")):
     check(f"{cd.name}: the checked-in view contract is up to date", all(on_disk.get(k) == v for k, v in cs.items()))
     check(f"{cd.name}: all {n} view-models fit the view contract", n > 0 and bad_frames == 0)
 
+# 9. Nesting a flat statechart (rcm/nest.py, content/22-flat-to-nested.md).
+import copy  # noqa: E402
+from rcm.nest import NestError, dump, nest, same_behaviour  # noqa: E402
+
+
+def nested_file(src, spec, name):
+    dst = src.with_name(f".{src.stem}.{name}.yaml")      # next to the flat spec: same implementation paths
+    dst.write_text(dump(spec, src.read_text()))
+    return dst
+
+
+fw, fws = F / "flatwatch.yaml", F / "flatwatch-script.yaml"
+fl, fls = F / "flatlift.yaml", F / "flatlift-script.yaml"
+tmp = []
+try:
+    out, rec, rejected, _ = nest(load_yaml(fw.read_text()))
+    groups = {frozenset(r["members"]) for r in rec.values()}
+    check("nest: the flat watch gets Update, Alarm1, Update1 and Chime, and Date with Update (C1, C4)", groups == {
+        frozenset(x.split()) for x in ["Date UpdateSec UpdateMin UpdateHr", "UpdateSec UpdateMin UpdateHr",
+                                       "Alarm1Off Alarm1On", "Update1Hr Update1Min", "ChimeOff ChimeOn"]})
+    check("nest: {Time, Date} is rejected because it crosses a higher-scoring group, so the result is not unique",
+          [sorted(h) for h, _, _ in rejected] == [["Date", "Time"]])
+    check("nest: no timer moves to a group whose members move between each other (L4)",
+          all(not r["moved"] and r["refused"] for r in rec.values() if len(r["members"]) > 1 and r["lifted"]))
+    tmp.append(nested_file(fw, out, "auto"))
+    check("nest: the nested watch gives the same trace as the flat one", same_behaviour(fw, tmp[-1], fws)[1] is None)
+
+    names = {"Regular": "Time Date", "Update": "UpdateSec UpdateMin UpdateHr",
+             "Out": "Alarm1Off Alarm1On Update1Hr Update1Min ChimeOff ChimeOn", "Alarm1": "Alarm1Off Alarm1On",
+             "Update1": "Update1Hr Update1Min", "Chime": "ChimeOff ChimeOn"}
+    out, rec, _, _ = nest(load_yaml(fw.read_text()), {g: m.split() for g, m in names.items()})
+    check("nest: groups given by hand are kept; Out is cosmetic, its timer stays on the leaves",
+          not rec["Out"]["lifted"] and not rec["Out"]["moved"] and rec["Regular"]["guards"] == 1)
+    tmp.append(nested_file(fw, out, "named"))
+    check("nest: the watch nested by hand gives the same trace", same_behaviour(fw, tmp[-1], fws)[1] is None)
+
+    try:
+        nest(load_yaml(fw.read_text()), {"Regular": ["Time", "Date"], "Idle": ["Date", "UpdateSec"]})
+        check("nest: crossing groups given by hand are refused", False)
+    except NestError as e:
+        check("nest: crossing groups given by hand are refused", "overlap" in str(e))
+    try:
+        nest(load_yaml((ROOT / "specs/watch/watch.yaml").read_text()))
+        check("nest: a statechart that is already nested is refused", False)
+    except NestError as e:
+        check("nest: a statechart that is already nested is refused", "not flat" in str(e))
+
+    out, rec, _, _ = nest(load_yaml(fl.read_text()))
+    g = out["root"]["states"]["G1"]
+    check("nest: the timer and the entry action move to {B, C}: nothing moves between them (L4)",
+          g.get("after") == {"ms": 1000, "to": "A"} and g.get("entry") == "ping")
+    check("nest: z is not lifted: the shared branch is not the last of B's list (L2)", "z" not in g.get("on", {}))
+    tmp.append(nested_file(fl, out, "auto"))
+    check("nest: the lifted timer and entry give the same trace", same_behaviour(fl, tmp[-1], fls)[1] is None)
+
+    bad = copy.deepcopy(out)                              # break L2 by hand: lift B's first z branch anyway
+    bad["root"]["states"]["G1"]["on"]["z"] = {"if": "hot", "to": "A"}
+    bad["root"]["states"]["G1"]["states"]["B"]["on"]["z"] = {"do": "mark"}
+    del bad["root"]["states"]["G1"]["states"]["C"]["on"]
+    tmp.append(nested_file(fl, bad, "bad-l2"))
+    check("nest: a lift against L2, made by hand, is caught by the trace comparison",
+          same_behaviour(fl, tmp[-1], fls)[1] is not None)
+    out, _, _, _ = nest(load_yaml(fw.read_text()))
+    bad = copy.deepcopy(out)                              # break L4 by hand: move Alarm1's timers up to its group
+    g3 = bad["root"]["states"]["G3"]
+    g3["after"] = {"ms": 120000, "to": "Time"}
+    for leaf in g3["states"].values():
+        del leaf["after"]
+    tmp.append(nested_file(fw, bad, "bad-l4"))
+    check("nest: a timer moved against L4, made by hand, is caught by the trace comparison",
+          same_behaviour(fw, tmp[-1], fws)[1] is not None)
+
+    import contextlib, io  # noqa: E401,E402
+    from rcm.nest import main as nest_main  # noqa: E402
+    tmp.append(fl.with_name(f".{fl.stem}.unchecked.yaml"))
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        code = nest_main([str(fl), "-o", str(tmp[-1])])
+    check("nest: with no script to replay, the tool says the nesting is unchecked and exits with status 3",
+          code == 3 and "UNCHECKED" in said.getvalue())
+
+    bj = ROOT / "specs/blackjack/blackjack.yaml"
+    out, rec, _, _ = nest(load_yaml(bj.read_text()))
+    tmp.append(nested_file(bj, out, "auto"))
+    check("nest: flat Blackjack has nothing to nest, and its nine scripts give the same traces",
+          not rec and all(same_behaviour(bj, tmp[-1], s)[1] is None
+                          for s in sorted((bj.parent / "scripts").glob("*.yaml"))))
+finally:
+    for t in tmp:
+        t.unlink(missing_ok=True)
+
 sys.exit(0 if ok else 1)

@@ -50,11 +50,11 @@ The restructuring construction behind the theorem works by adding variables. Lat
 The component model meets the same trade-off when a flat statechart, with one exclusive root and no states inside states, is turned into a nested one:
 
 - **Grouping costs nothing.** Any tree of empty compound states can be placed over the flat states. Nothing in a trace changes, because states hold no data and a trace's configuration names only the innermost states.
-- **Lifting has conditions.** A branch that several states share can move up to their group, so it is written once. That is safe when:
-  1. every member has the same branch;
-  2. it is the last branch for its event in each member, because inner states are tried first;
-  3. its target lies outside the group;
-  4. entry actions, exit actions and timers move only when no transition goes between two members of the group.
+- **Lifting has conditions.** A branch that several states share can move up to their group, so it is written once. Four rules make that safe. They are stated in full, with the reason for each, in [From a flat statechart to a nested one](index.html#flat), which this summary follows:
+  1. **L1** every member has the same branch: event, guard, actions and target;
+  2. **L2** it is the last branch for its event in each member, because inner states are tried first;
+  3. **L3** its target exits and enters the same states as before. That holds for a target outside the group, and for the group itself when the group's initial is the member the branch went to;
+  4. **L4** entry actions, exit actions and timers move only as whole lists, and only when no transition goes between two members of the group.
 - **Some structure can't be flattened without paying.** A timer owned by a group keeps running while control moves between the group's members. A timer owned by a member restarts every time that member is entered. A dialog that closes 30 seconds after it opened, whichever of its pages is shown, needs a group timer. A single flat statechart with the same record can't express it. It needs extra data, such as a deadline, or an extra parallel region. Those are the counterparts of Böhm and Jacopini's added variables.
 
 This last point is also the model's version of Harel's warning. Flattening is always possible if you are willing to move control into data. Nesting is what avoids it.
@@ -63,7 +63,7 @@ This last point is also the model's version of Harel's warning. Flattening is al
 
 The analogy suggests two precise claims that the model could prove rather than illustrate:
 
-1. **A positive result.** Lifting under the four conditions above never changes a trace. It follows from the step rule, and it can be checked on examples by replaying the same scripts on the flat and the nested statechart.
+1. **A positive result.** Lifting under the four rules above never changes a trace, except for the names of the states that own a transition. It follows from the step rule. `python3 -m rcm nest` already checks it on examples by replaying the same scripts on the flat and the nested statechart ([From a flat statechart to a nested one](index.html#flat)). A check on scripts covers only the steps those scripts take, so it illustrates the result. It does not prove it.
 2. **A negative result.** Some nested statecharts have no flat equivalent with the same record. The group timer is the simplest case.
 
 Together they would say what nesting adds, not only that it is possible. That is roughly what Harel asked of the structured program theorem: not "everything can be written this way", but "this structure carries information that the alternatives lose".

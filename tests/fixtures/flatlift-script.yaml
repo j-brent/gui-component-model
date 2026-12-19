@@ -1,0 +1,14 @@
+- {view: x}
+- {view: z}
+- {advance: 1000}
+- {view: y}
+- {view: z}
+- {view: x}
+- {view: h}
+- {view: x}
+- {view: z}
+- {view: y}
+- {advance: 600}
+- {view: z}
+- {view: y}
+- {advance: 1500}

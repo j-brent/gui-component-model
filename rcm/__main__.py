@@ -18,6 +18,10 @@
                                                     record the view-model after every step
   python -m rcm contract SPEC.yaml [OUT_DIR]        write each component's view contract (JSON Schema)
   python -m rcm expand SPEC.yaml VIEW OUT.json      the view with user-defined view components expanded
+  python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
+                                                    nest a flat statechart (content/22-flat-to-nested.md) and
+                                                    check that every script gives the same trace
+                                                    (exit 1: a trace differs; 3: no script, nothing checked)
 """
 import json
 import sys
@@ -87,6 +91,9 @@ def verify(spec, script, golden, update=False):
 
 def main(argv):
     cmd, *args = argv or ["all"]
+    if cmd == "nest":
+        from .nest import main as nest_main
+        return nest_main(args)
     update = "--update" in args
     args = [a for a in args if a != "--update"]
     sim = None

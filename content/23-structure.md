@@ -103,15 +103,16 @@ When a spec is not mode-minimal, the configurations that share a mode hold a dis
 
 1. Let τ start at t₀ and be due at t₀ + d. Let the input come at t₁. Pick an open interval I around t₁ that contains no other step of S. By the span condition, moving the input to any t ∈ I changes nothing before it and does not move τ's expiry.
 2. At time t, the mode changes. F's mode depends only on its leaf, so F changes leaf. Leaving a leaf cancels its timers, and the root has none left, so **every** timer F has pending afterwards started at t.
-3. F's data after the step equals S's data, which does not depend on t: actions never read the clock. F's leaf after the step is one of finitely many. So two values t ≠ t′ in I give F the same state after the step.
-4. From the same state, with no input, F's future is the same sequence of effects, shifted in time: one run's effects at t + δₖ, the other's at t′ + δₖ.
-5. S has an effect at t₀ + d in both runs, and the same effects before it, because I contains no other step. So the k-th effect after the step is the same one in both runs. That forces t + δₖ = t₀ + d = t′ + δₖ, so t = t′, a contradiction. ∎
+3. Take a script with no input after the moved one. Every later step of F is then a timer step. Each of its timers started at t or at a later timer step, and every duration is a literal. So every later step of F happens at t + δ, where δ is a finite sum of F's literal durations. F has finitely many literals, so the set D of these sums is countable.
+4. S has an effect at t₀ + d, so F must have a step there: t₀ + d − t ∈ D. That holds for every t in I. I is an interval, so it has uncountably many points, and D is countable: a contradiction. ∎
+
+The proof never looks at F's data, so it holds when functions read `now()` and store the time (see *Purity, ports and time*). It does need the durations to be literals.
 
 **Corollary (L4 is exact).** Chapter *From a flat statechart to a nested one* moves a timer up to a group only when nothing moves between the group's members. T2 shows that condition is not just sufficient. Wherever a member-to-member move is a span, no flat version exists.
 
 **Why it matters.** This is the Kosaraju-type result. A timer that outlives a change of mode is structure that can't be written flat without extra variables. The extra variable is exactly what T0 adds, and the equivalence observes it. It is the first behavioural reason for hierarchy: Nest, or Parallel, which also lets a timer survive changes in another region.
 
-**Discrete time.** In integer milliseconds, a flat F *can* emulate a span. It chains leaves that all offer the same thing, each with a 1 ms timer, and counts time in its configuration; no effect shows. That needs at least as many leaves as the timer has milliseconds. In discrete time, T2 becomes a size bound instead of an impossibility. The same holds for timed automata, whose clocks are dense for the same reason.
+**Discrete time.** In integer milliseconds, a flat F *can* emulate a span. It chains leaves that all offer the same thing, each with a 1 ms timer, and counts time in its configuration; no effect shows. That needs at least as many leaves as the timer has milliseconds. In discrete time, T2 becomes a size bound instead of an impossibility. The same holds for timed automata, whose clocks are dense for the same reason. `now()` weakens the bound further for some programs. If S keeps τ's start time in its data, a flat F can poll instead: one leaf with a 1 ms timer back to itself and a guard comparing `now()` with the stored time. The polling steps change nothing, so no effect shows, and the size bound no longer applies to such an S.
 
 ## T3: a cross rules out a tree
 
@@ -154,7 +155,7 @@ The results hold for every spec the notation accepts, as long as two rules hold.
 
 **Rule 1: functions are pure.** Guards, actions and payload functions compute their result from their inputs only: the data, the event payload, props and the configuration. Everything else reaches the program as an event, from a port or a timer, and the trace records it. A function that reads anything else has an input the trace doesn't show. Replaying a script then stops giving the same run, and "the same observations for every script", which every result here compares, stops meaning anything.
 
-The most common slip is reading the clock inside an action, as `time.time()`, `datetime.now()` or `Date.now()`. Others are random numbers, files, environment variables, the network, and state kept between calls. The fix is the same for all of them: ask a port, and store the answer in the data.
+The most common slip is reading the clock inside an action, as `time.time()`, `datetime.now()` or `Date.now()`. The fix for that one is `now()`, which returns the time of the current step (below). Other slips are random numbers, files, environment variables, the network, and state kept between calls. The fix for those is to ask a port and store the answer in the data.
 
 **Rule 2: the program's own timing is written as literal timers.** Timers are the only thing that makes a program act when no event arrives, and the structure the theorems detect lives in their lifetimes. A literal duration is the same on every entry, so a state that is entered can't continue a timer that started before it. That is what makes a span impossible for a flat chart (T2).
 
@@ -171,18 +172,29 @@ Moving from A to B 100 ms in arms 200 ms, so the timer fires at 300 ms, as the g
 
 | Use | Allowed | Effect on the results |
 |---|---|---|
-| Ask a port for something (the time, a file, a random number) and store the answer | Yes | None: the answer is an input, and the trace records it |
+| Read the time of the step with `now()` | Yes | None: it is an input, and the trace records it |
+| Ask a port for something (a file, a random number) and store the answer | Yes | None: the answer is an input, and the trace records it |
 | Keep times, dates and durations in the data | Yes | None |
 | A port that sends events later (an alarm, a ticker, polling) | Yes | That timing is outside T2–T4. `rcm classify` sees only `after` timers, so it may report "no witness" for a program whose structure is carried by port events |
 | Read the clock, or anything else, inside a function | No | Breaks rule 1 |
 | Compute an `after` duration | No | Breaks rule 2 |
 
-**A clock port.** The model needs none. A program that wants the time declares one, for example a command `Clock.query` and an event `Clock.time {t}`. That needs no change to the model, and the hierarchy still holds: such a port can't wake the program, so it can't replace a timer. T0 needs more than this: a port that wakes the program at a requested time, *and* its traffic and fields left out of the comparison.
+**`now()`: the wall-clock time of the step.** Every step happens at one moment: the time its event arrived, or a timer's due time. `now()` returns that moment's wall-clock time, as Unix time in UTC to the millisecond (a `google.protobuf.Timestamp`). Every function in the step sees the same value, and the trace records it, so `now()` is pure. A program that never calls it is unaffected.
+
+- **Why not a clock port.** Asking a port for the time means sending a command and waiting for the reply event. The answer is stale by the time it arrives, and the program needs a state for the wait and has to decide what happens to the events in between. The runtime already knows each step's time, so it simply stamps the step.
+- **Wall clock and timers are different clocks.** Timers run on elapsed time. `now()` is the calendar, and it can jump, for example when the user changes the date or a time sync corrects it. A jump moves `now()` and never a timer. To compare a date with today, use `now()`. To time something, use `after:`: the difference between two readings of `now()` is wrong across a jump.
+- **Time zones.** `now()` is UTC. "Today" depends on the user's time zone, which belongs to the outside world: it arrives through a port or `props`, and is kept in the data.
+- **The results.** T2's proof doesn't depend on the data, and T3's never touches it, so both still hold. Only the discrete-time bound is weaker (see *Discrete time*). T0 needs much more than `now()`: a port that wakes the program at a requested time, *and* its traffic and fields left out of the comparison.
 
 **How `rcm` enforces the rules.** A spec that breaks either rule is rejected when it loads.
-- Native Python implementations are scanned. Importing `time`, `datetime`, `random`, `os` or a similar module, `global` or `nonlocal`, and calls such as `open` or `eval` are reported. This is a scan of the source: it catches the usual slips, not every possible one.
+- Native Python implementations are scanned. The scan reports:
+  - importing `time`, `random`, `os` or a similar module;
+  - reading the clock, as `datetime.now()` or `date.today()` (`datetime` itself is allowed, to do arithmetic on `now()`);
+  - `global` or `nonlocal`, and calls such as `open` or `eval`.
+
+  This is a scan of the source: it catches the usual slips, not every possible one.
 - CEL bodies are pure by construction.
-- The C++ and Rust implementations are not scanned. The golden traces catch an impurity once it shows in the data.
+- The C++ and Rust implementations are not scanned. The golden traces catch an impurity once it shows in the data. Those targets don't provide `now()` yet.
 - `after: ms` must be a positive whole number.
 
 ## What the repository's programs show

@@ -6,14 +6,14 @@ Working name: **reactive component model**. A program is one *component*. A comp
 
 | Primitive | What it is | Taken from |
 |---|---|---|
-| **Event** | A named message with a typed payload. The *only* way anything reaches the program: taps, key presses, timer expiries, network replies, sensor readings. | Statecharts, Elm messages |
+| **Event** | A named message with a typed payload, stamped with the wall-clock time it happened. The *only* way anything reaches the program: taps, key presses, timer expiries, network replies, sensor readings. | Statecharts, Elm messages |
 | **State** | A node in a statechart: the finite control part. The set of active states is the *configuration*. | Harel statecharts |
 | **Data** | One typed value (a record) holding everything that is not a mode: text, lists, numbers, positions. | Extended state machines, Elm `Model` |
-| **Transition** | `source --event [guard] / action--> target`. The guard reads data, payload and configuration. The action is a pure function from data and payload to new data plus a list of commands. | Statecharts, SCXML |
+| **Transition** | `source --event [guard] / action--> target`. The guard reads data, payload, configuration and the event's time (`now()`). The action is a pure function from data, payload and the event's time to new data plus a list of commands. | Statecharts, SCXML |
 | **View** | A pure function from (configuration, data) to a tree of elements. Elements carry bindings that emit events. | Elm `view`, declarative UI |
 | **Port** | A named boundary to the outside world: *commands* go out, *events* come back. An *adapter* implements a port for one platform. | Ports & adapters, Elm `Cmd`/`Sub` |
 
-Time, randomness, files, network, hardware and the clipboard are all ports. The core never reads the clock or rolls a die itself. That is what makes it deterministic. [[src:cockburn]] [[src:elmfx]]
+Randomness, files, network, hardware and the clipboard are all ports. Time comes in two ways. Timers run on elapsed time, scoped to states. The wall-clock time of each event is stamped on it, and functions read it with `now()`. The core never reads the system clock or rolls a die itself, and the trace records every event and its time. That is what makes it deterministic. [[src:cockburn]] [[src:elmfx]]
 
 ## Properties of a state
 

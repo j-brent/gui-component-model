@@ -7,6 +7,10 @@ const G = M.graph, C = G.components, ROOT = G.root;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = s => document.querySelector(s);
 const NS = 'http://www.w3.org/2000/svg';
+// An extension (the compare page, rcm/viz/compare.js) may set window.RCM_EXT before this script:
+// {init(api), views: [[key, label]], draw: {key: () => html}, lens: [[key, label]], lit(sel) -> Set|null,
+//  after(viewEl), overlay(svg), inspect(key) -> html, keys: [state keys kept in the address]}
+const X = window.RCM_EXT || null;
 
 // ------------------------------------------------------------------ the model as linked keys
 // s:Comp:State  t:Comp:id  e:Comp:Event  p:Port  f:Comp:field  fn:Comp:function  c:Comp  v:Comp (its view)
@@ -41,6 +45,7 @@ const evKind = (cn, name) => (C[cn]._ev[name] || {}).kind || 'internal';
 
 function litSet(sel) {
   if (!sel) return null;
+  if (X && X.lit) { const r = X.lit(sel); if (r) return r; }
   const L = new Set();
   if (sel.startsWith('kind:')) {
     const k = sel.slice(5);
@@ -67,14 +72,14 @@ function litSet(sel) {
 const S = { zoom: 'fit', view: 'chart', sel: null, comp: ROOT, region: null, trace: -1, step: 0, rows: 'targetless', seqFrom: 0, seqHide: true };
 try {
   const h = new URLSearchParams(location.hash.slice(1));
-  for (const k of ['view', 'sel', 'comp', 'region', 'rows', 'zoom']) if (h.get(k)) S[k] = h.get(k);
+  for (const k of ['view', 'sel', 'comp', 'region', 'rows', 'zoom', ...(X && X.keys || [])]) if (h.get(k)) S[k] = h.get(k);
   for (const k of ['trace', 'step', 'seqFrom']) if (h.get(k) != null) S[k] = +h.get(k);
 } catch (e) { /* a bad address starts fresh */ }
 if (!C[S.comp]) S.comp = ROOT;
 if (S.trace >= (M.traces || []).length) S.trace = -1;
 const save = () => {
   const h = new URLSearchParams();
-  for (const k of ['view', 'sel', 'comp', 'region', 'rows']) if (S[k]) h.set(k, S[k]);
+  for (const k of ['view', 'sel', 'comp', 'region', 'rows', ...(X && X.keys || [])]) if (S[k]) h.set(k, S[k]);
   if (S.zoom !== 'fit') h.set('zoom', S.zoom);
   if (S.trace >= 0) { h.set('trace', S.trace); h.set('step', S.step); }
   if (S.view === 'sequence') h.set('seqFrom', S.seqFrom);
@@ -243,8 +248,8 @@ function drawOverlay() {
       const incoming = sel && sel.startsWith('s:') && !sel.startsWith('kind') && (DESC[sel] || []).includes(t.target) && !(DESC[sel] || []).includes(t.source);
       const pk = t.source + '>' + t.target, rk = t.target + '>' + t.source, n = (pairs[pk] = (pairs[pk] || 0) + 1);
       const cv = curve(src, dst, src, t.source === t.target ? src : dst, (pairs[rk] ? 9 : 0) + (n - 1) * 7);
-      out += `<path class="a${isFired ? ' fired' : incoming ? ' in' : ''}${many && !isFired ? ' kind' : ''}" d="${cv.d}" marker-end="url(#m${incoming ? 'p' : 'r'})"/>`;
-      if (!many || isFired) labels.push([cv.mx, cv.my, short(t) + (t.guard ? ` [${t.guard}]` : ''), t.trigger]);
+      out += `<path class="a${isFired ? ' fired' : incoming ? ' in' : ''}${many && !isFired ? ' kind' : ''}" data-t="${esc(tk)}" d="${cv.d}" marker-end="url(#m${incoming ? 'p' : 'r'})"/>`;
+      if (!many || isFired) labels.push([cv.mx, cv.my, short(t) + (t.guard ? ` [${t.guard}]` : ''), t.trigger, tk]);
     }
     if (!many || isFired) {
       // threads: ports, the view, nested components
@@ -262,8 +267,9 @@ function drawOverlay() {
       if (t.trigger === 'child') { const o = C[cn]._ev[t.event]; const cb = o && box(`c:${o.component}`); if (cb) { const cv = curve(cb, src, cb, src); out += `<path class="tc" d="${cv.d}" marker-end="url(#md)"/>`; } }
     }
   }
-  for (const [x, y, s, trig] of labels) out += `<text x="${x}" y="${y}" text-anchor="middle" class="ev-${trig}" style="fill:${trig === 'view' ? '#9ec5ff' : trig === 'port' ? '#6fd3c4' : trig === 'timer' ? '#f5c84c' : '#f6f1f7'}">${esc(s.length > 46 ? s.slice(0, 45) + '…' : s)}</text>`;
+  for (const [x, y, s, trig, tk] of labels) out += `<text x="${x}" y="${y}" text-anchor="middle" data-t="${esc(tk)}" class="ev-${trig}" style="fill:${trig === 'view' ? '#9ec5ff' : trig === 'port' ? '#6fd3c4' : trig === 'timer' ? '#f5c84c' : '#f6f1f7'}">${esc(s.length > 46 ? s.slice(0, 45) + '…' : s)}</text>`;
   svg.innerHTML = out;
+  if (X && X.overlay) X.overlay(svg);
 }
 
 // ------------------------------------------------------------------ view 2: sequence diagram (B4)
@@ -386,7 +392,7 @@ function tableHtml() {
     const sk = `s:${cn}:${s.name}`;
     return `<tr class="${lit && lit.has(sk) ? 'lit' : ''}"><th class="sn" data-sel="${esc(sk)}" style="padding-left:${7 + (s.depth - 1) * 14}px">${esc(s.name)}${s.kind !== 'atomic' ? ` <span class="hint">${s.kind === 'and' ? '∥' : '▸'}</span>` : ''}</th>${cols.map(col => {
       const own = c.transitions.filter(t => t.source === s.name && match(t, col));
-      if (own.length) return `<td class="go${own.some(t => lit && lit.has(`t:${cn}:${t.id}`)) ? ' lit' : ''}" data-sel="t:${esc(cn)}:${esc(own[0].id)}">${own.map(cell).join('<br>')}</td>`;
+      if (own.length) return `<td class="go${own.some(t => lit && lit.has(`t:${cn}:${t.id}`)) ? ' lit' : ''}" data-sel="t:${esc(cn)}:${esc(own[0].id)}">${own.map(t => `<span class="tc" data-sel="t:${esc(cn)}:${esc(t.id)}">${cell(t)}</span>`).join('<br>')}</td>`;
       if (col.key.startsWith('#') && col.key !== '#timer') return '<td class="no">·</td>';
       for (const a of anc) { const inh = c.transitions.filter(t => t.source === a && match(t, col)); if (inh.length) return `<td class="inh${inh.some(t => lit && lit.has(`t:${cn}:${t.id}`)) ? ' lit' : ''}" data-sel="t:${esc(cn)}:${esc(inh[0].id)}">↑${esc(a)} ${inh.map(cell).join('<br>')}</td>`; }
       return '<td class="no">·</td>';
@@ -629,7 +635,7 @@ function inspector() {
   } else if (kind === 'v') {
     h = `<div class="kind">The view of ${esc(cn)}</div><h2>View</h2><p class="hint">The view reads the view-model and may send only these intents.</p>${Object.entries(C).map(([n, c]) => { const ev = c.events.filter(e => e.kind === 'view'); return ev.length ? `<h3>${esc(n)}</h3><div class="chips">${ev.map(e => chip(`e:${n}:${e.name}`)).join('')}</div>` : ''; }).join('')}<h3>Transitions</h3>${tlist(rel)}`;
   }
-  return `<div class="insp">${h}</div>`;
+  return `<div class="insp">${h}${X && X.inspect ? X.inspect(k) : ''}</div>`;
 }
 function indexHtml() {
   return Object.entries(C).map(([cn, c]) => `<h3>${esc(cn)}</h3>
@@ -640,8 +646,8 @@ function indexHtml() {
 }
 
 // ------------------------------------------------------------------ shell
-const VIEWS = [['chart', 'Chart'], ['sequence', 'Sequence'], ['table', 'State × event'], ['ports', 'Ports'], ['data', 'Data'], ['region', 'Region graph'], ['cards', 'Interfaces']];
-const LENS = [['s', 'States'], ['t', 'Transitions'], ['e', 'Events'], ['p', 'Ports'], ['f', 'Data'], ['v', 'View'], ['c', 'Components']];
+const VIEWS = [['chart', 'Chart'], ['sequence', 'Sequence'], ['table', 'State × event'], ['ports', 'Ports'], ['data', 'Data'], ['region', 'Region graph'], ['cards', 'Interfaces'], ...(X && X.views || [])];
+const LENS = [['s', 'States'], ['t', 'Transitions'], ['e', 'Events'], ['p', 'Ports'], ['f', 'Data'], ['v', 'View'], ['c', 'Components'], ...(X && X.lens || [])];
 const EL = new Map();
 const CUR = { lit: null, marks: null };
 function render() {
@@ -650,7 +656,8 @@ function render() {
   $('#tabs').innerHTML = VIEWS.map(([k, l]) => `<button type="button" data-view="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('');
   $('#lens').innerHTML = `<span>Lens</span>${LENS.map(([k, l]) => `<button type="button" class="k-${k}" data-sel="kind:${k}" aria-pressed="${S.sel === 'kind:' + k}">${l}</button>`).join('')}<button type="button" data-sel="" ${S.sel ? '' : 'disabled'}>Clear</button>`;
   const v = $('#view');
-  v.innerHTML = { chart: chartHtml, sequence: seqHtml, table: tableHtml, ports: portsHtml, data: dataHtml, region: regionHtml, cards: cardsHtml }[S.view]();
+  if (!VIEWS.some(([k]) => k === S.view)) S.view = 'chart';
+  v.innerHTML = ({ chart: chartHtml, sequence: seqHtml, table: tableHtml, ports: portsHtml, data: dataHtml, region: regionHtml, cards: cardsHtml, ...(X && X.draw || {}) })[S.view]();
   EL.clear(); KEYS = new Set();
   v.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; KEYS.add(k); if (!EL.has(k)) EL.set(k, el); });
   Object.keys(T).forEach(k => KEYS.add(k));
@@ -675,6 +682,7 @@ function render() {
   }
   const ts = $('#trSel') || $('#trSel2'); if (ts) ts.value = S.trace;
   $('#side').innerHTML = `${inspector()}<h3>Everything in the model</h3>${indexHtml()}`;
+  if (X && X.after) X.after(v);
   save();
 }
 function select(k) { S.sel = k === S.sel ? null : k; render(); }
@@ -712,6 +720,7 @@ document.addEventListener('keydown', e => {
 });
 const ro = new ResizeObserver(() => { if (S.view === 'chart') drawOverlay(); });
 ro.observe($('#view'));
+if (X && X.init) X.init({ M, C, T, ENDS, BY, DESC, S, EL, CUR, esc, chip, nameOf, kindOf, render, select, drawOverlay, litSet, save, $, keys: () => KEYS });
 $('#title').textContent = M.title || ROOT;
 $('#sub').textContent = M.subtitle || '';
 render();

@@ -39,12 +39,16 @@ def model(spec, scripts=None, title=None):
     return {"title": title or f"{g['root']}: the model", "subtitle": sub, "spec": str(spec), "graph": g, "traces": traces}
 
 
-def page(m):
+def page(m, extra_js="", extra_css=""):
+    """The page. extra_js runs before the viewer and may set window.RCM_EXT (see viewer.js), as the
+    compare page does (rcm/viz/compare.py)."""
     data = json.dumps(m, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     t = (HERE / "template.html").read_text()
+    js = (extra_js + "\n" if extra_js else "") + (HERE / "viewer.js").read_text()
+    css = (HERE / "viewer.css").read_text() + ("\n" + extra_css if extra_css else "")
     return (t.replace("__TITLE__", m["title"].replace("&", "&amp;").replace("<", "&lt;"))
-             .replace("__CSS__", (HERE / "viewer.css").read_text())
-             .replace("__JS__", (HERE / "viewer.js").read_text())
+             .replace("__CSS__", css)
+             .replace("__JS__", js)
              .replace("__MODEL__", data))
 
 

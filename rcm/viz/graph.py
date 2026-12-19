@@ -291,12 +291,16 @@ def graph(spec, d: ComponentDef | None = None, index: dict | None = None):
 
 # ---------------------------------------------------------------- detailed traces
 
-def detail(spec, script):
+def detail(spec, script, inputs=False):
     """Run a script on the reference interpreter and record, per step, every message in order:
     deliveries of events to components, transitions fired (by graph id), commands, raises, tells,
-    outputs and data writes. The golden trace format is not changed; this is a separate record."""
+    outputs and data writes. The golden trace format is not changed; this is a separate record.
+
+    With inputs=True each step also names the script line that caused it ("input", -1 for the start),
+    and a line the spec cannot take (an event another version of the spec does not declare) ends the
+    run with a last entry {"input": i, "error": text} instead of raising (used by rcm diff)."""
     index = {}
-    rec = {"msgs": None}
+    rec = {"msgs": None, "input": -1}
     orig_macro, orig_execute, orig_act, orig_enter = Comp.macrostep, Comp.execute, Comp.act, Comp.enter
 
     def where(c):
@@ -352,7 +356,8 @@ def detail(spec, script):
         def end(self):
             orig_end(self)
             s = self.trace[-1]
-            steps.append({**s, "msgs": rec["msgs"], "active": {c.path or "": sorted(c.active) for c in self._all()}})
+            steps.append({**s, "msgs": rec["msgs"], "active": {c.path or "": sorted(c.active) for c in self._all()},
+                          **({"input": rec["input"]} if inputs else {})})
             rec["msgs"] = None
 
         Runtime._begin, Runtime._end = begin, end
@@ -360,13 +365,21 @@ def detail(spec, script):
             d0 = ComponentDef(spec)
             _cache_graph(d0, index)
             rt = _Rt(d0)
-            for step in load_yaml(Path(script).read_text()) or []:
-                if "view" in step:
-                    rt.send(step["view"], step.get("with"), "view", step.get("target"))
-                elif "port" in step:
-                    rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
-                elif "advance" in step:
-                    rt.advance(step["advance"])
+            for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
+                rec["input"] = i
+                try:
+                    if "view" in step:
+                        rt.send(step["view"], step.get("with"), "view", step.get("target"))
+                    elif "port" in step:
+                        rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
+                    elif "advance" in step:
+                        rt.advance(step["advance"])
+                except Exception as e:
+                    if not inputs:
+                        raise
+                    rec["msgs"] = None
+                    steps.append({"input": i, "error": f"{type(e).__name__}: {e}"})
+                    break
         finally:
             Runtime._begin, Runtime._end = orig_begin, orig_end
     finally:

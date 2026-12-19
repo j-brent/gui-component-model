@@ -1,0 +1,35 @@
+# Version 2 of the door (see ../../v1/door/door.yaml). Against version 1: Ajar is renamed Opened,
+# Locked moves into Shut (which is refined into Idle and Locked), Moving is refined into Fast and Slow
+# and its timer is longer, the Open branches are tried in the other order, Kick is renamed Bump and
+# goes to Shut, Broken is gone, count counts twice, a field, a function, a view event and a port
+# command are added.
+component: Door
+data: {opens: {type: int, init: 0}, locked: {type: bool, init: false}, bumps: {type: int, init: 0}}
+events: {Open: {}, Close: {}, Lock: {}, Unlock: {}, Bump: {}, Ring: {}}
+ports:
+  Motor: {commands: {run: {}, stop: {}, brake: {}}, events: {done: {}}}
+functions: {count: "opens += 2", lock: "locked := true", unlock: "locked := false", isLocked: "locked", canOpen: "not locked",
+            bump: "bumps += 1"}
+implementation: {python: door.py}
+root:
+  initial: Shut
+  states:
+    Shut:
+      initial: Idle
+      on:
+        Open: [{if: isLocked, to: Shut}, {if: canOpen, do: [count, {emit: Motor.run}], to: Moving}]
+      states:
+        Idle:
+          on: {Lock: {do: lock, to: Locked}}
+        Locked:
+          on: {Unlock: {do: unlock, to: Idle}}
+    Moving:
+      initial: Fast
+      after: {ms: 3000, to: Opened}
+      on: {Motor.done: {do: {emit: Motor.stop}, to: Opened}}
+      states:
+        Fast:
+          after: {ms: 500, to: Slow}
+        Slow: {}
+    Opened:
+      on: {Close: {to: Shut}, Bump: {do: bump, to: Shut}, Ring: {}}

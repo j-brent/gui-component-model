@@ -8,6 +8,8 @@ A flat statechart has one exclusive root, and none of its states has children. H
 
 The nesting is not unique in general. The criteria for choosing between nestings are below, and the tool states which choice it made.
 
+The essay [Is there a structured program theorem for GUIs?](structured-programs.html) puts this result next to Böhm and Jacopini's theorem. It summarises the rules L1–L4 below; this chapter is where they are stated in full.
+
 ## What stays the same
 
 Two properties of the formalism make exclusive nesting cheap:
@@ -15,7 +17,9 @@ Two properties of the formalism make exclusive nesting cheap:
 - **States hold no data.** The record belongs to the component, so putting states inside other states never moves a field.
 - **Traces name only leaves.** A trace's `config` lists the active atomic states. If the leaves keep their names, `config`, `changed`, `commands`, `outputs` and `history` stay the same in every step. Only the owner of a transition can change name: `fired` names the state where a branch now lives, and a timer step's event is `after STATE` for the state that owns the timer.
 
-So "the same behaviour" has a precise meaning here: every script gives the same trace, except for those owner names. `rcm nest` checks exactly that.
+So "the same behaviour" has a precise meaning here: every script gives the same trace, except for those owner names. `rcm nest` checks that on the scripts it is given, and only on those. A script exercises the steps it takes, so a passing check shows the rules held on those steps. It does not prove that they hold for every sequence of events. The argument for that is the one below, from the step rule; the scripts test it.
+
+One thing outside the trace does change. CEL bodies may read `state`, the map of active states, and the view-model has the same map (*Nested: the HMI*). Both have one entry for every state, compound ones included, so each new group adds a key. The leaves keep their keys and their values, so functions and views written for the flat statechart still work. But the view contract (`python3 -m rcm contract`) gains a flag for each group and has to be regenerated, and a function that reads the whole map, rather than named entries, sees the new keys.
 
 ## Three levels
 
@@ -62,7 +66,7 @@ Candidate groups often overlap without one containing the other, but an exclusiv
 python3 -m rcm nest SPEC.yaml [--group NAME=A,B,... ...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
 ```
 
-Without `--group` it searches for groups and names them `G1`, `G2` and so on. With `--group` it uses exactly the groups given and still applies L1–L4. To rename the groups it found, or to change them, pass back the `--group` line it prints. It writes the nested spec next to the flat one, with the report as a header comment. It then runs every script (the spec's `scripts/` folder, or `--verify`) on both specs and compares the traces.
+Without `--group` it searches for groups and names them `G1`, `G2` and so on. With `--group` it uses exactly the groups given and still applies L1–L4. To rename the groups it found, or to change them, pass back the `--group` line it prints. It writes the nested spec next to the flat one, with the report as a header comment. It then runs every script (the spec's `scripts/` folder, or `--verify`) on both specs and compares the traces. If there is no script, it says that nothing was compared and that the nesting is unchecked, and it exits with status 3 (1 means a trace differed, 2 a usage error), so a script that calls it can't take the result for a checked one.
 
 **Example: the watch's display cycle, written flat.** `tests/fixtures/flatwatch.yaml` has 11 leaves: Time, Date, three Update fields, Alarm 1 on and off, two alarm-setting fields, and Chime on and off. Every leaf except Time returns to Time after 2 minutes, with its own timer. Two root guards name sets of leaves: the light works in Time or Date, and a tick is counted in Date or while updating. The result is `tests/fixtures/flatwatch.nested.yaml`:
 
@@ -79,7 +83,7 @@ The flat spec has 41 branches, entry and exit actions and timers; the nested one
 
 **What the example shows:**
 
-- **Not every group in the watch can be found.** In the watch, `Out` (the alarm and chime displays and their settings) is justified by one shared transition: `idle` returns to the regular display. The `idle` event comes from a separate region, `Inactivity`, whose 2-minute timer restarts on every button press. The flat fixture writes that return as a timer on each leaf instead. Those timers are identical, but the members move between each other, so L4 keeps them on the leaves, and the six states share no branch. So `Out` is not found automatically. Given by hand, it is kept as cosmetic. Moving the timer up would not even match the watch: a group timer keeps running across moves inside `Out`, while the watch restarts it on every button.
+- **Not every group in the watch can be found.** In the watch, `Out` (the alarm and chime displays and their settings) is justified by one shared transition: `idle` returns to the regular display. The `idle` event comes from a separate region, `Inactivity`, whose 2-minute timer restarts on every button press. The flat fixture writes that return as a timer on each leaf instead. Those timers are identical, but the members move between each other, so L4 keeps them on the leaves, and the six states share no branch. So `Out` is not found automatically. Given by hand, it is kept as cosmetic. Moving the timer up would not even match the watch: a group timer keeps running across moves inside `Out`, while the watch restarts it on every button. The opposite case, a timer that must keep running across moves inside a group, is the essay's negative result: a flat statechart can't express it without extra data or an extra region.
 - **A crossing guard is the non-unique case.** The watch has the same conflict. Its "2 minutes in Date, Update or Out" set crosses the tree, and the watch handles it with a separate parallel region, `Inactivity`. With `--group Regular=Time,Date` the tool takes the other choice instead, and the tick guard stays as it is.
 - **Flat Blackjack has nothing to nest.** Its five states share no branch, so the tool writes it back unchanged, and all nine Blackjack scripts give the same traces.
 

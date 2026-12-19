@@ -19,7 +19,7 @@ A compound state over a set of leaves can do the following. Each item extends th
 |---|---|
 | **C1** Events | Writes a shared branch once (lifting) |
 | **C2** View | Gives a view fragment its members share |
-| **C3** Timers and ports | Owns a timer whose lifetime spans its members (chapter 23), or shared entry and exit actions |
+| **C3** Timers and ports | Owns a timer whose lifetime spans its members (chapter *A structure theorem*), or shared entry and exit actions |
 | **C4** Guards | Replaces an `any` of `in:` conditions with one `{in: Group}` |
 | **C5** Entry (new) | Gives one door in: callers target the group, and its `initial` decides where they land |
 
@@ -115,7 +115,7 @@ Two examples, both run in the interpreter:
 
 Whether such a laminar family exists, in general and efficiently, is a sandwich problem. Its complexity is open here.
 
-X1 covers event branches and eventless branches. Timer branches (`after`) move only under L4 and chapter 23, because moving one changes the timer's lifetime.
+X1 covers event branches and eventless branches. Timer branches (`after`) move only under L4 and chapter *A structure theorem*, because moving one changes the timer's lifetime.
 
 **Branch cost.** The branch cost of a tree is the total number of placements of all branches. A no-op branch added only to shadow (`{}`) is also a placement, and it changes `fired` in the trace.
 
@@ -130,12 +130,12 @@ X1 covers event branches and eventless branches. Timer branches (`after`) move o
 ## Putting the halves together
 
 **Three kinds of group.** A hierarchy has to reconcile:
-- **Forced groups:** timer owners (chapter 23). They can only be removed by paying chapter 23's costs: zombie timers, relays, deadline fields in the data, or leaves that count time.
+- **Forced groups:** timer owners (chapter *A structure theorem*). They can only be removed by paying that chapter's costs: zombie timers, relays, deadline fields in the data, or leaves that count time.
 - **Entry groups:** dominator subtrees (C5).
 - **Exit groups:** carrier placements (C1). C2, C3 and C4 give further reasons for a group.
 
 **When they conflict:**
-- **A forced group that crosses a dominator region** keeps its entry leaks, unless its owner is enlarged to the enclosing single-entry region. Enlarging costs zombie firings (chapter 23), so leaks and zombies trade against each other.
+- **A forced group that crosses a dominator region** keeps its entry leaks, unless its owner is enlarged to the enclosing single-entry region. Enlarging costs zombie firings (chapter *A structure theorem*), so leaks and zombies trade against each other.
 - **An exit branch whose target lies inside a forced group** can't be lifted onto that group (condition 4).
 - **An exit group that crosses a dominator region** is a choice: compare its saved copies with its leaks.
 
@@ -145,7 +145,7 @@ X1 covers event branches and eventless branches. Timer branches (`after`) move o
 |---|---|
 | Branch placements | Shared branches written more than once, and no-op overrides |
 | Entry leaks | Edges into a group that bypass its initial leaf. Start-up leaks are reported separately |
-| Timer costs | Zombies, relays, deadline fields, time-counting leaves (chapter 23) |
+| Timer costs | Zombies, relays, deadline fields, time-counting leaves (chapter *A structure theorem*) |
 | C2 / C4 | View fragments shared or split; `in:` guards that become simple or stay lists |
 | Depth and number of groups | The reader's navigation cost |
 | Robustness | How many groups a plausible new edge (a deep link) would make leaky |
@@ -154,7 +154,7 @@ X1 covers event branches and eventless branches. Timer branches (`after`) move o
 
 **Order of work.**
 1. Handle the universal branches (step 0).
-2. Place the forced timer groups (chapter 23).
+2. Place the forced timer groups (chapter *A structure theorem*).
 3. Compute the dominator tree, collapse chains, and keep the regions that have a reason.
 4. Place the branches (X1), noting where carrier sets cross and whether shadowing resolves it.
 5. Look for product patterns.
@@ -185,7 +185,7 @@ Among these three candidates, each is Pareto-optimal:
 
 The Pareto set depends on which candidates are considered. H4 = Work{A1, A2, B}, with cancel on Work, has 1 placement, 1 leak and depth 1, so it beats H1 on every cost.
 
-Now give the form a 60-second timeout that runs across A1 ⇄ A2, a deadline the data doesn't record (assume `next` and `back` leave the data unchanged, so the timeout is a span). Chapter 23 then forces Form as the timer's owner:
+Now give the form a 60-second timeout that runs across A1 ⇄ A2, a deadline the data doesn't record (assume `next` and `back` leave the data unchanged, so the timeout is a span). Chapter *A structure theorem* then forces Form as the timer's owner:
 - **H1 becomes defensible again.** H4 has no Form group, so its owner for the timeout would be Work. Work covers B, so the timer runs on in B as a zombie, which is a timer cost that H1 doesn't pay.
 - **H3 stays Pareto-optimal only by paying a timer cost:** a deadline field, or leaves that count time.
 

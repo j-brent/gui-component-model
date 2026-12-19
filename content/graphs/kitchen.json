@@ -1,0 +1,965 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/kitchen/kitchen.yaml",
+ "root": "Kitchen",
+ "components": {
+  "Kitchen": {
+   "name": "Kitchen",
+   "file": "kitchen.yaml",
+   "doc": "Add timers with a label and a duration, start, pause and reset each one on its own; a timer that reaches zero rings for 10 s. Hush all silences every ringing timer at once; removing an item removes its timer.\n",
+   "root": "Kitchen",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Add",
+     "kind": "view",
+     "type": "Add"
+    },
+    {
+     "name": "Remove",
+     "kind": "view",
+     "type": "Remove"
+    },
+    {
+     "name": "HushAll",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Restart",
+     "kind": "view",
+     "type": "Pick"
+    },
+    {
+     "name": "Board.rang",
+     "kind": "child",
+     "state": "Board",
+     "component": "Timer",
+     "output": "rang"
+    }
+   ],
+   "ports": [],
+   "data": [
+    {
+     "name": "timers",
+     "init": []
+    },
+    {
+     "name": "next",
+     "init": 1
+    },
+    {
+     "name": "rings",
+     "init": 0
+    }
+   ],
+   "functions": [
+    {
+     "name": "addTimer",
+     "kind": "action",
+     "contract": "timers += {next, label, seconds}; next += 1",
+     "cel": "{\"timers\": d.timers + [TimerItem{id: d.next, label: ev.label, seconds: ev.seconds}], \"next\": d.next + 1}",
+     "native": false,
+     "in": {
+      "d": "KitchenData",
+      "ev": "Add"
+     },
+     "out": null,
+     "reads": [
+      "next",
+      "timers"
+     ],
+     "writes": [
+      "next",
+      "timers"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "removeTimer",
+     "kind": "action",
+     "contract": "timers := timers without the item with ev.id",
+     "cel": "{\"timers\": d.timers.filter(t, t.id != ev.id)}",
+     "native": false,
+     "in": {
+      "d": "KitchenData",
+      "ev": "Remove"
+     },
+     "out": null,
+     "reads": [
+      "timers"
+     ],
+     "writes": [
+      "timers"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "countRing",
+     "kind": "action",
+     "contract": "rings += 1",
+     "cel": "{\"rings\": d.rings + 1}",
+     "native": false,
+     "in": {
+      "d": "KitchenData"
+     },
+     "out": null,
+     "reads": [
+      "rings"
+     ],
+     "writes": [
+      "rings"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasTimers",
+     "kind": "guard",
+     "contract": "timers is not empty",
+     "cel": "size(d.timers) > 0",
+     "native": false,
+     "in": {
+      "d": "KitchenData"
+     },
+     "out": null,
+     "reads": [
+      "timers"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "pickedId",
+     "kind": "key",
+     "contract": "the key of the picked timer: ev.id",
+     "cel": "ev.id",
+     "native": false,
+     "in": {
+      "ev": "Pick"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {},
+   "states": [
+    {
+     "name": "Kitchen",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Empty",
+     "history": null,
+     "children": [
+      "Empty",
+      "Board"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Kitchen",
+     "timers": []
+    },
+    {
+     "name": "Empty",
+     "kind": "atomic",
+     "parent": "Kitchen",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Kitchen",
+     "timers": []
+    },
+    {
+     "name": "Board",
+     "kind": "atomic",
+     "parent": "Kitchen",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": {
+      "component": "Timer",
+      "over": "timers",
+      "key": "id"
+     },
+     "region": "Kitchen",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Empty#view:Add#0",
+     "source": "Empty",
+     "region": "Kitchen",
+     "trigger": "view",
+     "event": "Add",
+     "label": "Add",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "addTimer",
+       "text": "addTimer"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "addTimer"
+     ],
+     "reads": [
+      "next",
+      "timers"
+     ],
+     "writes": [
+      "next",
+      "timers"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Empty#always:#0",
+     "source": "Empty",
+     "region": "Kitchen",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "hasTimers",
+     "guard_fns": [
+      "hasTimers"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Board",
+     "history": false,
+     "functions": [
+      "hasTimers"
+     ],
+     "reads": [
+      "timers"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Board#view:Add#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "view",
+     "event": "Add",
+     "label": "Add",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "addTimer",
+       "text": "addTimer"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "addTimer"
+     ],
+     "reads": [
+      "next",
+      "timers"
+     ],
+     "writes": [
+      "next",
+      "timers"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Board#view:Remove#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "view",
+     "event": "Remove",
+     "label": "Remove",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "removeTimer",
+       "text": "removeTimer"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "removeTimer"
+     ],
+     "reads": [
+      "timers"
+     ],
+     "writes": [
+      "timers"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Board#child:Board.rang#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "child",
+     "event": "Board.rang",
+     "label": "Board.rang",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "countRing",
+       "text": "countRing"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "countRing"
+     ],
+     "reads": [
+      "rings"
+     ],
+     "writes": [
+      "rings"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Board#view:HushAll#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "view",
+     "event": "HushAll",
+     "label": "HushAll",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "tell",
+       "state": "Board",
+       "event": "Hush",
+       "key": null,
+       "with": null,
+       "text": "tell Board Hush"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": [
+      "Board"
+     ]
+    },
+    {
+     "id": "Board#view:Restart#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "view",
+     "event": "Restart",
+     "label": "Restart",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "tell",
+       "state": "Board",
+       "event": "Reset",
+       "key": "pickedId",
+       "with": null,
+       "text": "tell Board Reset"
+      },
+      {
+       "kind": "tell",
+       "state": "Board",
+       "event": "Start",
+       "key": "pickedId",
+       "with": null,
+       "text": "tell Board Start"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "pickedId"
+     ],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": [
+      "Board",
+      "Board"
+     ]
+    },
+    {
+     "id": "Board#always:#0",
+     "source": "Board",
+     "region": "Kitchen",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not hasTimers",
+     "guard_fns": [
+      "hasTimers"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Empty",
+     "history": false,
+     "functions": [
+      "hasTimers"
+     ],
+     "reads": [
+      "timers"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "boardHasTimers",
+     "text": "in Board ⇒ hasTimers"
+    }
+   ],
+   "wires": [
+    {
+     "state": "Board",
+     "component": "Timer",
+     "replicate": true,
+     "over": "timers",
+     "props_fn": null,
+     "reads": [
+      "timers"
+     ],
+     "outputs": [
+      "Board.rang"
+     ],
+     "tells": [
+      "Hush",
+      "Reset",
+      "Start"
+     ]
+    }
+   ],
+   "views": [
+    "neutral"
+   ]
+  },
+  "Timer": {
+   "name": "Timer",
+   "file": "timer.yaml",
+   "doc": "Counts down from its item's seconds; rings for 10 s when it reaches zero, then is ready again.",
+   "root": "Timer",
+   "parallel": false,
+   "props_type": "TimerItem",
+   "props": null,
+   "outputs": [
+    {
+     "name": "rang",
+     "type": "Rang"
+    }
+   ],
+   "events": [
+    {
+     "name": "Start",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Pause",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Reset",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Hush",
+     "kind": "view",
+     "type": "Empty"
+    }
+   ],
+   "ports": [],
+   "data": [
+    {
+     "name": "left",
+     "init": 0
+    }
+   ],
+   "functions": [
+    {
+     "name": "load",
+     "kind": "action",
+     "contract": "left := props.seconds",
+     "cel": "{\"left\": props.seconds}",
+     "native": false,
+     "in": {
+      "props": "TimerItem"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "rw_from": "cel",
+     "reads_props": true,
+     "reads_state": false
+    },
+    {
+     "name": "tick",
+     "kind": "action",
+     "contract": "left -= 1",
+     "cel": "{\"left\": d.left - 1}",
+     "native": false,
+     "in": {
+      "d": "TimerData"
+     },
+     "out": null,
+     "reads": [
+      "left"
+     ],
+     "writes": [
+      "left"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "done",
+     "kind": "guard",
+     "contract": "left <= 0",
+     "cel": "d.left <= 0",
+     "native": false,
+     "in": {
+      "d": "TimerData"
+     },
+     "out": null,
+     "reads": [
+      "left"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "rangWith",
+     "kind": "payload",
+     "contract": "-> {label}",
+     "cel": "{\"label\": props.label}",
+     "native": false,
+     "in": {
+      "props": "TimerItem"
+     },
+     "out": "Rang",
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": true,
+     "reads_state": false
+    }
+   ],
+   "derived": {},
+   "states": [
+    {
+     "name": "Timer",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Ready",
+     "history": null,
+     "children": [
+      "Ready",
+      "Running",
+      "Paused",
+      "Ringing"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Timer",
+     "timers": []
+    },
+    {
+     "name": "Ready",
+     "kind": "atomic",
+     "parent": "Timer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Timer",
+     "timers": []
+    },
+    {
+     "name": "Running",
+     "kind": "atomic",
+     "parent": "Timer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Timer",
+     "timers": [
+      1000
+     ]
+    },
+    {
+     "name": "Paused",
+     "kind": "atomic",
+     "parent": "Timer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Timer",
+     "timers": []
+    },
+    {
+     "name": "Ringing",
+     "kind": "atomic",
+     "parent": "Timer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Timer",
+     "timers": [
+      10000
+     ]
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Ready#entry:#0",
+     "source": "Ready",
+     "region": "Timer",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "load",
+       "text": "load"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "load"
+     ],
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ready#view:Start#0",
+     "source": "Ready",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Running",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#view:Pause#0",
+     "source": "Running",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Pause",
+     "label": "Pause",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Paused",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#view:Reset#0",
+     "source": "Running",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Reset",
+     "label": "Reset",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ready",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#timer:after 1 s#0",
+     "source": "Running",
+     "region": "Timer",
+     "trigger": "timer",
+     "event": "after 1 s",
+     "label": "after 1 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "tick",
+       "text": "tick"
+      }
+     ],
+     "target": "Running",
+     "history": false,
+     "functions": [
+      "tick"
+     ],
+     "reads": [
+      "left"
+     ],
+     "writes": [
+      "left"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#always:#0",
+     "source": "Running",
+     "region": "Timer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "done",
+     "guard_fns": [
+      "done"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ringing",
+     "history": false,
+     "functions": [
+      "done"
+     ],
+     "reads": [
+      "left"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Paused#view:Start#0",
+     "source": "Paused",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Running",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Paused#view:Reset#0",
+     "source": "Paused",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Reset",
+     "label": "Reset",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ready",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ringing#entry:#0",
+     "source": "Ringing",
+     "region": "Timer",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "output",
+       "name": "rang",
+       "with": "rangWith",
+       "text": "output rang"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "rangWith"
+     ],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ringing#view:Hush#0",
+     "source": "Ringing",
+     "region": "Timer",
+     "trigger": "view",
+     "event": "Hush",
+     "label": "Hush",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ready",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ringing#timer:after 10 s#0",
+     "source": "Ringing",
+     "region": "Timer",
+     "trigger": "timer",
+     "event": "after 10 s",
+     "label": "after 10 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ready",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

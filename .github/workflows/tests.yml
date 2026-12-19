@@ -1,21 +1,48 @@
 # Runs every test suite on pull requests and on pushes to main:
-#   python  the reference interpreter: tests/test_rules.py and the golden traces (rcm all)
+#   generated  tools/regen.sh regenerates every generated file (contracts, expanded views, the apps
+#              for all three targets, preview frames); the job fails if that changes anything. So a
+#              change to a generator or a spec must come with its regenerated output, which the
+#              target jobs below then build and test.
+#   regenerate-pr  when `generated` finds a difference, hands its patch to patch-pr.yml, which
+#              commits it to regen/<branch>, opens a pull request into <branch> (or updates the open
+#              one) and starts this workflow there. `generated`, read-only, runs the PR's code and
+#              makes the patch; patch-pr.yml, which can write, runs none. Not for pull requests from
+#              forks, whose token can't push, nor for regen/ branches.
+#   python  the reference interpreter: tests/test_rules.py, the golden traces (rcm all) and the
+#           model views (tests/test_viz.py)
 #   qml     the Python + QML apps (PySide6, offscreen): tests/test_qt_host.py, tests/test_qml_replays.py,
 #           and the live-mode checks of tests/test_live_sim.py against the reference loopback
 #   cpp     the generated C++/QML apps, built for the desktop with Qt 6.4 and protobuf 3.21 from
 #           Ubuntu 24.04: tests/test_cpp_target.py and the live-mode checks
 #   rust    the generated Rust + egui apps: tests/test_rust_target.py and the live-mode checks
-# Each app is built from what is committed in apps/; nothing is regenerated here.
+# The target jobs build what is committed in apps/; `generated` checks that it is up to date.
+#
+# What runs on a pull request:
+# - A PR that changes only documentation skips the whole workflow: nothing under rcm/ or tests/
+#   reads these files. If these checks are ever made required in branch protection, that skip
+#   never reports and the PR waits for it; drop paths-ignore then (the per-job filters still apply,
+#   and a skipped job does report).
+# - Otherwise the `changes` job decides which jobs the PR's files concern (the filters below), and
+#   the others are skipped. A change to this workflow runs everything.
+# Pushes to main and manual runs always run every job.
 name: Tests
 
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - content/**
+      - docs/**
+      - index.html
+      - structured-programs.html
+      - LICENSE*
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read     # the changes job lists the PR's files
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -29,8 +56,146 @@ env:
   QT_RUNTIME_LIBS: >-
     libegl1 libgl1 libopengl0 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libglib2.0-0t64
 
+# Each target job runs if this holds for its filter (python, generated, qml, cpp or rust).
+# On a pull request a job whose files did not change is skipped; on any other event all run.
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      python: ${{ steps.filter.outputs.python }}
+      generated: ${{ steps.filter.outputs.generated }}
+      qml: ${{ steps.filter.outputs.qml }}
+      cpp: ${{ steps.filter.outputs.cpp }}
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            common: &common
+              - requirements.txt
+              - specs/**
+            python:
+              - *common
+              - .github/workflows/tests.yml   # an edit to this workflow runs only the quick job; push to main runs all
+              - rcm/**
+              - tests/test_rules.py
+              - tests/test_viz.py
+              - tests/fixtures/**
+            generated:
+              - *common
+              - rcm/**
+              - apps/**
+              - tools/regen.sh
+            qml:
+              - *common
+              - rcm/__init__.py
+              - rcm/hosts/__init__.py
+              - rcm/hosts/qt_host.py
+              - rcm/runtime.py
+              - rcm/loopback.py
+              - rcm/typing_cel.py
+              - rcm/view.py
+              - apps/*-qml/**
+              - apps/mastermind-qml-native/**
+              - tests/test_qt_host.py
+              - tests/test_qml_replays.py
+              - tests/test_live_sim.py
+            # the C++ and Rust jobs build the committed apps; generator changes reach them through
+            # the regenerated apps/ (the generated job), so only what the builds and tests read counts
+            cpp:
+              - *common
+              - apps/*-cpp/**
+              - rcm/__init__.py
+              - rcm/hosts/**
+              - rcm/runtime.py
+              - rcm/loopback.py
+              - rcm/typing_cel.py
+              - rcm/view.py
+              - tests/test_cpp_target.py
+              - tests/test_live_sim.py
+            rust:
+              - *common
+              - apps/*-egui/**
+              - rcm/__init__.py
+              - rcm/hosts/**
+              - rcm/runtime.py
+              - rcm/loopback.py
+              - rcm/typing_cel.py
+              - rcm/view.py
+              - tests/test_rust_target.py
+              - tests/test_live_sim.py
+
+  generated:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.generated == 'true') }}
+    runs-on: ubuntu-24.04
+    outputs:
+      drift: ${{ steps.compare.outputs.drift }}
+    steps:
+      # the branch's own commit, not the PR's merge with its base: the patch must apply to the branch
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Regenerate everything
+        run: sh tools/regen.sh
+      - name: Compare with the committed files
+        id: compare
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            git diff --cached --binary > "$RUNNER_TEMP/regen.patch"
+            git diff --cached --stat
+          fi
+      - if: steps.compare.outputs.drift == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regen-patch
+          path: ${{ runner.temp }}/regen.patch
+      - name: Generated files match the committed ones
+        if: steps.compare.outputs.drift == 'true'
+        run: |
+          echo "::error::Regenerating changed files (listed above). The regenerate-pr job opens a pull request with them; or run 'sh tools/regen.sh' and commit the result."
+          exit 1
+
+  regenerate-pr:
+    needs: generated
+    if: >-
+      ${{ failure() && needs.generated.outputs.drift == 'true'
+          && !startsWith(github.head_ref || github.ref_name, 'regen/')
+          && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: write          # push regen/<branch>
+      pull-requests: write     # open the pull request
+      actions: write           # start Tests on regen/<branch>
+    uses: ./.github/workflows/patch-pr.yml
+    with:
+      artifact: regen-patch
+      patch_file: regen.patch
+      base: ${{ github.head_ref || github.ref_name }}
+      base_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      branch: regen/${{ github.head_ref || github.ref_name }}
+      title: Regenerate generated files for ${{ github.head_ref || github.ref_name }}
+      body: >-
+        Regenerating (`sh tools/regen.sh`) on `${{ github.head_ref || github.ref_name }}` at
+        ${{ github.event.pull_request.head.sha || github.sha }} changed generated files, so they no
+        longer match the generators and specs. This is the output. Merging it updates the branch,
+        which then passes the `generated` check of the Tests workflow, whose run on this branch
+        shows on this commit.
+      run_workflow: tests.yml
+
   python:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.python == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -43,8 +208,12 @@ jobs:
         run: python3 tests/test_rules.py
       - name: Golden traces
         run: python3 -m rcm all
+      - name: Model views (graph export, detail traces, generated pages)
+        run: python3 tests/test_viz.py
 
   qml:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.qml == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +239,8 @@ jobs:
           exit $fail
 
   cpp:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.cpp == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +284,8 @@ jobs:
           exit $fail
 
   rust:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

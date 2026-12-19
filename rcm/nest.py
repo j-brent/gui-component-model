@@ -557,7 +557,9 @@ def main(args):
     print(f"wrote {dst}")
     scripts = verify or sorted(str(p) for p in (src.parent / "scripts").glob("*.yaml"))
     if not scripts:
-        return 0
+        print(f"UNCHECKED: no script to replay (no {src.parent / 'scripts'} folder and no --verify), so no trace "
+              "was compared. The nesting follows L1-L4 but has not been checked. Pass --verify SCRIPT.yaml.")
+        return 3
     check = dst if dst.parent.resolve() == src.parent.resolve() else src.with_name(f".{src.stem}.nest-check.yaml")
     if check != dst:
         check.write_text(dst.read_text())

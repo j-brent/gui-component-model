@@ -6,6 +6,7 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `content/examples/*.json` – the nine modelled programs (statechart tree, data, ports, transitions, lessons)
 - `content/sources.json` – references
 - `index.html` – renders the content; holds no content of its own
+- `structured-programs.html` – renders the essay `content/essays/structured-programs.md`: the model compared with the structured program theorem
 - `content/02b-boundaries.md`, `content/07-notation.md`, `content/coverage-sample.json` – round two
 - `specs/<name>/` – specs in notation v0, function implementations, scripts, golden traces
 - `rcm/` – Python reference interpreter: `python3 -m rcm all`, `python3 -m rcm check SPEC`
@@ -13,11 +14,15 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `specs/<name>/contract/` – each component's view contract (JSON Schema), from `python3 -m rcm contract SPEC`
 - `specs/<name>/views/components/` – user-defined view components; `content/08-views.md` and `08b-view-components.md` explain both
 - `tools/regen.sh` – regenerates every contract, expanded view, app and replay frame from the specs
+- `rcm/viz/graph.py` – `python3 -m rcm graph SPEC` writes every primitive of a spec (states, transitions, events, ports, data, functions with the fields they read and write, nested components) and their links as JSON
+- `rcm/viz/` – `python3 -m rcm viz SPEC OUT.html` writes one self-contained page of model views (chart with transitions, ports and data, sequence diagrams of the golden traces, state × event table, ports map, data map, region graph, interfaces, a shared focus lens); `python3 -m rcm viz-all specs viz --graphs content/graphs` does it for every `specs/<name>/<name>.yaml`; see `content/23-model-views.md`
+- `viz/` – the generated model views, one page per spec; `content/graphs/` – the graphs the explainer draws its statecharts from
+- `tests/test_viz.py` – checks of the graph export and the views (`--browser` also opens every page in Chromium)
 - `rcm/nest.py` – `python3 -m rcm nest SPEC` nests a flat statechart and checks that the traces stay the same; rules and criteria in `content/22-flat-to-nested.md`
 - `rcm/topology.py` – `python3 -m rcm topology SPEC` reports a flat statechart's entry structure (dominator regions), exit structure (carrier sets that cross) and the cost vector of candidate nestings; see `content/24-topology.md`
 - `rcm/classify.py` – `python3 -m rcm classify SPEC` finds a component's modes and the structure its behaviour forces, with witnesses replayed from the scripts; the theorems are in `content/23-structure.md`
 
-Setup: `pip install -r requirements.txt`, then `python3 -m rcm all` and `python3 tests/test_rules.py`.
+Setup: `pip install -r requirements.txt`, then `python3 -m rcm all`, `python3 tests/test_rules.py` and `python3 tests/test_viz.py`.
 
 Playable app: `python3 -m rcm gen-qml specs/mastermind/mastermind.yaml neutral apps/mastermind-qml`, then `python3 apps/mastermind-qml/main.py` (needs `PySide6`).
 Conformance through the UI: `python3 apps/mastermind-qml/main.py --replay specs/mastermind/scripts/win.yaml --golden specs/mastermind/golden/win.jsonl`.

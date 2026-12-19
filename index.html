@@ -55,9 +55,10 @@ nav a:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
   <h1>A GUI program is a statechart, a record and some ports</h1>
   <p class="lede">A minimal formalism for describing existing programs as compositions of named parts, tested on nine programs in depth and thirty in outline, with a notation and a running reference interpreter. <b>Modes</b> go in a statechart, <b>everything else</b> goes in one typed record, the screen is a <b>pure function</b> of both, and the outside world is reached only through <b>ports</b>.</p>
   <div class="demos"><a href="https://j-brent.github.io/gui-component-model/mastermind-cpp/mastermind_app.html">Play Mastermind: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/mastermind-egui/">Play Mastermind: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/hmi-cpp/hmi_app.html">Play the touch HMI: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/hmi-egui/">Play the touch HMI: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/blackjack-cpp/blackjack_app.html">Play Blackjack: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/blackjack-egui/">Play Blackjack: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/watch-cpp/watch_app.html">Play the watch: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/watch-egui/">Play the watch: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/kitchen-cpp/kitchen_app.html">Play the kitchen timers: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/kitchen-egui/">Play the kitchen timers: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/image-cpp/image_app.html">Play the image app: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/image-egui/">Play the image app: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/editor-cpp/editor_app.html">Play the text editor: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/editor-egui/">Play the text editor: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/drawing-cpp/drawing_app.html">Play the drawing app: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/drawing-egui/">Play the drawing app: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/mail-cpp/mail_app.html">Play the mail client: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/mail-egui/">Play the mail client: Rust + egui</a><a href="https://j-brent.github.io/gui-component-model/platformer-cpp/platformer_app.html">Play the platformer: C++ + QML</a><a href="https://j-brent.github.io/gui-component-model/platformer-egui/">Play the platformer: Rust + egui</a></div>
+  <p class="cap">Essay: <a href="structured-programs.html">Is there a structured program theorem for GUIs?</a> How the model compares with Böhm and Jacopini's result, and where the comparison breaks.</p>
   <div class="hero">
     <div><div class="scroll" id="heroChart"><p class="cap">Loading the HMI example…</p></div>
-    <p class="cap">The touch-HMI test case drawn as literal nesting: the session flow runs in parallel with the device link, the safety monitor and connectivity.</p></div>
+    <p class="cap">The touch-HMI test case drawn as literal nesting, straight from <code>specs/hmi/hmi.yaml</code>: the session flow runs in parallel with the device link, the safety monitor and connectivity, and the workout is a component nested in the session. <a href="viz/hmi.html">Open every view of it</a>: transitions, ports, data and traces.</p></div>
     <aside id="legend"></aside>
   </div>
 </header>
@@ -120,6 +121,14 @@ pre.code{max-height:520px;overflow:auto}
 .vpctl input[type=range]{flex:1 1 200px;accent-color:#ff8fa3;min-height:44px}
 .steplbl{font-size:15px;margin:10px 0}.steplbl code{font-size:14px}
 </style>
+<section id="modelviews"><div class="wrap">
+  <div class="md" data-md="content/23-model-views.md"></div>
+  <div class="demos" id="vizLinks"></div>
+  <details open><summary>Live: the touch HMI</summary>
+    <p class="cap">The page below is <code>viz/hmi.html</code>, generated from the spec and its golden traces. Click a state, an arrow, a port pin or a field, or try the lens buttons and the other views.</p>
+    <iframe src="viz/hmi.html#view=chart&amp;sel=s:Machine:Login" title="Model views of the touch HMI" loading="lazy" style="width:100%;height:760px;border:1px solid var(--line);border-radius:12px;background:var(--bg)"></iframe>
+  </details>
+</div></section>
 <section id="views"><div class="wrap md" data-md="content/08-views.md"></div></section>
 <section id="viewcomp"><div class="wrap">
   <div class="md" data-md="content/08b-view-components.md"></div>
@@ -236,7 +245,7 @@ const TABS=[
   {id:'start',label:'Start',secs:[['answers','Short answers'],['next','Decisions and next steps']]},
   {id:'theory',label:'Theory',secs:[['formalism','The formalism'],['boundaries','Boundaries'],['redux','Compared with Redux'],['reuse','Reuse ledger'],['structure','A structure theorem'],['topology','Topology']]},
   {id:'evidence',label:'Evidence',secs:[['bench','Nine programs'],['coverage','Thirty programs']]},
-  {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['views','View contract'],['viewcomp','View components'],['flat','Flat to nested']]},
+  {id:'notation',label:'Notation',secs:[['notation','Notation and interpreter'],['modelviews','Model views'],['views','View contract'],['viewcomp','View components'],['flat','Flat to nested']]},
   {id:'targets',label:'Targets',secs:[['qml','Python + QML'],['cpp','C++ + QML'],['egui','Rust + egui'],['nesting','Nested: the HMI'],['blackjack','Blackjack'],['watch','The watch'],['kitchen','Replicate: kitchen timers'],['editor','The text editor'],['drawing','The drawing app'],['platformer','A platformer: continuous time'],['image','Latest wins: image app'],['mail','The mail client']]},
   {id:'about',label:'About',secs:[['assumptions','Assumptions'],['sources','Sources']]}];
 const t1=document.getElementById('tabs1'),t2=document.getElementById('tabs2'),hero=document.getElementById('hero');
@@ -282,6 +291,19 @@ function chart(n){
   return `<div class="st ${kind}${n.r?' rep':''}">${lbl}${note}${kids}</div>`;
 }
 const sc=n=>`<div class="sc">${chart(n)}</div>`;
+// a statechart from the graph export (python3 -m rcm graph): nested components are drawn inside the state that holds them
+function fromGraph(g,cn){
+  const c=g.components[cn||g.root],st=Object.fromEntries(c.states.map(s=>[s.name,s]));
+  const node=(name,top)=>{const s=st[name],par=st[s.parent];
+    const comp=s.component||(s.replicate&&s.replicate.component);
+    const n={n:name,k:s.kind,i:!!(par&&par.kind==='xor'&&par.initial===name)};
+    if(s.history)n.h=s.history==='deep'?'H*':'H';
+    if(s.timers.length)n.note='after '+s.timers.map(ms=>ms>=1000?ms/1000+' s':ms+' ms').join(', ');
+    if(comp){const inner=fromGraph(g,comp);n.k='xor';n.c=[{...inner,n:comp+' (component)'}];if(s.replicate)n.r=1;}
+    else if(s.children.length)n.c=s.children.map(k=>node(k));
+    return n};
+  return node(c.root,true);
+}
 
 function legend(){
   const items=[
@@ -303,7 +325,9 @@ function example(e){
   return `<details class="ex" id="ex-${esc(e.id)}"><summary>${esc(e.name)}<span class="chip v-${esc(e.verdict)}">${vlabel[e.verdict]||esc(e.verdict)}</span></summary>
   <div class="exbody">
     <div><p style="margin:0 0 6px">${esc(e.summary)}</p><p class="cap" style="margin:0">${esc(e.source)}. <b style="color:var(--ink)">${esc(e.verdictNote)}</b>${cite(e.src)}</p></div>
-    <div><h4>Statechart</h4><div class="scroll">${sc(e.chart)}</div></div>
+    ${e.graph?`<div><h4>Statechart, drawn from <code>specs/${esc(e.graphName)}/${esc(e.graphName)}.yaml</code></h4><div class="scroll">${sc(fromGraph(e.graph))}</div>
+      <p class="cap"><a href="viz/${esc(e.graphName)}.html">Every view of this model</a>: transitions, ports, data, the state × event table and the golden traces as sequence diagrams.</p>
+      <details><summary style="font-size:16px">The outline sketch, drawn by hand before the spec</summary><div class="scroll">${sc(e.chart)}</div></details></div>`:`<div><h4>Statechart</h4><div class="scroll">${sc(e.chart)}</div></div>`}
     ${e.spec?`<div><h4>Full specification sketch</h4><button class="copy" data-copy="${esc(e.id)}">Copy</button><pre><code>${esc(e.spec)}</code></pre></div>`:''}
     <div><h4>Data record</h4>${rows(['Field','Holds'],e.data)}</div>
     <div><h4>Ports</h4>${rows(['Port','Commands out','Events in'],e.ports)}</div>
@@ -436,8 +460,11 @@ function renderMd(el,text){
   }));
   let ids=[];try{ids=await get('content/examples/index.json')}catch(e){}
   const ex=(await Promise.all(ids.map(id=>get(`content/examples/${id}.json`).catch(()=>null)))).filter(Boolean);
+  let gmap={};try{gmap=await get('content/graphs/examples.json')}catch(e){}
+  await Promise.all(ex.map(async e=>{const n=gmap[e.id];if(!n)return;try{e.graph=await get(`content/graphs/${n}.json`);e.graphName=n}catch(err){}}));
+  document.getElementById('vizLinks').innerHTML=['hmi','watch','kitchen','mail','blackjack','mastermind','editor','drawing','image','platformer'].map(n=>`<a href="viz/${n}.html">${esc(n)}</a>`).join('')+'<a href="viz/index.html">All models</a>';
   const hmi=ex.find(e=>e.id==='hmi');
-  if(hmi)document.getElementById('heroChart').innerHTML=sc(hmi.chart);
+  if(hmi)document.getElementById('heroChart').innerHTML=sc(hmi.graph?fromGraph(hmi.graph):hmi.chart);
   const count=v=>ex.filter(e=>e.verdict===v).length;
   document.getElementById('tally').innerHTML=[['fits','fit directly'],['pattern','fit with a named pattern'],['strains','strain']].map(([v,t])=>`<div><b class="v-${v}">${count(v)}</b>${t}</div>`).join('');
   document.querySelector('#sig tbody').innerHTML=ex.map(e=>`<tr><td><a href="#ex-${esc(e.id)}" data-open="${esc(e.id)}">${esc(e.name)}</a></td><td>${esc(e.signature.control)}</td><td>${esc(e.signature.data)}</td><td>${esc(e.signature.ports)}</td><td>${esc(e.signature.time)}</td><td><span class="chip v-${esc(e.verdict)}">${vlabel[e.verdict]}</span></td></tr>`).join('');

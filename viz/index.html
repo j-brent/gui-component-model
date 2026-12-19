@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model views</title><style>/* rcm model viewer: one page per spec, drawn from the graph export (python3 -m rcm viz) */
+:root{color-scheme:dark;--bg:#1a0f1f;--ink:#f6f1f7;--mute:#bfb0c6;--rose:#ff8fa3;--dusk:#8f7aa8;--line:#4a3654;--panel:#24162b;--atom:#3d2b48;
+  --teal:#6fd3c4;--gold:#f5c84c;--blue:#9ec5ff;--comp:#e6d3ef}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+code{color:#ffd1da;font-size:.92em;overflow-wrap:anywhere}
+a{color:var(--rose)}
+header.top{padding:16px 20px 10px;border-bottom:1px solid var(--line)}
+header.top h1{font:300 28px/1.1 "Inter Tight",Inter,sans-serif;margin:0 0 4px}
+header.top p{margin:0;color:var(--mute);font-size:14px;max-width:90ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:10}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button,.lens button,.btn{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+.lens{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.lens span{color:var(--mute);font-size:13px;margin-right:2px}
+.lens button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px;font-weight:600}
+.lens .k-s{color:var(--dusk)}.lens .k-t{color:var(--rose)}.lens .k-e{color:var(--ink)}.lens .k-p{color:var(--teal)}.lens .k-f{color:var(--gold)}.lens .k-v{color:var(--blue)}.lens .k-c{color:var(--comp)}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+@media(min-width:1000px){.layout{grid-template-columns:minmax(0,1fr) 300px}}
+main.view{padding:16px 20px 40px;overflow:auto}
+aside.side{border-left:1px solid var(--line);padding:16px;font-size:14px;background:var(--bg)}
+@media(min-width:1000px){aside.side{position:sticky;top:57px;max-height:calc(100vh - 57px);overflow:auto}}
+aside h3{font:600 15px/1.2 Inter,sans-serif;margin:14px 0 6px;color:var(--mute)}
+aside h3:first-child{margin-top:0}
+.insp h2{font:600 18px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 4px}
+.insp .kind{font-size:12px;color:var(--mute)}
+.insp dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 8px;margin:8px 0}
+.insp dt{color:var(--mute)}.insp dd{margin:0}
+.insp pre{white-space:pre-wrap;background:var(--panel);border-radius:8px;padding:8px;margin:4px 0;font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12.5px;cursor:pointer;background:none;line-height:1.6}
+.chip:hover{border-color:currentColor}
+.c-s{color:var(--ink);border-color:var(--dusk)}.c-t{color:var(--rose)}.c-e{color:var(--ink)}.c-p{color:var(--teal)}.c-f{color:var(--gold)}.c-fn{color:var(--mute)}.c-v{color:var(--blue)}.c-c{color:var(--comp)}
+.hint{color:var(--mute);font-size:13px}
+.ev-view{color:var(--blue)}.ev-port{color:var(--teal)}.ev-timer{color:var(--gold)}.ev-internal,.ev-child{color:var(--dusk);font-style:italic}.ev-always,.ev-entry,.ev-exit{color:var(--mute)}
+.wr{color:var(--gold)}.cmd{color:var(--teal)}
+
+/* chart */
+.chart{position:relative;display:grid;grid-template-columns:auto minmax(0,max-content) auto;gap:0 14px;align-items:start;width:max-content;min-width:100%;padding:6px 0 10px}
+.chart svg.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3}
+.vpin,.pin{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;font-size:13px;padding:4px 0;white-space:nowrap}
+.vpin{color:var(--blue);justify-content:flex-end;margin-top:40px}
+.vpin i,.pin i{display:inline-block;width:12px;height:12px;border-radius:2px;flex:none}
+.vpin i{background:var(--blue)}.pin i{background:var(--teal)}
+.pins{display:flex;flex-direction:column;gap:14px;margin-top:40px}
+.pin{color:var(--teal)}.pin small{display:block;font-weight:400;color:var(--mute);font-size:11.5px}
+.comp{border:2px solid var(--comp);border-radius:14px;padding:8px 10px 6px;position:relative;cursor:pointer}
+.comp.nested{border-width:1.5px;box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 4.5px var(--comp);padding:10px 12px 8px;margin:6px 4px 4px}
+.comp.rep{box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 4.5px var(--comp),5px 5px 0 -1px var(--bg),5px 5px 0 0 var(--comp)}
+.comp>.hd{font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.comp>.hd small{font-weight:400;color:var(--mute);font-size:12px}
+.wire{font-size:12px;color:var(--mute);margin:2px 0}
+.wire b{font-weight:500}
+.regions{display:flex;flex-wrap:wrap;align-items:flex-start;margin-top:4px;row-gap:10px}
+.regions>.st{border:0;border-radius:0;margin:0;padding:4px 16px 6px;background:none}
+.regions>.st+.st{border-left:1.5px dashed var(--dusk)}
+.regions>.st>.lbl{color:var(--mute);font-weight:500;font-size:12.5px}
+.flow{display:flex;align-items:flex-start;margin-top:4px}
+.flow.h,.kids.h{flex-direction:row;flex-wrap:wrap;gap:16px 46px}.flow.v,.kids.v{flex-direction:column;gap:26px}
+.st{border:1.5px solid var(--dusk);border-radius:10px;padding:5px 10px 9px;margin:0;display:flex;flex-direction:column;cursor:pointer;position:relative;min-width:min-content;transition:opacity .15s}
+.st.atomic{background:var(--atom);border-color:transparent;padding:5px 10px}
+.st>.lbl{display:flex;gap:6px;align-items:center;font-weight:600;font-size:13.5px;white-space:nowrap}
+.st.atomic>.lbl{font-weight:500}
+.kids{display:flex;align-items:flex-start;padding:4px 2px 0}
+.st.and>.kids{flex-wrap:nowrap}
+.st.and>.kids{gap:0}.st.and>.kids>.st{border:0;border-radius:0;margin:0;background:none;padding:4px 14px}
+.st.and>.kids>.st+.st{border-left:1.5px dashed var(--dusk)}
+.ini{width:8px;height:8px;border-radius:50%;background:var(--rose);flex:none}
+.hist{font-size:10.5px;border:1px solid var(--mute);border-radius:50%;min-width:18px;height:18px;display:inline-grid;place-items:center;color:var(--mute);font-weight:400}
+.tmr{font-size:11px;color:var(--gold);font-weight:400}
+.rows{display:flex;flex-direction:column;gap:1px;margin:3px 0 1px;font-size:11.5px;font-weight:400}
+.row{white-space:nowrap;cursor:pointer;border-radius:4px;padding:0 3px;color:var(--ink)}
+.row:hover{background:var(--line)}
+.row .g{color:var(--rose);display:inline-block;width:1.1em}
+.strip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-size:12px}
+.strip>b{color:var(--gold);font-weight:600;margin-right:4px}
+.fld{border:1px solid var(--gold);border-radius:999px;padding:0 8px;cursor:pointer;color:var(--ink)}
+.fld sup{color:var(--gold);font-weight:700;margin-left:3px}
+/* focus lens and trace */
+.dimmed .st:not(.lit)>.lbl,.dimmed .st:not(.lit)>.rows,.dimmed .row:not(.lit),.dimmed .fld:not(.lit),.dimmed .pin:not(.lit),.dimmed .vpin:not(.lit),.dimmed .comp:not(.lit)>.hd,.dimmed .comp:not(.lit)>.wire{opacity:.3}
+.dimmed .st.atomic:not(.lit){background:color-mix(in srgb,var(--atom) 45%,transparent)}
+.dimmed .row.lit{opacity:1}
+.st.sel{outline:2.5px solid var(--rose);outline-offset:1px}
+.st.lit:not(.sel){border-color:var(--rose)}
+.st.atomic.lit:not(.sel){box-shadow:0 0 0 1.5px var(--rose)}
+.comp.sel{border-color:var(--rose)}
+.fld.lit{background:var(--gold);color:#1a0f1f;font-weight:600}
+.fld.lit sup{color:#1a0f1f}
+.pin.sel,.vpin.sel{text-decoration:underline}
+.st.atomic.on:not(.holds){background:color-mix(in srgb,var(--rose) 45%,var(--atom))!important;color:#fff}
+.st.on:not(.atomic):not(.regions>.st),.st.holds.on{border:1.5px solid var(--rose)}
+.fld.chg{background:var(--gold);color:#1a0f1f}
+.pin.ping i{box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 45%,transparent)}
+svg.ov path{fill:none}
+svg.ov .a{stroke:var(--rose);stroke-width:2}
+svg.ov .a.in{stroke:#ffc2cd;stroke-width:1.6;stroke-dasharray:5 3}
+svg.ov .a.fired{stroke:var(--rose);stroke-width:3}
+svg.ov .a.kind{stroke-width:1.2;opacity:.75}
+svg.ov .th{stroke:var(--teal);stroke-width:1.5;stroke-dasharray:4 3}
+svg.ov .tv{stroke:var(--blue);stroke-width:1.5;stroke-dasharray:4 3}
+svg.ov .tc{stroke:var(--dusk);stroke-width:1.5;stroke-dasharray:3 3}
+svg.ov text{font:11px Inter,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.tplayer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:var(--panel);border-radius:10px;font-size:13.5px}
+.tplayer input[type=range]{flex:1 1 220px;accent-color:var(--rose)}
+.tplayer .now{flex:1 1 100%;color:var(--mute)}
+.tplayer .now b{color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 10px;font-size:13.5px;color:var(--mute)}
+.opts label{display:inline-flex;gap:6px;align-items:center}
+
+/* svg views */
+.sv text{font:11.5px Inter,system-ui,sans-serif;fill:var(--ink)}
+.sv .m{fill:var(--mute)}.sv .b{font-weight:600}
+.sv .lane{stroke:var(--line);stroke-dasharray:3 4}
+.sv .hdr{fill:none;stroke-width:1.5;rx:7}
+.sv .msg{fill:none;stroke-width:1.6}
+.sv [data-k]{cursor:pointer}
+.sv .dim{opacity:.22}
+.sv .band{fill:var(--rose);opacity:.1}
+.sv .stepl{fill:var(--mute);font-size:11px}
+/* state x event */
+table.mx{border-collapse:collapse;font-size:12.5px}
+.mx th,.mx td{border-bottom:1px solid var(--line);padding:4px 7px;text-align:left;vertical-align:top;white-space:nowrap}
+.mx thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.mx th.ev{writing-mode:vertical-rl;transform:rotate(180deg);vertical-align:bottom;padding:6px 3px;cursor:pointer;font-weight:500}
+.mx th.sn{cursor:pointer;font-weight:500}
+.mx td.no{color:var(--line);text-align:center}
+.mx td.go{cursor:pointer}
+.mx td.inh{color:var(--mute);font-style:italic;cursor:pointer}
+.mx tr.lit th.sn,.mx td.lit,.mx th.ev.lit{background:color-mix(in srgb,var(--rose) 22%,transparent)}
+.mx.dimmed td.go:not(.lit),.mx.dimmed td.inh:not(.lit){opacity:.35}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.card{background:var(--panel);border-radius:14px;padding:14px 16px;cursor:pointer}
+.card.lit{outline:2px solid var(--rose)}
+.card h4{margin:0 0 6px;font:600 17px/1.2 "Inter Tight",Inter,sans-serif}
+.card .iface{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+@media(min-width:600px){.card .iface{grid-template-columns:1fr 1fr}}
+.card .iface>div{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.card .iface b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.tree{font-size:14px;margin:0 0 16px;padding:12px 16px;background:var(--panel);border-radius:14px}
+.tree ul{list-style:none;margin:0;padding-left:1.2em}
+.tree>ul{padding-left:0}
+.tree li{margin:3px 0}
+.tree .op{color:var(--mute);font-size:12px;margin-right:6px}
+.empty{color:var(--mute);padding:30px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.st.atomic.holds{background:none;border:1.5px solid var(--dusk);padding:5px 10px 9px}
+.st.atomic.holds.on{border-color:var(--rose)}
+.mx tbody th.sn{position:sticky;left:0;background:var(--bg);z-index:1}
+
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--mute)}</style></head>
+<body><header class="top"><h1>Model views</h1><p>One page per spec, generated by <code>python3 -m rcm viz-all</code>. Each page draws every primitive of the model: the statechart with its transitions, ports, data and nested components, and the golden traces as sequence diagrams.</p></header>
+<main class="view"><div style="overflow:auto"><table><thead><tr><th>Model</th><th>What it is</th><th>Components</th><th>States</th><th>Transitions</th><th>Ports</th><th>Traces</th></tr></thead><tbody><tr><td><a href="blackjack.html">Blackjack</a></td><td>One player against the dealer, one fresh 52-card deck per round, one split allowed.</td><td>1</td><td>5</td><td>12</td><td>1</td><td>9</td></tr><tr><td><a href="drawing.html">Drawing</a></td><td>Draw rectangles and ellipses by dragging on the canvas; select a shape by clicking it and move it by dragging; recolour, delete, raise or lower the selected shape; undo and redo every change to the scene.
+</td><td>1</td><td>7</td><td>19</td><td>0</td><td>6</td></tr><tr><td><a href="editor.html">Editor</a></td><td>Type, undo and redo, find and replace all; New, Open and Save (as) through the file store, with &quot;save changes?&quot; before unsaved work is dropped, and a state for each file operation in flight, each with its failure path.
+</td><td>1</td><td>14</td><td>43</td><td>1</td><td>6</td></tr><tr><td><a href="hmi.html">Machine</a></td><td>Kiosk session flow running in parallel with the device link, the safety monitor and connectivity.</td><td>2</td><td>31</td><td>44</td><td>4</td><td>6</td></tr><tr><td><a href="image.html">ImageApp</a></td><td>Open an image, choose a filter (blur, sharpen, threshold) and step its parameter; every change sends a request to the worker and cancels the one in flight. Compare before and after side by side, or one at a time and hold a button to see the original. Export the after image.
+</td><td>1</td><td>20</td><td>34</td><td>2</td><td>6</td></tr><tr><td><a href="kitchen.html">Kitchen</a></td><td>Add timers with a label and a duration, start, pause and reset each one on its own; a timer that reaches zero rings for 10 s. Hush all silences every ringing timer at once; removing an item removes its timer.
+</td><td>2</td><td>6</td><td>19</td><td>0</td><td>1</td></tr><tr><td><a href="mail.html">Mail</a></td><td>Reads a cache of the server's mailbox. Sync asks for the whole mailbox and uses only the reply to its latest request. Written messages go to an outbox, which is sent one by one while online; a failed send is retried. Archive and delete move the message on the server.
+</td><td>2</td><td>18</td><td>42</td><td>2</td><td>6</td></tr><tr><td><a href="mastermind.html">Mastermind</a></td><td>Guess a hidden code of 4 colours (from 6) in at most 10 tries.</td><td>1</td><td>6</td><td>11</td><td>1</td><td>2</td></tr><tr><td><a href="platformer.html">Platformer</a></td><td>Run (A, D) and jump (W) through one screen: collect the coins, stomp the enemies by landing on them, do not touch them from the side or fall into the pit, and reach the flag. Three lives.
+</td><td>2</td><td>20</td><td>29</td><td>0</td><td>5</td></tr><tr><td><a href="watch.html">Watch</a></td><td>A digital watch with four buttons (a upper left; b, c, d on the right): time, date, two alarms, an hourly chime, a stopwatch, a backlight and a beep test, powered by a battery that can weaken, die or be removed. Six orthogonal components as in the paper, plus three for what the paper leaves to the hardware: the 2-minute return timer, the quartz second, and the stopwatch counter.
+</td><td>1</td><td>82</td><td>104</td><td>2</td><td>10</td></tr></tbody></table></div></main></body></html>

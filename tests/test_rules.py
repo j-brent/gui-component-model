@@ -291,6 +291,14 @@ try:
     check("nest: a timer moved against L4, made by hand, is caught by the trace comparison",
           same_behaviour(fw, tmp[-1], fws)[1] is not None)
 
+    import contextlib, io  # noqa: E401,E402
+    from rcm.nest import main as nest_main  # noqa: E402
+    tmp.append(fl.with_name(f".{fl.stem}.unchecked.yaml"))
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        code = nest_main([str(fl), "-o", str(tmp[-1])])
+    check("nest: with no script to replay, the tool says the nesting is unchecked and exits with status 3",
+          code == 3 and "UNCHECKED" in said.getvalue())
+
     bj = ROOT / "specs/blackjack/blackjack.yaml"
     out, rec, _, _ = nest(load_yaml(bj.read_text()))
     tmp.append(nested_file(bj, out, "auto"))

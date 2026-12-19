@@ -1,0 +1,2719 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/editor/editor.yaml",
+ "root": "Editor",
+ "components": {
+  "Editor": {
+   "name": "Editor",
+   "file": "editor.yaml",
+   "doc": "Type, undo and redo, find and replace all; New, Open and Save (as) through the file store, with \"save changes?\" before unsaved work is dropped, and a state for each file operation in flight, each with its failure path.\n",
+   "root": "Editor",
+   "parallel": true,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Edit",
+     "kind": "view",
+     "type": "Text"
+    },
+    {
+     "name": "Undo",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Redo",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "New",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Open",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Save",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "SaveAs",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Choose",
+     "kind": "view",
+     "type": "Pick"
+    },
+    {
+     "name": "Discard",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Cancel",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "SetName",
+     "kind": "view",
+     "type": "Text"
+    },
+    {
+     "name": "Dismiss",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "OpenFind",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "CloseFind",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "SetQuery",
+     "kind": "view",
+     "type": "Text"
+    },
+    {
+     "name": "SetReplacement",
+     "kind": "view",
+     "type": "Text"
+    },
+    {
+     "name": "ReplaceAll",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Files.listed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Listing"
+    },
+    {
+     "name": "Files.listFailed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Failed"
+    },
+    {
+     "name": "Files.loaded",
+     "kind": "port",
+     "port": "Files",
+     "type": "Loaded"
+    },
+    {
+     "name": "Files.readFailed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Failed"
+    },
+    {
+     "name": "Files.written",
+     "kind": "port",
+     "port": "Files",
+     "type": "Written"
+    },
+    {
+     "name": "Files.writeFailed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Failed"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Files",
+     "commands": [
+      {
+       "name": "list",
+       "type": "Empty"
+      },
+      {
+       "name": "read",
+       "type": "Read"
+      },
+      {
+       "name": "write",
+       "type": "Write"
+      }
+     ],
+     "events": [
+      {
+       "name": "listed",
+       "type": "Listing"
+      },
+      {
+       "name": "listFailed",
+       "type": "Failed"
+      },
+      {
+       "name": "loaded",
+       "type": "Loaded"
+      },
+      {
+       "name": "readFailed",
+       "type": "Failed"
+      },
+      {
+       "name": "written",
+       "type": "Written"
+      },
+      {
+       "name": "writeFailed",
+       "type": "Failed"
+      }
+     ]
+    }
+   ],
+   "data": [
+    {
+     "name": "text",
+     "init": ""
+    },
+    {
+     "name": "name",
+     "init": ""
+    },
+    {
+     "name": "saved",
+     "init": ""
+    },
+    {
+     "name": "undo",
+     "init": []
+    },
+    {
+     "name": "redo",
+     "init": []
+    },
+    {
+     "name": "seq",
+     "init": 1
+    },
+    {
+     "name": "query",
+     "init": ""
+    },
+    {
+     "name": "replacement",
+     "init": ""
+    },
+    {
+     "name": "files",
+     "init": []
+    },
+    {
+     "name": "pending",
+     "init": ""
+    },
+    {
+     "name": "target",
+     "init": ""
+    },
+    {
+     "name": "draft",
+     "init": ""
+    },
+    {
+     "name": "then",
+     "init": "STAY"
+    },
+    {
+     "name": "error",
+     "init": ""
+    }
+   ],
+   "functions": [
+    {
+     "name": "pushEdit",
+     "kind": "action",
+     "contract": "a new burst of typing: undo += {seq, text}; redo := []; seq += 1; text := ev.text",
+     "cel": "{\"undo\": d.undo + [Snapshot{n: d.seq, text: d.text}], \"redo\": [], \"seq\": d.seq + 1, \"text\": ev.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Text"
+     },
+     "out": null,
+     "reads": [
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setText",
+     "kind": "action",
+     "contract": "text := ev.text (same burst: no new snapshot)",
+     "cel": "{\"text\": ev.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Text"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "text"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "snapshot",
+     "kind": "action",
+     "contract": "undo += {seq, text}; redo := []; seq += 1",
+     "cel": "{\"undo\": d.undo + [Snapshot{n: d.seq, text: d.text}], \"redo\": [], \"seq\": d.seq + 1}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "undo",
+     "kind": "action",
+     "contract": "text := top of undo, which is removed; redo += {seq, the text before}; seq += 1",
+     "cel": "{\"text\": d.undo[size(d.undo) - 1].text, \"undo\": d.undo.filter(s, s.n != d.undo[size(d.undo) - 1].n), \"redo\": d.redo + [Snapshot{n: d.seq, text: d.text}], \"seq\": d.seq + 1}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "redo",
+     "kind": "action",
+     "contract": "text := top of redo, which is removed; undo += {seq, the text before}; seq += 1",
+     "cel": "{\"text\": d.redo[size(d.redo) - 1].text, \"redo\": d.redo.filter(s, s.n != d.redo[size(d.redo) - 1].n), \"undo\": d.undo + [Snapshot{n: d.seq, text: d.text}], \"seq\": d.seq + 1}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canUndo",
+     "kind": "guard",
+     "contract": "undo is not empty",
+     "cel": "size(d.undo) > 0",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "undo"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canRedo",
+     "kind": "guard",
+     "contract": "redo is not empty",
+     "cel": "size(d.redo) > 0",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "redo"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dirty",
+     "kind": "guard",
+     "contract": "the text differs from the last loaded or saved text",
+     "cel": "d.text != d.saved",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "saved",
+      "text"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "newDoc",
+     "kind": "action",
+     "contract": "an empty, untitled document with no history",
+     "cel": "{\"text\": \"\", \"saved\": \"\", \"name\": \"\", \"undo\": [], \"redo\": [], \"then\": 0, \"error\": \"\"}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "name",
+      "redo",
+      "saved",
+      "text",
+      "then",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "clearError",
+     "kind": "action",
+     "contract": "error := \"\"",
+     "cel": "{\"error\": \"\"}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setQuery",
+     "kind": "action",
+     "contract": "query := ev.text",
+     "cel": "{\"query\": ev.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Text"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "query"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setReplacement",
+     "kind": "action",
+     "contract": "replacement := ev.text",
+     "cel": "{\"replacement\": ev.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Text"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "replacement"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasQuery",
+     "kind": "guard",
+     "contract": "query is not empty",
+     "cel": "d.query != \"\"",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "query"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "replaceAll",
+     "kind": "action",
+     "contract": "text := text with every occurrence of query, left to right and not overlapping, replaced by replacement",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "query",
+      "replacement",
+      "text"
+     ],
+     "writes": [
+      "text"
+     ],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "storeListing",
+     "kind": "action",
+     "contract": "files := ev.files",
+     "cel": "{\"files\": ev.files}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Listing"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "files"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "pick",
+     "kind": "action",
+     "contract": "pending := ev.name",
+     "cel": "{\"pending\": ev.name}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Pick"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "pending"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "thenNew",
+     "kind": "action",
+     "contract": "then := NEW_DOC",
+     "cel": "{\"then\": 1}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "then"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "thenOpen",
+     "kind": "action",
+     "contract": "then := OPEN_DOC",
+     "cel": "{\"then\": 2}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "then"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "stay",
+     "kind": "action",
+     "contract": "then := STAY (the question is dropped)",
+     "cel": "{\"then\": 0}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "then"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "isThenNew",
+     "kind": "guard",
+     "contract": "then = NEW_DOC",
+     "cel": "d.then == 1",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "then"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "isThenOpen",
+     "kind": "guard",
+     "contract": "then = OPEN_DOC",
+     "cel": "d.then == 2",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "then"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "named",
+     "kind": "guard",
+     "contract": "the document has a file name",
+     "cel": "d.name != \"\"",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "name"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "aimAtName",
+     "kind": "action",
+     "contract": "target := name",
+     "cel": "{\"target\": d.name}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "name"
+     ],
+     "writes": [
+      "target"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "startNaming",
+     "kind": "action",
+     "contract": "draft := name (the field starts with the current name)",
+     "cel": "{\"draft\": d.name}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "name"
+     ],
+     "writes": [
+      "draft"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setDraft",
+     "kind": "action",
+     "contract": "draft := ev.text",
+     "cel": "{\"draft\": ev.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Text"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "draft"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "draftOk",
+     "kind": "guard",
+     "contract": "the typed name is not empty",
+     "cel": "d.draft != \"\"",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "draft"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "aimAtDraft",
+     "kind": "action",
+     "contract": "target := draft",
+     "cel": "{\"target\": d.draft}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "draft"
+     ],
+     "writes": [
+      "target"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "writeReq",
+     "kind": "payload",
+     "contract": "-> {target, text}",
+     "cel": "{\"name\": d.target, \"text\": d.text}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": "Write",
+     "reads": [
+      "target",
+      "text"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "readReq",
+     "kind": "payload",
+     "contract": "-> {pending}",
+     "cel": "{\"name\": d.pending}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": "Read",
+     "reads": [
+      "pending"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "markSaved",
+     "kind": "action",
+     "contract": "name := ev.name; saved := ev.text (what the store holds, so dirty stays true for edits made since); error := \"\"",
+     "cel": "{\"name\": ev.name, \"saved\": ev.text, \"error\": \"\"}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Written"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "name",
+      "saved"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "forTarget",
+     "kind": "guard",
+     "contract": "the answer is for the file being saved: ev.name = target",
+     "cel": "ev.name == d.target",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Written"
+     },
+     "out": null,
+     "reads": [
+      "target"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "failedTarget",
+     "kind": "guard",
+     "contract": "ev.name = target",
+     "cel": "ev.name == d.target",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Failed"
+     },
+     "out": null,
+     "reads": [
+      "target"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "forPending",
+     "kind": "guard",
+     "contract": "the answer is for the file being opened: ev.name = pending",
+     "cel": "ev.name == d.pending",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Loaded"
+     },
+     "out": null,
+     "reads": [
+      "pending"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "failedPending",
+     "kind": "guard",
+     "contract": "ev.name = pending",
+     "cel": "ev.name == d.pending",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Failed"
+     },
+     "out": null,
+     "reads": [
+      "pending"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "timedOut",
+     "kind": "action",
+     "contract": "error := the store did not answer; then := STAY",
+     "cel": "{\"error\": \"The file store did not answer.\", \"then\": 0}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "load",
+     "kind": "action",
+     "contract": "the loaded file becomes the document: text, saved := ev.text; name := ev.name; no history; then := STAY",
+     "cel": "{\"text\": ev.text, \"saved\": ev.text, \"name\": ev.name, \"undo\": [], \"redo\": [], \"then\": 0, \"error\": \"\", \"pending\": \"\"}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Loaded"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "name",
+      "pending",
+      "redo",
+      "saved",
+      "text",
+      "then",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "failed",
+     "kind": "action",
+     "contract": "error := ev.reason; then := STAY (what was to follow is dropped)",
+     "cel": "{\"error\": ev.reason, \"then\": 0}",
+     "native": false,
+     "in": {
+      "d": "EditorData",
+      "ev": "Failed"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "docInfo",
+     "kind": "payload",
+     "contract": "-> {dirty: text != saved, untitled: name = \"\"}",
+     "cel": "{\"dirty\": d.text != d.saved, \"untitled\": d.name == \"\"}",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": "DocInfo",
+     "reads": [
+      "name",
+      "saved",
+      "text"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "textInfo",
+     "kind": "payload",
+     "contract": "-> {hits: occurrences of query in text (as replaceAll counts them; 0 for an empty query), lines, chars (code points)}",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": "TextInfo",
+     "reads": [
+      "query",
+      "text"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "thenIsStay",
+     "kind": "guard",
+     "contract": "then = STAY",
+     "cel": "d.then == 0",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "then"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasTarget",
+     "kind": "guard",
+     "contract": "target is not empty",
+     "cel": "d.target != \"\"",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "target"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasPending",
+     "kind": "guard",
+     "contract": "pending is not empty",
+     "cel": "d.pending != \"\"",
+     "native": false,
+     "in": {
+      "d": "EditorData"
+     },
+     "out": null,
+     "reads": [
+      "pending"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {
+    "doc": "docInfo",
+    "info": "textInfo"
+   },
+   "states": [
+    {
+     "name": "Editor",
+     "kind": "and",
+     "parent": null,
+     "depth": 0,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Document",
+      "Find"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Editor",
+     "timers": []
+    },
+    {
+     "name": "Document",
+     "kind": "xor",
+     "parent": "Editor",
+     "depth": 1,
+     "initial": "Editing",
+     "history": null,
+     "children": [
+      "Editing",
+      "Listing",
+      "Choosing",
+      "Confirm",
+      "Naming",
+      "Saving",
+      "Proceed",
+      "Loading"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Editing",
+     "kind": "xor",
+     "parent": "Document",
+     "depth": 2,
+     "initial": "Quiet",
+     "history": null,
+     "children": [
+      "Quiet",
+      "Typing"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Quiet",
+     "kind": "atomic",
+     "parent": "Editing",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Typing",
+     "kind": "atomic",
+     "parent": "Editing",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": [
+      1000
+     ]
+    },
+    {
+     "name": "Listing",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": [
+      5000
+     ]
+    },
+    {
+     "name": "Choosing",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Confirm",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Naming",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Saving",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": [
+      5000
+     ]
+    },
+    {
+     "name": "Proceed",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": []
+    },
+    {
+     "name": "Loading",
+     "kind": "atomic",
+     "parent": "Document",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Document",
+     "timers": [
+      5000
+     ]
+    },
+    {
+     "name": "Find",
+     "kind": "xor",
+     "parent": "Editor",
+     "depth": 1,
+     "initial": "FindClosed",
+     "history": null,
+     "children": [
+      "FindClosed",
+      "FindOpen"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Find",
+     "timers": []
+    },
+    {
+     "name": "FindClosed",
+     "kind": "atomic",
+     "parent": "Find",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Find",
+     "timers": []
+    },
+    {
+     "name": "FindOpen",
+     "kind": "atomic",
+     "parent": "Find",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Find",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Editing#view:Undo#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Undo",
+     "label": "Undo",
+     "guard": "canUndo",
+     "guard_fns": [
+      "canUndo"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "undo",
+       "text": "undo"
+      }
+     ],
+     "target": "Quiet",
+     "history": false,
+     "functions": [
+      "canUndo",
+      "undo"
+     ],
+     "reads": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Redo#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Redo",
+     "label": "Redo",
+     "guard": "canRedo",
+     "guard_fns": [
+      "canRedo"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "redo",
+       "text": "redo"
+      }
+     ],
+     "target": "Quiet",
+     "history": false,
+     "functions": [
+      "canRedo",
+      "redo"
+     ],
+     "reads": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:ReplaceAll#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "ReplaceAll",
+     "label": "ReplaceAll",
+     "guard": "(in FindOpen ∧ hasQuery)",
+     "guard_fns": [
+      "hasQuery"
+     ],
+     "guard_states": [
+      "FindOpen"
+     ],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "snapshot",
+       "text": "snapshot"
+      },
+      {
+       "kind": "call",
+       "fn": "replaceAll",
+       "text": "replaceAll"
+      }
+     ],
+     "target": "Quiet",
+     "history": false,
+     "functions": [
+      "hasQuery",
+      "replaceAll",
+      "snapshot"
+     ],
+     "reads": [
+      "query",
+      "replacement",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:New#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "New",
+     "label": "New",
+     "guard": "dirty",
+     "guard_fns": [
+      "dirty"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "thenNew",
+       "text": "thenNew"
+      }
+     ],
+     "target": "Confirm",
+     "history": false,
+     "functions": [
+      "dirty",
+      "thenNew"
+     ],
+     "reads": [
+      "saved",
+      "text"
+     ],
+     "writes": [
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:New#1",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "New",
+     "label": "New",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "newDoc",
+       "text": "newDoc"
+      }
+     ],
+     "target": "Quiet",
+     "history": false,
+     "functions": [
+      "newDoc"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "name",
+      "redo",
+      "saved",
+      "text",
+      "then",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Open#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Open",
+     "label": "Open",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Listing",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Save#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Save",
+     "label": "Save",
+     "guard": "(dirty ∧ named)",
+     "guard_fns": [
+      "dirty",
+      "named"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "aimAtName",
+       "text": "aimAtName"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "aimAtName",
+      "dirty",
+      "named"
+     ],
+     "reads": [
+      "name",
+      "saved",
+      "text"
+     ],
+     "writes": [
+      "target"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Save#1",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Save",
+     "label": "Save",
+     "guard": "dirty",
+     "guard_fns": [
+      "dirty"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "startNaming",
+       "text": "startNaming"
+      }
+     ],
+     "target": "Naming",
+     "history": false,
+     "functions": [
+      "dirty",
+      "startNaming"
+     ],
+     "reads": [
+      "name",
+      "saved",
+      "text"
+     ],
+     "writes": [
+      "draft"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:SaveAs#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "SaveAs",
+     "label": "SaveAs",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "startNaming",
+       "text": "startNaming"
+      }
+     ],
+     "target": "Naming",
+     "history": false,
+     "functions": [
+      "startNaming"
+     ],
+     "reads": [
+      "name"
+     ],
+     "writes": [
+      "draft"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Dismiss#0",
+     "source": "Editing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Dismiss",
+     "label": "Dismiss",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "clearError",
+       "text": "clearError"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "clearError"
+     ],
+     "reads": [],
+     "writes": [
+      "error"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Quiet#view:Edit#0",
+     "source": "Quiet",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Edit",
+     "label": "Edit",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "pushEdit",
+       "text": "pushEdit"
+      }
+     ],
+     "target": "Typing",
+     "history": false,
+     "functions": [
+      "pushEdit"
+     ],
+     "reads": [
+      "seq",
+      "text",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "seq",
+      "text",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Typing#view:Edit#0",
+     "source": "Typing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Edit",
+     "label": "Edit",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setText",
+       "text": "setText"
+      }
+     ],
+     "target": "Typing",
+     "history": false,
+     "functions": [
+      "setText"
+     ],
+     "reads": [],
+     "writes": [
+      "text"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Typing#timer:after 1 s#0",
+     "source": "Typing",
+     "region": "Document",
+     "trigger": "timer",
+     "event": "after 1 s",
+     "label": "after 1 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Quiet",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Listing#entry:#0",
+     "source": "Listing",
+     "region": "Document",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "list",
+       "with": null,
+       "text": "▸ Files.list"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Listing#port:Files.listed#0",
+     "source": "Listing",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.listed",
+     "label": "Files.listed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "storeListing",
+       "text": "storeListing"
+      }
+     ],
+     "target": "Choosing",
+     "history": false,
+     "functions": [
+      "storeListing"
+     ],
+     "reads": [],
+     "writes": [
+      "files"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Listing#port:Files.listFailed#0",
+     "source": "Listing",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.listFailed",
+     "label": "Files.listFailed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "failed",
+       "text": "failed"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "failed"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Listing#view:Cancel#0",
+     "source": "Listing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Cancel",
+     "label": "Cancel",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Editing",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Listing#timer:after 5 s#0",
+     "source": "Listing",
+     "region": "Document",
+     "trigger": "timer",
+     "event": "after 5 s",
+     "label": "after 5 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "timedOut",
+       "text": "timedOut"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "timedOut"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Choosing#view:Choose#0",
+     "source": "Choosing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Choose",
+     "label": "Choose",
+     "guard": "dirty",
+     "guard_fns": [
+      "dirty"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "pick",
+       "text": "pick"
+      },
+      {
+       "kind": "call",
+       "fn": "thenOpen",
+       "text": "thenOpen"
+      }
+     ],
+     "target": "Confirm",
+     "history": false,
+     "functions": [
+      "dirty",
+      "pick",
+      "thenOpen"
+     ],
+     "reads": [
+      "saved",
+      "text"
+     ],
+     "writes": [
+      "pending",
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Choosing#view:Choose#1",
+     "source": "Choosing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Choose",
+     "label": "Choose",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "pick",
+       "text": "pick"
+      }
+     ],
+     "target": "Loading",
+     "history": false,
+     "functions": [
+      "pick"
+     ],
+     "reads": [],
+     "writes": [
+      "pending"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Choosing#view:Cancel#0",
+     "source": "Choosing",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Cancel",
+     "label": "Cancel",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Editing",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Confirm#view:Save#0",
+     "source": "Confirm",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Save",
+     "label": "Save",
+     "guard": "named",
+     "guard_fns": [
+      "named"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "aimAtName",
+       "text": "aimAtName"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "aimAtName",
+      "named"
+     ],
+     "reads": [
+      "name"
+     ],
+     "writes": [
+      "target"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Confirm#view:Save#1",
+     "source": "Confirm",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Save",
+     "label": "Save",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "startNaming",
+       "text": "startNaming"
+      }
+     ],
+     "target": "Naming",
+     "history": false,
+     "functions": [
+      "startNaming"
+     ],
+     "reads": [
+      "name"
+     ],
+     "writes": [
+      "draft"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Confirm#view:Discard#0",
+     "source": "Confirm",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Discard",
+     "label": "Discard",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Proceed",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Confirm#view:Cancel#0",
+     "source": "Confirm",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Cancel",
+     "label": "Cancel",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "stay",
+       "text": "stay"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "stay"
+     ],
+     "reads": [],
+     "writes": [
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Naming#view:SetName#0",
+     "source": "Naming",
+     "region": "Document",
+     "trigger": "view",
+     "event": "SetName",
+     "label": "SetName",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setDraft",
+       "text": "setDraft"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "setDraft"
+     ],
+     "reads": [],
+     "writes": [
+      "draft"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Naming#view:Save#0",
+     "source": "Naming",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Save",
+     "label": "Save",
+     "guard": "draftOk",
+     "guard_fns": [
+      "draftOk"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "aimAtDraft",
+       "text": "aimAtDraft"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "aimAtDraft",
+      "draftOk"
+     ],
+     "reads": [
+      "draft"
+     ],
+     "writes": [
+      "target"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Naming#view:Cancel#0",
+     "source": "Naming",
+     "region": "Document",
+     "trigger": "view",
+     "event": "Cancel",
+     "label": "Cancel",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "stay",
+       "text": "stay"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "stay"
+     ],
+     "reads": [],
+     "writes": [
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#entry:#0",
+     "source": "Saving",
+     "region": "Document",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "write",
+       "with": "writeReq",
+       "text": "▸ Files.write"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "writeReq"
+     ],
+     "reads": [
+      "target",
+      "text"
+     ],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#port:Files.written#0",
+     "source": "Saving",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.written",
+     "label": "Files.written",
+     "guard": "forTarget",
+     "guard_fns": [
+      "forTarget"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "markSaved",
+       "text": "markSaved"
+      }
+     ],
+     "target": "Proceed",
+     "history": false,
+     "functions": [
+      "forTarget",
+      "markSaved"
+     ],
+     "reads": [
+      "target"
+     ],
+     "writes": [
+      "error",
+      "name",
+      "saved"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#port:Files.writeFailed#0",
+     "source": "Saving",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.writeFailed",
+     "label": "Files.writeFailed",
+     "guard": "failedTarget",
+     "guard_fns": [
+      "failedTarget"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "failed",
+       "text": "failed"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "failed",
+      "failedTarget"
+     ],
+     "reads": [
+      "target"
+     ],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#timer:after 5 s#0",
+     "source": "Saving",
+     "region": "Document",
+     "trigger": "timer",
+     "event": "after 5 s",
+     "label": "after 5 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "timedOut",
+       "text": "timedOut"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "timedOut"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Proceed#always:#0",
+     "source": "Proceed",
+     "region": "Document",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "isThenNew",
+     "guard_fns": [
+      "isThenNew"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "newDoc",
+       "text": "newDoc"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "isThenNew",
+      "newDoc"
+     ],
+     "reads": [
+      "then"
+     ],
+     "writes": [
+      "error",
+      "name",
+      "redo",
+      "saved",
+      "text",
+      "then",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Proceed#always:#1",
+     "source": "Proceed",
+     "region": "Document",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "isThenOpen",
+     "guard_fns": [
+      "isThenOpen"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Loading",
+     "history": false,
+     "functions": [
+      "isThenOpen"
+     ],
+     "reads": [
+      "then"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Proceed#always:#2",
+     "source": "Proceed",
+     "region": "Document",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Editing",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Loading#entry:#0",
+     "source": "Loading",
+     "region": "Document",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "read",
+       "with": "readReq",
+       "text": "▸ Files.read"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "readReq"
+     ],
+     "reads": [
+      "pending"
+     ],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Loading#port:Files.loaded#0",
+     "source": "Loading",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.loaded",
+     "label": "Files.loaded",
+     "guard": "forPending",
+     "guard_fns": [
+      "forPending"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "load",
+       "text": "load"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "forPending",
+      "load"
+     ],
+     "reads": [
+      "pending"
+     ],
+     "writes": [
+      "error",
+      "name",
+      "pending",
+      "redo",
+      "saved",
+      "text",
+      "then",
+      "undo"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Loading#port:Files.readFailed#0",
+     "source": "Loading",
+     "region": "Document",
+     "trigger": "port",
+     "event": "Files.readFailed",
+     "label": "Files.readFailed",
+     "guard": "failedPending",
+     "guard_fns": [
+      "failedPending"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "failed",
+       "text": "failed"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "failed",
+      "failedPending"
+     ],
+     "reads": [
+      "pending"
+     ],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Loading#timer:after 5 s#0",
+     "source": "Loading",
+     "region": "Document",
+     "trigger": "timer",
+     "event": "after 5 s",
+     "label": "after 5 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "timedOut",
+       "text": "timedOut"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "timedOut"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "then"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FindClosed#view:OpenFind#0",
+     "source": "FindClosed",
+     "region": "Find",
+     "trigger": "view",
+     "event": "OpenFind",
+     "label": "OpenFind",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "FindOpen",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FindOpen#view:CloseFind#0",
+     "source": "FindOpen",
+     "region": "Find",
+     "trigger": "view",
+     "event": "CloseFind",
+     "label": "CloseFind",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "FindClosed",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FindOpen#view:SetQuery#0",
+     "source": "FindOpen",
+     "region": "Find",
+     "trigger": "view",
+     "event": "SetQuery",
+     "label": "SetQuery",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setQuery",
+       "text": "setQuery"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "setQuery"
+     ],
+     "reads": [],
+     "writes": [
+      "query"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FindOpen#view:SetReplacement#0",
+     "source": "FindOpen",
+     "region": "Find",
+     "trigger": "view",
+     "event": "SetReplacement",
+     "label": "SetReplacement",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setReplacement",
+       "text": "setReplacement"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "setReplacement"
+     ],
+     "reads": [],
+     "writes": [
+      "replacement"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "editingHasNoQuestion",
+     "text": "in Editing ⇒ thenIsStay"
+    },
+    {
+     "name": "askOnlyWhenDirty",
+     "text": "in Confirm ⇒ dirty"
+    },
+    {
+     "name": "savingHasTarget",
+     "text": "in Saving ⇒ hasTarget"
+    },
+    {
+     "name": "loadingHasFile",
+     "text": "in Loading ⇒ hasPending"
+    }
+   ],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

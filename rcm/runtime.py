@@ -736,15 +736,18 @@ class Comp:
 
 
 class Runtime:
-    def __init__(self, spec_path, clock=None):
-        self.d = ComponentDef(spec_path)
-        self.now = 0
-        # wall-clock time = wall_base + now, unless `wall_source` (a live host's clock) is set.
-        # Without a `clock` the wall clock starts at the Unix epoch, so it equals `t`, and traces omit it.
+    def _init_wall(self, clock=None):
+        """Wall-clock time = wall_base + now, unless `wall_source` (a live host's clock) is set. Without a
+        `clock` the wall clock starts at the Unix epoch, so it equals `t`, and traces omit it."""
         self.wall_base = parse_time(clock) if clock is not None else 0
         self.wall_set = clock is not None
         self.wall_source = None
         self.wall = self.wall_base
+
+    def __init__(self, spec_path, clock=None):
+        self.d = ComponentDef(spec_path)
+        self.now = 0
+        self._init_wall(clock)
         self.timers = []
         self.seq = 0
         self.trace = []

@@ -1,0 +1,110 @@
+# Turns a patch into a pull request. Generic: it knows nothing about what the patch is for.
+#
+# The calling workflow makes the patch (`git diff --binary` against base_sha) in a job of its own,
+# uploads it as an artifact of the same run, and calls this workflow with a job like:
+#
+#   make-pr:
+#     needs: [the job that uploaded the patch]
+#     permissions: {contents: write, pull-requests: write, actions: write}
+#     uses: ./.github/workflows/patch-pr.yml
+#     with: {artifact: …, base: …, base_sha: …, branch: …, title: …, body: …}
+#
+# This workflow applies the patch to base_sha, commits it as github-actions[bot], force-pushes it
+# to `branch`, and opens a pull request from `branch` into `base`, or leaves the open one, which
+# the push has updated. A pull request opened with the workflow token starts no workflows, so if
+# `run_workflow` is set, it then starts that workflow on `branch` (workflow_dispatch); its checks
+# appear on the pull request's commit.
+#
+# It runs no code from the repository, only git and the GitHub API, so the job that writes never
+# executes what a pull request changed. Opening pull requests needs the repository setting
+# Actions → General → "Allow GitHub Actions to create and approve pull requests".
+name: Patch to pull request
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the artifact, uploaded earlier in the calling run, that holds the patch
+        type: string
+        required: true
+      patch_file:
+        description: The patch's file name inside the artifact
+        type: string
+        default: changes.patch
+      base:
+        description: Branch the pull request goes into
+        type: string
+        required: true
+      base_sha:
+        description: Commit the patch was made against (the branch is created from it)
+        type: string
+        required: true
+      branch:
+        description: Branch to push the commit to; force-pushed, so use one only this workflow writes
+        type: string
+        required: true
+      title:
+        description: Pull request title, also the commit's subject
+        type: string
+        required: true
+      body:
+        description: Pull request description (Markdown), also the commit's body
+        type: string
+        required: true
+      run_workflow:
+        description: Workflow file to start on `branch` afterwards (e.g. tests.yml); empty for none
+        type: string
+        default: ""
+    outputs:
+      pr_url:
+        description: The pull request's URL
+        value: ${{ jobs.pr.outputs.pr_url }}
+
+jobs:
+  pr:
+    runs-on: ubuntu-24.04
+    outputs:
+      pr_url: ${{ steps.open.outputs.pr_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ inputs.base }}
+      BRANCH: ${{ inputs.branch }}
+      TITLE: ${{ inputs.title }}
+      BODY: ${{ inputs.body }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/patch
+      - name: Commit the patch and push it
+        env:
+          PATCH: ${{ runner.temp }}/patch/${{ inputs.patch_file }}
+        run: |
+          git apply --index "$PATCH"
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "$TITLE" -m "$BODY"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+      - name: Open the pull request, or keep the open one
+        id: open
+        run: |
+          owner=${GITHUB_REPOSITORY%%/*}
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$owner:$BRANCH&base=$BASE&state=open" --jq '.[0].html_url // empty')
+          if [ -n "$url" ]; then
+            echo "Updated the open pull request $url"
+          else
+            printf '%s\n\n---\nOpened by [this run](%s/%s/actions/runs/%s).\n' "$BODY" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/body.md"
+            url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base="$BASE" \
+                    -f title="$TITLE" -F body=@"$RUNNER_TEMP/body.md" --jq .html_url)
+            echo "Opened $url"
+          fi
+          echo "pr_url=$url" >> "$GITHUB_OUTPUT"
+      - name: Start ${{ inputs.run_workflow }} on the branch
+        if: inputs.run_workflow != ''
+        env:
+          WORKFLOW: ${{ inputs.run_workflow }}
+        run: gh workflow run "$WORKFLOW" --ref "$BRANCH"

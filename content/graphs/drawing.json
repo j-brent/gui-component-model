@@ -1,0 +1,1666 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/drawing/drawing.yaml",
+ "root": "Drawing",
+ "components": {
+  "Drawing": {
+   "name": "Drawing",
+   "file": "drawing.yaml",
+   "doc": "Draw rectangles and ellipses by dragging on the canvas; select a shape by clicking it and move it by dragging; recolour, delete, raise or lower the selected shape; undo and redo every change to the scene.\n",
+   "root": "Drawing",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "SelectTool",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "DrawTool",
+     "kind": "view",
+     "type": "Kind"
+    },
+    {
+     "name": "Press",
+     "kind": "view",
+     "type": "Point"
+    },
+    {
+     "name": "Move",
+     "kind": "view",
+     "type": "Point"
+    },
+    {
+     "name": "Release",
+     "kind": "view",
+     "type": "Point"
+    },
+    {
+     "name": "Paint",
+     "kind": "view",
+     "type": "Paint"
+    },
+    {
+     "name": "Delete",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Raise",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Lower",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Undo",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Redo",
+     "kind": "view",
+     "type": "Empty"
+    }
+   ],
+   "ports": [],
+   "data": [
+    {
+     "name": "shapes",
+     "init": []
+    },
+    {
+     "name": "selected",
+     "init": 0
+    },
+    {
+     "name": "next",
+     "init": 1
+    },
+    {
+     "name": "kind",
+     "init": "rect"
+    },
+    {
+     "name": "fill",
+     "init": "#f5c84c"
+    },
+    {
+     "name": "ax",
+     "init": 0
+    },
+    {
+     "name": "ay",
+     "init": 0
+    },
+    {
+     "name": "ox",
+     "init": 0
+    },
+    {
+     "name": "oy",
+     "init": 0
+    },
+    {
+     "name": "drafts",
+     "init": []
+    },
+    {
+     "name": "undo",
+     "init": []
+    },
+    {
+     "name": "redo",
+     "init": []
+    }
+   ],
+   "functions": [
+    {
+     "name": "onShape",
+     "kind": "guard",
+     "contract": "some shape contains the point: inside its box (rect) or its ellipse",
+     "cel": "d.shapes.exists(s, s.kind == \"ellipse\"\n  ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h\n    + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h\n  : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "shapes"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "pick",
+     "kind": "action",
+     "contract": "selected := the last shape containing the point; ax, ay := the point",
+     "cel": "{\"selected\": d.shapes.filter(s, s.kind == \"ellipse\"\n    ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h\n      + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h\n    : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)\n  [size(d.shapes.filter(s, s.kind == \"ellipse\"\n    ? (2 * ev.x - 2 * s.x - s.w) * (2 * ev.x - 2 * s.x - s.w) * s.h * s.h\n      + (2 * ev.y - 2 * s.y - s.h) * (2 * ev.y - 2 * s.y - s.h) * s.w * s.w <= s.w * s.w * s.h * s.h\n    : ev.x >= s.x && ev.x <= s.x + s.w && ev.y >= s.y && ev.y <= s.y + s.h)) - 1].id,\n \"ax\": ev.x, \"ay\": ev.y}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "shapes"
+     ],
+     "writes": [
+      "ax",
+      "ay",
+      "selected"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "grab",
+     "kind": "action",
+     "contract": "ox, oy := the position of the selected shape",
+     "cel": "{\"ox\": d.shapes.filter(s, s.id == d.selected)[0].x, \"oy\": d.shapes.filter(s, s.id == d.selected)[0].y}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "ox",
+      "oy"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "deselect",
+     "kind": "action",
+     "contract": "selected := 0",
+     "cel": "{\"selected\": 0}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "selected"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "farEnough",
+     "kind": "guard",
+     "contract": "the pointer is more than 3 px from where it went down (a drag, not a click)",
+     "cel": "(ev.x - d.ax) * (ev.x - d.ax) + (ev.y - d.ay) * (ev.y - d.ay) > 9",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "ax",
+      "ay"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dragTo",
+     "kind": "action",
+     "contract": "the selected shape's position := ox, oy + (the point - the anchor)",
+     "cel": "{\"shapes\": d.shapes.map(s, s.id == d.selected\n  ? Shape{id: s.id, kind: s.kind, x: d.ox + ev.x - d.ax, y: d.oy + ev.y - d.ay, w: s.w, h: s.h, fill: s.fill}\n  : s)}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "ax",
+      "ay",
+      "ox",
+      "oy",
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "startDraft",
+     "kind": "action",
+     "contract": "ax, ay := the point; drafts := [a shape of the tool's kind and size 0 there]",
+     "cel": "{\"ax\": ev.x, \"ay\": ev.y,\n \"drafts\": [Shape{id: d.next, kind: d.kind, x: ev.x, y: ev.y, w: 0, h: 0, fill: d.fill}]}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "fill",
+      "kind",
+      "next"
+     ],
+     "writes": [
+      "ax",
+      "ay",
+      "drafts"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "sizeDraft",
+     "kind": "action",
+     "contract": "drafts := [the shape whose box has the anchor and the point as opposite corners]",
+     "cel": "{\"drafts\": [Shape{id: d.next, kind: d.kind,\n  x: ev.x < d.ax ? ev.x : d.ax, y: ev.y < d.ay ? ev.y : d.ay,\n  w: ev.x < d.ax ? d.ax - ev.x : ev.x - d.ax, h: ev.y < d.ay ? d.ay - ev.y : ev.y - d.ay,\n  fill: d.fill}]}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "ax",
+      "ay",
+      "fill",
+      "kind",
+      "next"
+     ],
+     "writes": [
+      "drafts"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "bigEnough",
+     "kind": "guard",
+     "contract": "the box from the anchor to the point is at least 4 px wide and high",
+     "cel": "(ev.x - d.ax >= 4 || d.ax - ev.x >= 4) && (ev.y - d.ay >= 4 || d.ay - ev.y >= 4)",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Point"
+     },
+     "out": null,
+     "reads": [
+      "ax",
+      "ay"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "addDraft",
+     "kind": "action",
+     "contract": "shapes += drafts (on top); selected := its id; next += 1; drafts := []",
+     "cel": "{\"shapes\": d.shapes + d.drafts, \"selected\": d.next, \"next\": d.next + 1, \"drafts\": []}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "drafts",
+      "next",
+      "shapes"
+     ],
+     "writes": [
+      "drafts",
+      "next",
+      "selected",
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dropDraft",
+     "kind": "action",
+     "contract": "drafts := []",
+     "cel": "{\"drafts\": []}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "drafts"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setKind",
+     "kind": "action",
+     "contract": "kind := ev.kind",
+     "cel": "{\"kind\": ev.kind}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Kind"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "kind"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setFill",
+     "kind": "action",
+     "contract": "fill := ev.fill",
+     "cel": "{\"fill\": ev.fill}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Paint"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "fill"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "recolour",
+     "kind": "action",
+     "contract": "the selected shape's fill := ev.fill",
+     "cel": "{\"shapes\": d.shapes.map(s, s.id == d.selected\n  ? Shape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h, fill: ev.fill} : s)}",
+     "native": false,
+     "in": {
+      "d": "DrawingData",
+      "ev": "Paint"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasSelection",
+     "kind": "guard",
+     "contract": "selected != 0",
+     "cel": "d.selected != 0",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "pointerUp",
+     "kind": "guard",
+     "contract": "no pointer gesture is going on (not Pressed, Moving or Sizing)",
+     "cel": "!state.Pressed && !state.Moving && !state.Sizing",
+     "native": false,
+     "in": {
+      "state": "active"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": true
+    },
+    {
+     "name": "remove",
+     "kind": "action",
+     "contract": "shapes := shapes without the selected one; selected := 0",
+     "cel": "{\"shapes\": d.shapes.filter(s, s.id != d.selected), \"selected\": 0}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "selected",
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "toFront",
+     "kind": "action",
+     "contract": "the selected shape moves to the end of the list (on top)",
+     "cel": "{\"shapes\": d.shapes.filter(s, s.id != d.selected) + d.shapes.filter(s, s.id == d.selected)}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "toBack",
+     "kind": "action",
+     "contract": "the selected shape moves to the start of the list (at the bottom)",
+     "cel": "{\"shapes\": d.shapes.filter(s, s.id == d.selected) + d.shapes.filter(s, s.id != d.selected)}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canUndo",
+     "kind": "guard",
+     "contract": "undo is not empty",
+     "cel": "size(d.undo) > 0",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "undo"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canRedo",
+     "kind": "guard",
+     "contract": "redo is not empty",
+     "cel": "size(d.redo) > 0",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "redo"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "remember",
+     "kind": "action",
+     "contract": "push shapes onto undo; redo := [] (a new change forgets what was undone)",
+     "cel": "{\"undo\": d.undo + [Snapshot{n: size(d.undo) + 1, shapes: d.shapes}], \"redo\": []}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "undoOne",
+     "kind": "action",
+     "contract": "push shapes onto redo; shapes := the top of undo, popped",
+     "cel": "{\"shapes\": d.undo[size(d.undo) - 1].shapes,\n \"undo\": d.undo.filter(u, u.n < size(d.undo)),\n \"redo\": d.redo + [Snapshot{n: size(d.redo) + 1, shapes: d.shapes}]}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "redoOne",
+     "kind": "action",
+     "contract": "push shapes onto undo; shapes := the top of redo, popped",
+     "cel": "{\"shapes\": d.redo[size(d.redo) - 1].shapes,\n \"redo\": d.redo.filter(r, r.n < size(d.redo)),\n \"undo\": d.undo + [Snapshot{n: size(d.undo) + 1, shapes: d.shapes}]}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "keepSelection",
+     "kind": "action",
+     "contract": "selected := 0 if the selected shape is no longer in the scene",
+     "cel": "{\"selected\": d.shapes.exists(s, s.id == d.selected) ? d.selected : 0}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "selected"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "scene",
+     "kind": "payload",
+     "contract": "shapes then drafts, each with mark selected / draft / \"\"; count := size(shapes)",
+     "cel": "{\"shapes\": d.shapes.map(s, SceneShape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h,\n                                       fill: s.fill, mark: s.id == d.selected ? \"selected\" : \"\"})\n         + d.drafts.map(s, SceneShape{id: s.id, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h,\n                                       fill: s.fill, mark: \"draft\"}),\n \"count\": size(d.shapes)}",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": "Scene",
+     "reads": [
+      "drafts",
+      "selected",
+      "shapes"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "selectionExists",
+     "kind": "guard",
+     "contract": "selected is 0 or the id of a shape in the scene",
+     "cel": "d.selected == 0 || d.shapes.exists(s, s.id == d.selected)",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasDraft",
+     "kind": "guard",
+     "contract": "drafts has one item",
+     "cel": "size(d.drafts) == 1",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "drafts"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "noDraft",
+     "kind": "guard",
+     "contract": "drafts is empty",
+     "cel": "size(d.drafts) == 0",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "drafts"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "undoNumbered",
+     "kind": "guard",
+     "contract": "the n of every stack entry is its place in the stack, 1 at the bottom",
+     "cel": "d.undo.all(u, d.undo[u.n - 1].n == u.n) && d.redo.all(r, d.redo[r.n - 1].n == r.n)",
+     "native": false,
+     "in": {
+      "d": "DrawingData"
+     },
+     "out": null,
+     "reads": [
+      "redo",
+      "undo"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {
+    "scene": "scene"
+   },
+   "states": [
+    {
+     "name": "Drawing",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Select",
+     "history": null,
+     "children": [
+      "Select",
+      "Draw"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Select",
+     "kind": "xor",
+     "parent": "Drawing",
+     "depth": 1,
+     "initial": "Idle",
+     "history": null,
+     "children": [
+      "Idle",
+      "Pressed",
+      "Moving"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Idle",
+     "kind": "atomic",
+     "parent": "Select",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Pressed",
+     "kind": "atomic",
+     "parent": "Select",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Moving",
+     "kind": "atomic",
+     "parent": "Select",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Draw",
+     "kind": "xor",
+     "parent": "Drawing",
+     "depth": 1,
+     "initial": "Ready",
+     "history": null,
+     "children": [
+      "Ready",
+      "Sizing"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Ready",
+     "kind": "atomic",
+     "parent": "Draw",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    },
+    {
+     "name": "Sizing",
+     "kind": "atomic",
+     "parent": "Draw",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Drawing",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Drawing#view:Paint#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Paint",
+     "label": "Paint",
+     "guard": "(pointerUp ∧ hasSelection)",
+     "guard_fns": [
+      "hasSelection",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setFill",
+       "text": "setFill"
+      },
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "recolour",
+       "text": "recolour"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "hasSelection",
+      "pointerUp",
+      "recolour",
+      "remember",
+      "setFill"
+     ],
+     "reads": [
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "fill",
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Paint#1",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Paint",
+     "label": "Paint",
+     "guard": "pointerUp",
+     "guard_fns": [
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setFill",
+       "text": "setFill"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "pointerUp",
+      "setFill"
+     ],
+     "reads": [],
+     "writes": [
+      "fill"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Delete#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Delete",
+     "label": "Delete",
+     "guard": "(pointerUp ∧ hasSelection)",
+     "guard_fns": [
+      "hasSelection",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "remove",
+       "text": "remove"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "hasSelection",
+      "pointerUp",
+      "remember",
+      "remove"
+     ],
+     "reads": [
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Raise#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Raise",
+     "label": "Raise",
+     "guard": "(pointerUp ∧ hasSelection)",
+     "guard_fns": [
+      "hasSelection",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "toFront",
+       "text": "toFront"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "hasSelection",
+      "pointerUp",
+      "remember",
+      "toFront"
+     ],
+     "reads": [
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Lower#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Lower",
+     "label": "Lower",
+     "guard": "(pointerUp ∧ hasSelection)",
+     "guard_fns": [
+      "hasSelection",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "toBack",
+       "text": "toBack"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "hasSelection",
+      "pointerUp",
+      "remember",
+      "toBack"
+     ],
+     "reads": [
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Undo#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Undo",
+     "label": "Undo",
+     "guard": "(pointerUp ∧ canUndo)",
+     "guard_fns": [
+      "canUndo",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "undoOne",
+       "text": "undoOne"
+      },
+      {
+       "kind": "call",
+       "fn": "keepSelection",
+       "text": "keepSelection"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "canUndo",
+      "keepSelection",
+      "pointerUp",
+      "undoOne"
+     ],
+     "reads": [
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:Redo#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Redo",
+     "label": "Redo",
+     "guard": "(pointerUp ∧ canRedo)",
+     "guard_fns": [
+      "canRedo",
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "redoOne",
+       "text": "redoOne"
+      },
+      {
+       "kind": "call",
+       "fn": "keepSelection",
+       "text": "keepSelection"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "canRedo",
+      "keepSelection",
+      "pointerUp",
+      "redoOne"
+     ],
+     "reads": [
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Drawing#view:DrawTool#0",
+     "source": "Drawing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "DrawTool",
+     "label": "DrawTool",
+     "guard": "pointerUp",
+     "guard_fns": [
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setKind",
+       "text": "setKind"
+      }
+     ],
+     "target": "Draw",
+     "history": false,
+     "functions": [
+      "pointerUp",
+      "setKind"
+     ],
+     "reads": [],
+     "writes": [
+      "kind"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Idle#view:Press#0",
+     "source": "Idle",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Press",
+     "label": "Press",
+     "guard": "onShape",
+     "guard_fns": [
+      "onShape"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "pick",
+       "text": "pick"
+      },
+      {
+       "kind": "call",
+       "fn": "grab",
+       "text": "grab"
+      }
+     ],
+     "target": "Pressed",
+     "history": false,
+     "functions": [
+      "grab",
+      "onShape",
+      "pick"
+     ],
+     "reads": [
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "ax",
+      "ay",
+      "ox",
+      "oy",
+      "selected"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Idle#view:Press#1",
+     "source": "Idle",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Press",
+     "label": "Press",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "deselect",
+       "text": "deselect"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "deselect"
+     ],
+     "reads": [],
+     "writes": [
+      "selected"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Pressed#view:Move#0",
+     "source": "Pressed",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Move",
+     "label": "Move",
+     "guard": "farEnough",
+     "guard_fns": [
+      "farEnough"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "dragTo",
+       "text": "dragTo"
+      }
+     ],
+     "target": "Moving",
+     "history": false,
+     "functions": [
+      "dragTo",
+      "farEnough",
+      "remember"
+     ],
+     "reads": [
+      "ax",
+      "ay",
+      "ox",
+      "oy",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "redo",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Pressed#view:Release#0",
+     "source": "Pressed",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Release",
+     "label": "Release",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Idle",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Moving#view:Move#0",
+     "source": "Moving",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Move",
+     "label": "Move",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dragTo",
+       "text": "dragTo"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "dragTo"
+     ],
+     "reads": [
+      "ax",
+      "ay",
+      "ox",
+      "oy",
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Moving#view:Release#0",
+     "source": "Moving",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Release",
+     "label": "Release",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dragTo",
+       "text": "dragTo"
+      }
+     ],
+     "target": "Idle",
+     "history": false,
+     "functions": [
+      "dragTo"
+     ],
+     "reads": [
+      "ax",
+      "ay",
+      "ox",
+      "oy",
+      "selected",
+      "shapes"
+     ],
+     "writes": [
+      "shapes"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Draw#view:SelectTool#0",
+     "source": "Draw",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "SelectTool",
+     "label": "SelectTool",
+     "guard": "pointerUp",
+     "guard_fns": [
+      "pointerUp"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Select",
+     "history": false,
+     "functions": [
+      "pointerUp"
+     ],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ready#view:Press#0",
+     "source": "Ready",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Press",
+     "label": "Press",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "startDraft",
+       "text": "startDraft"
+      }
+     ],
+     "target": "Sizing",
+     "history": false,
+     "functions": [
+      "startDraft"
+     ],
+     "reads": [
+      "fill",
+      "kind",
+      "next"
+     ],
+     "writes": [
+      "ax",
+      "ay",
+      "drafts"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Sizing#view:Move#0",
+     "source": "Sizing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Move",
+     "label": "Move",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "sizeDraft",
+       "text": "sizeDraft"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "sizeDraft"
+     ],
+     "reads": [
+      "ax",
+      "ay",
+      "fill",
+      "kind",
+      "next"
+     ],
+     "writes": [
+      "drafts"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Sizing#view:Release#0",
+     "source": "Sizing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Release",
+     "label": "Release",
+     "guard": "bigEnough",
+     "guard_fns": [
+      "bigEnough"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "sizeDraft",
+       "text": "sizeDraft"
+      },
+      {
+       "kind": "call",
+       "fn": "remember",
+       "text": "remember"
+      },
+      {
+       "kind": "call",
+       "fn": "addDraft",
+       "text": "addDraft"
+      }
+     ],
+     "target": "Ready",
+     "history": false,
+     "functions": [
+      "addDraft",
+      "bigEnough",
+      "remember",
+      "sizeDraft"
+     ],
+     "reads": [
+      "ax",
+      "ay",
+      "drafts",
+      "fill",
+      "kind",
+      "next",
+      "shapes",
+      "undo"
+     ],
+     "writes": [
+      "drafts",
+      "next",
+      "redo",
+      "selected",
+      "shapes",
+      "undo"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Sizing#view:Release#1",
+     "source": "Sizing",
+     "region": "Drawing",
+     "trigger": "view",
+     "event": "Release",
+     "label": "Release",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dropDraft",
+       "text": "dropDraft"
+      }
+     ],
+     "target": "Ready",
+     "history": false,
+     "functions": [
+      "dropDraft"
+     ],
+     "reads": [],
+     "writes": [
+      "drafts"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "selectionExists",
+     "text": "selectionExists"
+    },
+    {
+     "name": "draftOnlyWhileSizing",
+     "text": "(in Sizing ⇒ hasDraft ∧ not in Sizing ⇒ noDraft)"
+    },
+    {
+     "name": "movingHasSelection",
+     "text": "in Moving ⇒ hasSelection"
+    },
+    {
+     "name": "pressedHasSelection",
+     "text": "in Pressed ⇒ hasSelection"
+    },
+    {
+     "name": "stacksNumbered",
+     "text": "undoNumbered"
+    }
+   ],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

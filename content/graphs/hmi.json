@@ -1,0 +1,2544 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/hmi/hmi.yaml",
+ "root": "Machine",
+ "components": {
+  "Machine": {
+   "name": "Machine",
+   "file": "hmi.yaml",
+   "doc": "Kiosk session flow running in parallel with the device link, the safety monitor and connectivity.",
+   "root": "Machine",
+   "parallel": true,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Touch",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "SignIn",
+     "kind": "view",
+     "type": "SignIn"
+    },
+    {
+     "name": "Choose",
+     "kind": "view",
+     "type": "Choose"
+    },
+    {
+     "name": "Start",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Done",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.connected",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.disconnected",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.moving",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.stopped",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.fault",
+     "kind": "port",
+     "port": "Device",
+     "type": "Fault"
+    },
+    {
+     "name": "Device.cleared",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.estop",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.estopReleased",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Backend.loggedIn",
+     "kind": "port",
+     "port": "Backend",
+     "type": "LoggedIn"
+    },
+    {
+     "name": "Backend.loginFailed",
+     "kind": "port",
+     "port": "Backend",
+     "type": "Empty"
+    },
+    {
+     "name": "Net.online",
+     "kind": "port",
+     "port": "Net",
+     "type": "Empty"
+    },
+    {
+     "name": "Net.offline",
+     "kind": "port",
+     "port": "Net",
+     "type": "Empty"
+    },
+    {
+     "name": "safety.linkLost",
+     "kind": "internal"
+    },
+    {
+     "name": "safety.fault",
+     "kind": "internal"
+    },
+    {
+     "name": "safety.stopped",
+     "kind": "internal"
+    },
+    {
+     "name": "Workout.finished",
+     "kind": "child",
+     "state": "Workout",
+     "component": "Workout",
+     "output": "finished"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Device",
+     "commands": [
+      {
+       "name": "connect",
+       "type": "Empty"
+      },
+      {
+       "name": "setLoad",
+       "type": "SetLoad"
+      },
+      {
+       "name": "release",
+       "type": "Empty"
+      }
+     ],
+     "events": [
+      {
+       "name": "connected",
+       "type": "Empty"
+      },
+      {
+       "name": "disconnected",
+       "type": "Empty"
+      },
+      {
+       "name": "moving",
+       "type": "Empty"
+      },
+      {
+       "name": "stopped",
+       "type": "Empty"
+      },
+      {
+       "name": "fault",
+       "type": "Fault"
+      },
+      {
+       "name": "cleared",
+       "type": "Empty"
+      },
+      {
+       "name": "estop",
+       "type": "Empty"
+      },
+      {
+       "name": "estopReleased",
+       "type": "Empty"
+      }
+     ]
+    },
+    {
+     "name": "Backend",
+     "commands": [
+      {
+       "name": "login",
+       "type": "SignIn"
+      },
+      {
+       "name": "upload",
+       "type": "Upload"
+      }
+     ],
+     "events": [
+      {
+       "name": "loggedIn",
+       "type": "LoggedIn"
+      },
+      {
+       "name": "loginFailed",
+       "type": "Empty"
+      }
+     ]
+    },
+    {
+     "name": "Net",
+     "commands": [],
+     "events": [
+      {
+       "name": "online",
+       "type": "Empty"
+      },
+      {
+       "name": "offline",
+       "type": "Empty"
+      }
+     ]
+    },
+    {
+     "name": "Storage",
+     "commands": [
+      {
+       "name": "persist",
+       "type": "Persist"
+      }
+     ],
+     "events": []
+    }
+   ],
+   "data": [
+    {
+     "name": "user",
+     "init": null
+    },
+    {
+     "name": "program",
+     "init": null
+    },
+    {
+     "name": "results",
+     "init": []
+    },
+    {
+     "name": "outbox",
+     "init": []
+    }
+   ],
+   "functions": [
+    {
+     "name": "loginReq",
+     "kind": "payload",
+     "contract": "-> {token: ev.token}",
+     "cel": "{\"token\": ev.token}",
+     "native": false,
+     "in": {
+      "ev": "SignIn"
+     },
+     "out": "SignIn",
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setUser",
+     "kind": "action",
+     "contract": "user := ev.user",
+     "cel": "{\"user\": ev.user}",
+     "native": false,
+     "in": {
+      "ev": "LoggedIn"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "user"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setProgram",
+     "kind": "action",
+     "contract": "program := ev.program",
+     "cel": "{\"program\": ev.program}",
+     "native": false,
+     "in": {
+      "ev": "Choose"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "program"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "loadCmd",
+     "kind": "payload",
+     "contract": "-> {kg: program.kg}",
+     "cel": "{\"kg\": d.program.kg}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": "SetLoad",
+     "reads": [
+      "program"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "workoutProps",
+     "kind": "payload",
+     "contract": "-> {program, safe: the Safety region is Normal}",
+     "cel": "{\"program\": d.program, \"safe\": state.Normal}",
+     "native": false,
+     "in": {
+      "d": "MachineData",
+      "state": "active"
+     },
+     "out": "WorkoutProps",
+     "reads": [
+      "program"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": true
+    },
+    {
+     "name": "storeResults",
+     "kind": "action",
+     "contract": "results := ev.log",
+     "cel": "{\"results\": ev.log}",
+     "native": false,
+     "in": {
+      "ev": "Finished"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "results"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "uploadReq",
+     "kind": "payload",
+     "contract": "-> {results}",
+     "cel": "{\"results\": d.results}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": "Upload",
+     "reads": [
+      "results"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "queueResults",
+     "kind": "action",
+     "contract": "outbox += Batch{sets: results}",
+     "cel": "{\"outbox\": d.outbox + [Batch{sets: d.results}]}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": null,
+     "reads": [
+      "outbox",
+      "results"
+     ],
+     "writes": [
+      "outbox"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "outboxReq",
+     "kind": "payload",
+     "contract": "-> {outbox}",
+     "cel": "{\"outbox\": d.outbox}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": "Persist",
+     "reads": [
+      "outbox"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "clearSession",
+     "kind": "action",
+     "contract": "user, program, results := null, null, []",
+     "cel": "{\"user\": null, \"program\": null, \"results\": []}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "program",
+      "results",
+      "user"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasOutbox",
+     "kind": "guard",
+     "contract": "outbox is not empty",
+     "cel": "size(d.outbox) > 0",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": null,
+     "reads": [
+      "outbox"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "outboxUpload",
+     "kind": "payload",
+     "contract": "-> {results: the sets of every batch in the outbox, in order}",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": "Upload",
+     "reads": [
+      "outbox"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "clearOutbox",
+     "kind": "action",
+     "contract": "outbox := []",
+     "cel": "{\"outbox\": []}",
+     "native": false,
+     "in": {
+      "d": "MachineData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "outbox"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {},
+   "states": [
+    {
+     "name": "Machine",
+     "kind": "and",
+     "parent": null,
+     "depth": 0,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Session",
+      "DeviceLink",
+      "Safety",
+      "Link"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Machine",
+     "timers": []
+    },
+    {
+     "name": "Session",
+     "kind": "xor",
+     "parent": "Machine",
+     "depth": 1,
+     "initial": "Standby",
+     "history": null,
+     "children": [
+      "Standby",
+      "Login",
+      "Setup",
+      "Workout",
+      "Summary"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Standby",
+     "kind": "atomic",
+     "parent": "Session",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Login",
+     "kind": "xor",
+     "parent": "Session",
+     "depth": 2,
+     "initial": "Prompt",
+     "history": null,
+     "children": [
+      "Prompt",
+      "Checking"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": [
+      60000
+     ]
+    },
+    {
+     "name": "Prompt",
+     "kind": "atomic",
+     "parent": "Login",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Checking",
+     "kind": "atomic",
+     "parent": "Login",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Setup",
+     "kind": "xor",
+     "parent": "Session",
+     "depth": 2,
+     "initial": "Choosing",
+     "history": null,
+     "children": [
+      "Choosing",
+      "ReadyToStart"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": [
+      60000
+     ]
+    },
+    {
+     "name": "Choosing",
+     "kind": "atomic",
+     "parent": "Setup",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "ReadyToStart",
+     "kind": "atomic",
+     "parent": "Setup",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Workout",
+     "kind": "atomic",
+     "parent": "Session",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": "Workout",
+     "props": "workoutProps",
+     "replicate": null,
+     "region": "Session",
+     "timers": []
+    },
+    {
+     "name": "Summary",
+     "kind": "atomic",
+     "parent": "Session",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Session",
+     "timers": [
+      120000
+     ]
+    },
+    {
+     "name": "DeviceLink",
+     "kind": "xor",
+     "parent": "Machine",
+     "depth": 1,
+     "initial": "Disconnected",
+     "history": null,
+     "children": [
+      "Disconnected",
+      "Connected",
+      "Fault"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Disconnected",
+     "kind": "atomic",
+     "parent": "DeviceLink",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Connected",
+     "kind": "xor",
+     "parent": "DeviceLink",
+     "depth": 2,
+     "initial": "Ready",
+     "history": null,
+     "children": [
+      "Ready",
+      "Moving"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Ready",
+     "kind": "atomic",
+     "parent": "Connected",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Moving",
+     "kind": "atomic",
+     "parent": "Connected",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Fault",
+     "kind": "atomic",
+     "parent": "DeviceLink",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "DeviceLink",
+     "timers": []
+    },
+    {
+     "name": "Safety",
+     "kind": "xor",
+     "parent": "Machine",
+     "depth": 1,
+     "initial": "Normal",
+     "history": null,
+     "children": [
+      "Normal",
+      "Stopped"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "Normal",
+     "kind": "atomic",
+     "parent": "Safety",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "Stopped",
+     "kind": "xor",
+     "parent": "Safety",
+     "depth": 2,
+     "initial": "EStop",
+     "history": null,
+     "children": [
+      "EStop",
+      "LinkLost",
+      "FaultStop"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "EStop",
+     "kind": "atomic",
+     "parent": "Stopped",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "LinkLost",
+     "kind": "atomic",
+     "parent": "Stopped",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "FaultStop",
+     "kind": "atomic",
+     "parent": "Stopped",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Safety",
+     "timers": []
+    },
+    {
+     "name": "Link",
+     "kind": "xor",
+     "parent": "Machine",
+     "depth": 1,
+     "initial": "Online",
+     "history": null,
+     "children": [
+      "Online",
+      "Offline"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Link",
+     "timers": []
+    },
+    {
+     "name": "Online",
+     "kind": "atomic",
+     "parent": "Link",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Link",
+     "timers": []
+    },
+    {
+     "name": "Offline",
+     "kind": "atomic",
+     "parent": "Link",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Link",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Standby#view:Touch#0",
+     "source": "Standby",
+     "region": "Session",
+     "trigger": "view",
+     "event": "Touch",
+     "label": "Touch",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Login",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Login#timer:after 60 s#0",
+     "source": "Login",
+     "region": "Session",
+     "trigger": "timer",
+     "event": "after 60 s",
+     "label": "after 60 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Standby",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Prompt#view:SignIn#0",
+     "source": "Prompt",
+     "region": "Session",
+     "trigger": "view",
+     "event": "SignIn",
+     "label": "SignIn",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Backend",
+       "cmd": "login",
+       "with": "loginReq",
+       "text": "▸ Backend.login"
+      }
+     ],
+     "target": "Checking",
+     "history": false,
+     "functions": [
+      "loginReq"
+     ],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Backend"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Checking#port:Backend.loggedIn#0",
+     "source": "Checking",
+     "region": "Session",
+     "trigger": "port",
+     "event": "Backend.loggedIn",
+     "label": "Backend.loggedIn",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setUser",
+       "text": "setUser"
+      }
+     ],
+     "target": "Setup",
+     "history": false,
+     "functions": [
+      "setUser"
+     ],
+     "reads": [],
+     "writes": [
+      "user"
+     ],
+     "ports": [
+      "Backend"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Checking#port:Backend.loginFailed#0",
+     "source": "Checking",
+     "region": "Session",
+     "trigger": "port",
+     "event": "Backend.loginFailed",
+     "label": "Backend.loginFailed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Prompt",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Backend"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Setup#timer:after 60 s#0",
+     "source": "Setup",
+     "region": "Session",
+     "trigger": "timer",
+     "event": "after 60 s",
+     "label": "after 60 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "clearSession",
+       "text": "clearSession"
+      }
+     ],
+     "target": "Standby",
+     "history": false,
+     "functions": [
+      "clearSession"
+     ],
+     "reads": [],
+     "writes": [
+      "program",
+      "results",
+      "user"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Choosing#view:Choose#0",
+     "source": "Choosing",
+     "region": "Session",
+     "trigger": "view",
+     "event": "Choose",
+     "label": "Choose",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setProgram",
+       "text": "setProgram"
+      },
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "setLoad",
+       "with": "loadCmd",
+       "text": "▸ Device.setLoad"
+      }
+     ],
+     "target": "ReadyToStart",
+     "history": false,
+     "functions": [
+      "loadCmd",
+      "setProgram"
+     ],
+     "reads": [
+      "program"
+     ],
+     "writes": [
+      "program"
+     ],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ReadyToStart#view:Start#0",
+     "source": "ReadyToStart",
+     "region": "Session",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": "(in Ready ∧ in Normal)",
+     "guard_fns": [],
+     "guard_states": [
+      "Normal",
+      "Ready"
+     ],
+     "actions": [],
+     "target": "Workout",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Workout#child:Workout.finished#0",
+     "source": "Workout",
+     "region": "Session",
+     "trigger": "child",
+     "event": "Workout.finished",
+     "label": "Workout.finished",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "storeResults",
+       "text": "storeResults"
+      }
+     ],
+     "target": "Summary",
+     "history": false,
+     "functions": [
+      "storeResults"
+     ],
+     "reads": [],
+     "writes": [
+      "results"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Workout#internal:safety.stopped#0",
+     "source": "Workout",
+     "region": "Session",
+     "trigger": "internal",
+     "event": "safety.stopped",
+     "label": "safety.stopped",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "tell",
+       "state": "Workout",
+       "event": "Pause",
+       "key": null,
+       "with": null,
+       "text": "tell Workout Pause"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": [
+      "Workout"
+     ]
+    },
+    {
+     "id": "Summary#view:Done#0",
+     "source": "Summary",
+     "region": "Session",
+     "trigger": "view",
+     "event": "Done",
+     "label": "Done",
+     "guard": "in Online",
+     "guard_fns": [],
+     "guard_states": [
+      "Online"
+     ],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Backend",
+       "cmd": "upload",
+       "with": "uploadReq",
+       "text": "▸ Backend.upload"
+      },
+      {
+       "kind": "call",
+       "fn": "clearSession",
+       "text": "clearSession"
+      }
+     ],
+     "target": "Standby",
+     "history": false,
+     "functions": [
+      "clearSession",
+      "uploadReq"
+     ],
+     "reads": [
+      "results"
+     ],
+     "writes": [
+      "program",
+      "results",
+      "user"
+     ],
+     "ports": [
+      "Backend"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Summary#view:Done#1",
+     "source": "Summary",
+     "region": "Session",
+     "trigger": "view",
+     "event": "Done",
+     "label": "Done",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "queueResults",
+       "text": "queueResults"
+      },
+      {
+       "kind": "emit",
+       "port": "Storage",
+       "cmd": "persist",
+       "with": "outboxReq",
+       "text": "▸ Storage.persist"
+      },
+      {
+       "kind": "call",
+       "fn": "clearSession",
+       "text": "clearSession"
+      }
+     ],
+     "target": "Standby",
+     "history": false,
+     "functions": [
+      "clearSession",
+      "outboxReq",
+      "queueResults"
+     ],
+     "reads": [
+      "outbox",
+      "results"
+     ],
+     "writes": [
+      "outbox",
+      "program",
+      "results",
+      "user"
+     ],
+     "ports": [
+      "Storage"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Summary#timer:after 120 s#0",
+     "source": "Summary",
+     "region": "Session",
+     "trigger": "timer",
+     "event": "after 120 s",
+     "label": "after 120 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "Done",
+       "text": "raise Done"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "Done"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Disconnected#entry:#0",
+     "source": "Disconnected",
+     "region": "DeviceLink",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "connect",
+       "with": null,
+       "text": "▸ Device.connect"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Disconnected#port:Device.connected#0",
+     "source": "Disconnected",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.connected",
+     "label": "Device.connected",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Connected",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Connected#port:Device.disconnected#0",
+     "source": "Connected",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.disconnected",
+     "label": "Device.disconnected",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "safety.linkLost",
+       "text": "raise safety.linkLost"
+      }
+     ],
+     "target": "Disconnected",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [
+      "safety.linkLost"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Connected#port:Device.fault#0",
+     "source": "Connected",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.fault",
+     "label": "Device.fault",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Fault",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ready#port:Device.moving#0",
+     "source": "Ready",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.moving",
+     "label": "Device.moving",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Moving",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Moving#port:Device.stopped#0",
+     "source": "Moving",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.stopped",
+     "label": "Device.stopped",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Ready",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Fault#entry:#0",
+     "source": "Fault",
+     "region": "DeviceLink",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "safety.fault",
+       "text": "raise safety.fault"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "safety.fault"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Fault#port:Device.cleared#0",
+     "source": "Fault",
+     "region": "DeviceLink",
+     "trigger": "port",
+     "event": "Device.cleared",
+     "label": "Device.cleared",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Connected",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Normal#port:Device.estop#0",
+     "source": "Normal",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estop",
+     "label": "Device.estop",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "EStop",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Normal#internal:safety.linkLost#0",
+     "source": "Normal",
+     "region": "Safety",
+     "trigger": "internal",
+     "event": "safety.linkLost",
+     "label": "safety.linkLost",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "LinkLost",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Normal#internal:safety.fault#0",
+     "source": "Normal",
+     "region": "Safety",
+     "trigger": "internal",
+     "event": "safety.fault",
+     "label": "safety.fault",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "FaultStop",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Stopped#entry:#0",
+     "source": "Stopped",
+     "region": "Safety",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "release",
+       "with": null,
+       "text": "▸ Device.release"
+      },
+      {
+       "kind": "raise",
+       "event": "safety.stopped",
+       "text": "raise safety.stopped"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [
+      "safety.stopped"
+     ],
+     "tells": []
+    },
+    {
+     "id": "EStop#port:Device.estopReleased#0",
+     "source": "EStop",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estopReleased",
+     "label": "Device.estopReleased",
+     "guard": "in Fault",
+     "guard_fns": [],
+     "guard_states": [
+      "Fault"
+     ],
+     "actions": [],
+     "target": "FaultStop",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "EStop#port:Device.estopReleased#1",
+     "source": "EStop",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estopReleased",
+     "label": "Device.estopReleased",
+     "guard": "in Disconnected",
+     "guard_fns": [],
+     "guard_states": [
+      "Disconnected"
+     ],
+     "actions": [],
+     "target": "LinkLost",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "EStop#port:Device.estopReleased#2",
+     "source": "EStop",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estopReleased",
+     "label": "Device.estopReleased",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Normal",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LinkLost#port:Device.connected#0",
+     "source": "LinkLost",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.connected",
+     "label": "Device.connected",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Normal",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LinkLost#port:Device.estop#0",
+     "source": "LinkLost",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estop",
+     "label": "Device.estop",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "EStop",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FaultStop#port:Device.cleared#0",
+     "source": "FaultStop",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.cleared",
+     "label": "Device.cleared",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Normal",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "FaultStop#port:Device.estop#0",
+     "source": "FaultStop",
+     "region": "Safety",
+     "trigger": "port",
+     "event": "Device.estop",
+     "label": "Device.estop",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "EStop",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Online#port:Net.offline#0",
+     "source": "Online",
+     "region": "Link",
+     "trigger": "port",
+     "event": "Net.offline",
+     "label": "Net.offline",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Offline",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Net"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Offline#port:Net.online#0",
+     "source": "Offline",
+     "region": "Link",
+     "trigger": "port",
+     "event": "Net.online",
+     "label": "Net.online",
+     "guard": "hasOutbox",
+     "guard_fns": [
+      "hasOutbox"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Backend",
+       "cmd": "upload",
+       "with": "outboxUpload",
+       "text": "▸ Backend.upload"
+      },
+      {
+       "kind": "call",
+       "fn": "clearOutbox",
+       "text": "clearOutbox"
+      },
+      {
+       "kind": "emit",
+       "port": "Storage",
+       "cmd": "persist",
+       "with": "outboxReq",
+       "text": "▸ Storage.persist"
+      }
+     ],
+     "target": "Online",
+     "history": false,
+     "functions": [
+      "clearOutbox",
+      "hasOutbox",
+      "outboxReq",
+      "outboxUpload"
+     ],
+     "reads": [
+      "outbox"
+     ],
+     "writes": [
+      "outbox"
+     ],
+     "ports": [
+      "Backend",
+      "Net",
+      "Storage"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Offline#port:Net.online#1",
+     "source": "Offline",
+     "region": "Link",
+     "trigger": "port",
+     "event": "Net.online",
+     "label": "Net.online",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Online",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Net"
+     ],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "setOnlyWhenSafe",
+     "text": "in Workout/Set ⇒ in Normal"
+    },
+    {
+     "name": "setOnlyConnected",
+     "text": "in Workout/Set ⇒ in Connected"
+    }
+   ],
+   "wires": [
+    {
+     "state": "Workout",
+     "component": "Workout",
+     "replicate": false,
+     "over": null,
+     "props_fn": "workoutProps",
+     "reads": [
+      "program"
+     ],
+     "outputs": [
+      "Workout.finished"
+     ],
+     "tells": [
+      "Pause"
+     ]
+    }
+   ],
+   "views": [
+    "neutral"
+   ]
+  },
+  "Workout": {
+   "name": "Workout",
+   "file": "workout.yaml",
+   "doc": "Counts reps per set, rests between sets, pauses on request or on a safety stop.",
+   "root": "Workout",
+   "parallel": false,
+   "props_type": "WorkoutProps",
+   "props": null,
+   "outputs": [
+    {
+     "name": "finished",
+     "type": "Finished"
+    }
+   ],
+   "events": [
+    {
+     "name": "Pause",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Resume",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.repDone",
+     "kind": "port",
+     "port": "Device",
+     "type": "Empty"
+    },
+    {
+     "name": "Device.telemetry",
+     "kind": "port",
+     "port": "Device",
+     "type": "Telemetry"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Device",
+     "commands": [
+      {
+       "name": "engage",
+       "type": "Empty"
+      },
+      {
+       "name": "release",
+       "type": "Empty"
+      }
+     ],
+     "events": [
+      {
+       "name": "repDone",
+       "type": "Empty"
+      },
+      {
+       "name": "telemetry",
+       "type": "Telemetry"
+      }
+     ]
+    }
+   ],
+   "data": [
+    {
+     "name": "set",
+     "init": 0
+    },
+    {
+     "name": "reps",
+     "init": 0
+    },
+    {
+     "name": "peak",
+     "init": 0
+    },
+    {
+     "name": "log",
+     "init": []
+    }
+   ],
+   "functions": [
+    {
+     "name": "trackPeak",
+     "kind": "action",
+     "contract": "peak := max(peak, ev.force)",
+     "cel": "{\"peak\": ev.force > d.peak ? ev.force : d.peak}",
+     "native": false,
+     "in": {
+      "d": "WorkoutData",
+      "ev": "Telemetry"
+     },
+     "out": null,
+     "reads": [
+      "peak"
+     ],
+     "writes": [
+      "peak"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "countRep",
+     "kind": "action",
+     "contract": "reps += 1",
+     "cel": "{\"reps\": d.reps + 1}",
+     "native": false,
+     "in": {
+      "d": "WorkoutData"
+     },
+     "out": null,
+     "reads": [
+      "reps"
+     ],
+     "writes": [
+      "reps"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setDone",
+     "kind": "guard",
+     "contract": "reps >= program.reps",
+     "cel": "d.reps >= props.program.reps",
+     "native": false,
+     "in": {
+      "d": "WorkoutData",
+      "props": "WorkoutProps"
+     },
+     "out": null,
+     "reads": [
+      "reps"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": true,
+     "reads_state": false
+    },
+    {
+     "name": "lastSet",
+     "kind": "guard",
+     "contract": "setDone and this is the last set",
+     "cel": "d.reps >= props.program.reps && d.set + 1 >= props.program.sets",
+     "native": false,
+     "in": {
+      "d": "WorkoutData",
+      "props": "WorkoutProps"
+     },
+     "out": null,
+     "reads": [
+      "reps",
+      "set"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": true,
+     "reads_state": false
+    },
+    {
+     "name": "closeSet",
+     "kind": "action",
+     "contract": "log += {set, reps, peak}; set += 1; reps, peak := 0, 0",
+     "cel": "{\"log\": d.log + [SetLog{set: d.set, reps: d.reps, peak: d.peak}], \"set\": d.set + 1, \"reps\": 0, \"peak\": 0}",
+     "native": false,
+     "in": {
+      "d": "WorkoutData"
+     },
+     "out": null,
+     "reads": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "writes": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "finishedPayload",
+     "kind": "payload",
+     "contract": "-> {log}",
+     "cel": "{\"log\": d.log}",
+     "native": false,
+     "in": {
+      "d": "WorkoutData"
+     },
+     "out": "Finished",
+     "reads": [
+      "log"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "safe",
+     "kind": "guard",
+     "contract": "the parent says the machine is safe",
+     "cel": "props.safe",
+     "native": false,
+     "in": {
+      "props": "WorkoutProps"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": true,
+     "reads_state": false
+    }
+   ],
+   "derived": {},
+   "states": [
+    {
+     "name": "Workout",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Active",
+     "history": null,
+     "children": [
+      "Active",
+      "Paused",
+      "Finished"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": []
+    },
+    {
+     "name": "Active",
+     "kind": "xor",
+     "parent": "Workout",
+     "depth": 1,
+     "initial": "Countdown",
+     "history": null,
+     "children": [
+      "Countdown",
+      "Set",
+      "Rest"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": []
+    },
+    {
+     "name": "Countdown",
+     "kind": "atomic",
+     "parent": "Active",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": [
+      3000
+     ]
+    },
+    {
+     "name": "Set",
+     "kind": "atomic",
+     "parent": "Active",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": []
+    },
+    {
+     "name": "Rest",
+     "kind": "atomic",
+     "parent": "Active",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": [
+      30000
+     ]
+    },
+    {
+     "name": "Paused",
+     "kind": "atomic",
+     "parent": "Workout",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": []
+    },
+    {
+     "name": "Finished",
+     "kind": "atomic",
+     "parent": "Workout",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Workout",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Active#view:Pause#0",
+     "source": "Active",
+     "region": "Workout",
+     "trigger": "view",
+     "event": "Pause",
+     "label": "Pause",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "release",
+       "with": null,
+       "text": "▸ Device.release"
+      }
+     ],
+     "target": "Paused",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Countdown#timer:after 3 s#0",
+     "source": "Countdown",
+     "region": "Workout",
+     "trigger": "timer",
+     "event": "after 3 s",
+     "label": "after 3 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "engage",
+       "with": null,
+       "text": "▸ Device.engage"
+      }
+     ],
+     "target": "Set",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Set#port:Device.telemetry#0",
+     "source": "Set",
+     "region": "Workout",
+     "trigger": "port",
+     "event": "Device.telemetry",
+     "label": "Device.telemetry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "trackPeak",
+       "text": "trackPeak"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "trackPeak"
+     ],
+     "reads": [
+      "peak"
+     ],
+     "writes": [
+      "peak"
+     ],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Set#port:Device.repDone#0",
+     "source": "Set",
+     "region": "Workout",
+     "trigger": "port",
+     "event": "Device.repDone",
+     "label": "Device.repDone",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "countRep",
+       "text": "countRep"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "countRep"
+     ],
+     "reads": [
+      "reps"
+     ],
+     "writes": [
+      "reps"
+     ],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Set#always:#0",
+     "source": "Set",
+     "region": "Workout",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "lastSet",
+     "guard_fns": [
+      "lastSet"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "closeSet",
+       "text": "closeSet"
+      },
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "release",
+       "with": null,
+       "text": "▸ Device.release"
+      }
+     ],
+     "target": "Finished",
+     "history": false,
+     "functions": [
+      "closeSet",
+      "lastSet"
+     ],
+     "reads": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "writes": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Set#always:#1",
+     "source": "Set",
+     "region": "Workout",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "setDone",
+     "guard_fns": [
+      "setDone"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "closeSet",
+       "text": "closeSet"
+      },
+      {
+       "kind": "emit",
+       "port": "Device",
+       "cmd": "release",
+       "with": null,
+       "text": "▸ Device.release"
+      }
+     ],
+     "target": "Rest",
+     "history": false,
+     "functions": [
+      "closeSet",
+      "setDone"
+     ],
+     "reads": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "writes": [
+      "log",
+      "peak",
+      "reps",
+      "set"
+     ],
+     "ports": [
+      "Device"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Rest#timer:after 30 s#0",
+     "source": "Rest",
+     "region": "Workout",
+     "trigger": "timer",
+     "event": "after 30 s",
+     "label": "after 30 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Countdown",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Paused#view:Resume#0",
+     "source": "Paused",
+     "region": "Workout",
+     "trigger": "view",
+     "event": "Resume",
+     "label": "Resume",
+     "guard": "safe",
+     "guard_fns": [
+      "safe"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Active",
+     "history": false,
+     "functions": [
+      "safe"
+     ],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Finished#entry:#0",
+     "source": "Finished",
+     "region": "Workout",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "output",
+       "name": "finished",
+       "with": "finishedPayload",
+       "text": "output finished"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "finishedPayload"
+     ],
+     "reads": [
+      "log"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

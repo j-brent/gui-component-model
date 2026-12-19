@@ -21,6 +21,7 @@
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
+                                                    (exit 1: a trace differs; 3: no script, nothing checked)
 """
 import json
 import sys

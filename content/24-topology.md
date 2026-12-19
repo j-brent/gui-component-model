@@ -44,7 +44,7 @@ Some branches are carried by nearly every state, such as "error from anywhere" o
 There are two uses of such a branch, and they have different rules:
 
 - **For the exit half,** lift it to the root and analyse the remaining branches. Lifting changes the text, not the graph.
-- **For the entry half,** compute dominators on the **full** graph. Leave a universal branch out of the entry analysis only if its target returns to r (for example, a sign-out that goes back to rest). An error hub that returns "to where you were", through history or otherwise, is a real extra entry into every region, and has to be counted.
+- **For the entry half,** compute dominators on the **full** graph. Leave a universal branch out of the entry analysis only if every path out of its target reaches r before any other state (for example, a sign-out that always goes back to rest). Edges into such a hub change only the hub's own place in the tree, because every path through r starts again from r. A sign-out screen that can "cancel" back to where the user was, or "switch user" into a flow, doesn't qualify. An error hub that returns "to where you were", through history or otherwise, is a real extra entry into every region, and has to be counted.
 
 Before treating many edges into a hub as one branch, check that the carrier set confirms it. Edges with different events or guards into the same state are different branches.
 
@@ -81,7 +81,7 @@ The condition on r matters. The set of all reachable states has no entering edge
 - Dominator subtrees have none.
 - Re-entry through history targets the group, not a member, so it is not a leak.
 
-**Cycles.** A cycle is **irreducible** when no member dominates the others. Then any single-entry region that contains the cycle has its door outside the cycle. That door dominates all of the cycle's entries, so the region also contains the paths from the door to the cycle. A group around the cycle alone leaks.
+**Cycles.** A cycle is **irreducible** when no member dominates all the other members. Then any single-entry region that contains the cycle has its door outside the cycle. That door dominates all of the cycle's entries, so the region also contains the paths from the door to the cycle. A group around the cycle alone leaks.
 
 **Robustness.** One new edge can reshape the dominator tree, for example a deep link, or a shortcut from rest into the middle of a flow. Groups built on dominator regions can become leaky as a program evolves. That is a maintenance cost worth stating whenever a door is chosen.
 
@@ -114,6 +114,8 @@ Two examples, both run in the interpreter:
 - **Laminar sets in the wrong order.** L1 and L2 have `e: [{if: g, to: X}, {to: Y}]`, and L3 has `e: {if: g, to: X}`. The carrier sets are laminar. But `e→Y` must go on {L1, L2}, below the guarded `e→X` on the parent, which inverts the order. The traces differ.
 
 Whether such a laminar family exists, in general and efficiently, is a sandwich problem. Its complexity is open here.
+
+X1 covers event branches and eventless branches. Timer branches (`after`) move only under L4 and chapter 23, because moving one changes the timer's lifetime.
 
 **Branch cost.** The branch cost of a tree is the total number of placements of all branches. A no-op branch added only to shadow (`{}`) is also a placement, and it changes `fired` in the trace.
 
@@ -184,7 +186,7 @@ Among these three candidates, each is Pareto-optimal:
 The Pareto set depends on which candidates are considered. H4 = Work{A1, A2, B}, with cancel on Work, has 1 placement, 1 leak and depth 1, so it beats H1 on every cost.
 
 Now give the form a 60-second timeout that runs across A1 ⇄ A2, a deadline the data doesn't record (assume `next` and `back` leave the data unchanged, so the timeout is a span). Chapter 23 then forces Form as the timer's owner:
-- **H1 becomes defensible again.** H4 has no Form group, so it can no longer carry the timeout.
+- **H1 becomes defensible again.** H4 has no Form group, so its owner for the timeout would be Work. Work covers B, so the timer runs on in B as a zombie, which is a timer cost that H1 doesn't pay.
 - **H3 stays Pareto-optimal only by paying a timer cost:** a deadline field, or leaves that count time.
 
 ## Case study: a production state graph
@@ -205,14 +207,14 @@ That is consistent with step 0:
 - **Regions.** The rest state's children are 11 regions, of 63, 27, 15 and 12 states, plus seven small ones. Their sizes add up to the 131 reachable states other than rest, by construction.
 - **Recursion.** Recursing into the large regions gives nested sub-regions. One of them, inside the 27-state region, contains the repeat loop.
 - **Local cycles stay local.** The settings carousels sit inside single regions.
-- **Leaving out sign-out was safe.** It returns to rest, so step 0's rule allows excluding it from the entry analysis. Whether the errors, which are reachable from anywhere, return to rest decides whether they may be left out too.
+- **Leaving out sign-out was safe, if it returns only to rest.** Step 0's rule then allows excluding it from the entry analysis. Whether the errors, which are reachable from anywhere, return to rest decides whether they may be left out too.
 
 **What the exits showed.**
 - **Functional exits.** With sign-out and the errors excluded, 6 of the 11 regions have a single functional exit. 5 have several, including the two largest.
 - **The core.** Collapse each region to its door. Then 8 regions (96% of the states) are mutually reachable, and 3 are one-way: sign-out and two side trips back to rest. Mutual reachability says users can get from any of the 8 to any other, not that every order is direct. The domain reading, free navigation within a session, is plausible but it is an interpretation.
 
 **What the theory adds.**
-- **The 11 regions are the largest single-entry groups below rest.** Any group with one door that doesn't contain rest lies inside one of them (Theorem E1), if there are no start-up leaks into them.
+- **The 11 regions are the largest single-entry groups below rest.** Any single-entry group that doesn't contain rest lies inside one of them (Theorem E1). The regions themselves are single-entry within the part of the graph reachable from rest. Start-up leaks into them were not checked.
 - **Multiple exits are not a defect** of the regions. They are the exit half.
 - **Next: placements inside each region.** Compute the carrier sets, shadowing included, inside each region. That shows whether the regions are also exit groups (ideal), or where the two halves disagree and what each option costs.
 - **The core can be named, but not dissolved.** One group over the 8 regions would be entered from rest through several doors, so its price is entry leaks: one per edge from rest into a door that isn't the group's initial leaf.

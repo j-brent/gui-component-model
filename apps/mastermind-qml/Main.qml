@@ -352,4 +352,3 @@ ApplicationWindow {
         }
     }
 }
-// stale on purpose: tests the regenerate-pr job (second run, after enabling PR creation)

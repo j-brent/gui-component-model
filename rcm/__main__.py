@@ -24,6 +24,10 @@
                                                     state x event, ports, data, region graph, interfaces
   python -m rcm viz-all [SPECS_DIR] [OUT_DIR] [--graphs DIR]
                                                     a page for every SPECS_DIR/<name>/<name>.yaml and an index
+  python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
+                                                    nest a flat statechart (content/22-flat-to-nested.md) and
+                                                    check that every script gives the same trace
+                                                    (exit 1: a trace differs; 3: no script, nothing checked)
 """
 import json
 import sys
@@ -93,6 +97,9 @@ def verify(spec, script, golden, update=False):
 
 def main(argv):
     cmd, *args = argv or ["all"]
+    if cmd == "nest":
+        from .nest import main as nest_main
+        return nest_main(args)
     update = "--update" in args
     args = [a for a in args if a != "--update"]
     sim = None

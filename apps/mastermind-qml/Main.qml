@@ -352,3 +352,4 @@ ApplicationWindow {
         }
     }
 }
+// stale on purpose: tests the regenerate-pr job

@@ -1,0 +1,15 @@
+// Types for the now() fixture: a reminder with a due time, compared with the wall clock.
+syntax = "proto3";
+package reminder;
+
+import "google/protobuf/timestamp.proto";
+
+message Empty {}
+message When { google.protobuf.Timestamp at = 1; }
+
+message Data {
+  google.protobuf.Timestamp created = 1;   // when Create was pressed
+  google.protobuf.Timestamp due     = 2;   // unset until SetDue
+  google.protobuf.Timestamp entered = 3;   // the entry action of Waiting, in the same step as Create
+  google.protobuf.Timestamp ticked  = 4;   // Waiting's timer: its due time
+}

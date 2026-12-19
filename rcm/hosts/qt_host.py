@@ -29,7 +29,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow  # noqa: F401  (makes root objects QQuickWindow, for grabWindow)
 
 from ..loopback import Loopback
-from ..runtime import Runtime, load_yaml
+from ..runtime import Runtime, load_yaml, rfc3339
 from ..view import view_model
 
 
@@ -201,6 +201,8 @@ def replay(app, engine, bridge, script, clickmap, golden, shots=None):
         elif "port" in step:
             port, ev = step["port"].split(".", 1)
             bridge.port_event(port, ev, step.get("with") or {})
+        elif "clock" in step:
+            bridge.rt.set_clock(step["clock"])
         elif "advance" in step:
             bridge.advance(step["advance"])
     app.processEvents()
@@ -238,6 +240,9 @@ def live_script(app, engine, bridge, sim_bridge, wiring, script, clickmap, sim_c
             _press(win, bridge, clickmap, step["view"], step.get("with") or {}, problems, i, step.get("target"))
         elif "sim" in step:
             _press(win, sim_bridge, sim_clickmap, step["sim"], step.get("with") or {}, problems, i)
+        elif "clock" in step:
+            for rt_ in wiring.rts:
+                rt_.set_clock(step["clock"])
         elif "advance" in step:
             wiring.advance(step["advance"])
         wiring.collect()
@@ -251,7 +256,11 @@ def main(spec, qml, clickmap, argv, sim=None, sim_clickmap=None):
     replaying = "--replay" in args
     scripted = "--live-script" in args
     app = QGuiApplication(sys.argv[:1])
-    rt = Runtime(spec)
+    if replaying or scripted:
+        rt = Runtime(spec)
+    else:                       # live: every step is stamped with the real wall-clock time
+        rt = Runtime(spec, clock=rfc3339(int(time.time() * 1000)))
+        rt.wall_source = lambda: int(time.time() * 1000)
     bridge = Bridge(rt)
     sim_bridge = Bridge(Runtime(sim)) if sim and not replaying else None
     engine = QQmlApplicationEngine()

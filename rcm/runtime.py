@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import datetime as _dt
 import heapq
 import importlib.util
 import json
@@ -92,9 +93,10 @@ def _actions(v):
 # randomness, no files, network or environment, no state kept between calls. Calling `time.time()` or
 # `datetime.now()` inside an action is the most common slip; ask a port for the time instead. This scan is a
 # static check of the module's source, so it catches the usual slips, not every possible one.
-IMPURE_MODULES = {"time", "datetime", "random", "secrets", "uuid", "os", "sys", "io", "socket", "subprocess",
+IMPURE_MODULES = {"time", "random", "secrets", "uuid", "os", "sys", "io", "socket", "subprocess",
                   "threading", "multiprocessing", "asyncio", "urllib", "http", "requests", "pathlib", "shutil",
-                  "tempfile", "sqlite3", "signal", "zoneinfo", "calendar", "locale", "builtins", "importlib"}
+                  "tempfile", "sqlite3", "signal", "locale", "builtins", "importlib"}
+CLOCK_READS = {"now", "utcnow", "today"}           # datetime.now(), date.today(): use the context's now()
 IMPURE_CALLS = {"open", "input", "exec", "eval", "compile", "__import__", "globals", "setattr", "delattr"}
 
 
@@ -111,7 +113,47 @@ def impurities(path: Path) -> list[str]:
             out.append(f"line {node.lineno}: '{type(node).__name__.lower()}' keeps state between calls")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in IMPURE_CALLS:
             out.append(f"line {node.lineno}: calls '{node.func.id}'")
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in CLOCK_READS
+                and ast.unparse(node.func.value).split(".")[-1] in ("datetime", "date", "dt")):
+            out.append(f"line {node.lineno}: reads the wall clock ({ast.unparse(node.func)}); use c.now()")
     return out
+
+
+# -- wall-clock time: Unix time in UTC, in whole milliseconds. Every step has one: the time its event
+# arrived (a timer step: its due time), and `now()` returns it, the same for every function in the step.
+def ms_to_dt(ms: int) -> _dt.datetime:
+    return _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc) + _dt.timedelta(milliseconds=ms)
+
+
+def rfc3339(ms: int) -> str:
+    """Protobuf's JSON form of a Timestamp: no fraction for whole seconds, else milliseconds."""
+    t = ms_to_dt(ms)
+    return t.strftime("%Y-%m-%dT%H:%M:%S") + (f".{ms % 1000:03d}" if ms % 1000 else "") + "Z"
+
+
+def parse_time(v) -> int:
+    """An RFC 3339 time (or a datetime) as Unix milliseconds."""
+    t = v if isinstance(v, _dt.datetime) else _dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError(f"time {v!r} has no time zone; write it in UTC with a Z")
+    d = t - _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc)
+    return (d.days * 86400 + d.seconds) * 1000 + d.microseconds // 1000
+
+
+def start_clock(steps):
+    """A script's start date: its first step, if that is `{clock: …}`."""
+    return steps[0]["clock"] if steps and isinstance(steps[0], dict) and "clock" in steps[0] else None
+
+
+def _times_to_json(v):
+    """Datetimes a native function returns, as RFC 3339 strings: the JSON form every value is kept in."""
+    if isinstance(v, _dt.datetime):
+        return rfc3339(parse_time(v))
+    if isinstance(v, dict):
+        return {k: _times_to_json(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_times_to_json(x) for x in v]
+    return v
 
 
 class ComponentDef:
@@ -296,9 +338,10 @@ class ComponentDef:
                 vals[var] = (data if var == "d" else ctx.ev if var == "ev" else ctx.props if var == "props"
                              else ctx.item if var == "item" else ctx.key if var == "key"
                              else {n: n in ctx._c.active for n in self.nodes})
-            r = self.types.eval(self.compiled[name], ins, vals)
+            r = self.types.eval(self.compiled[name], ins, vals, ctx.now())
         else:
             r = self.fns[name](copy.deepcopy(data), ctx)
+        r = _times_to_json(r)
         if use == "guard":
             return bool(r)
         if use == "action":
@@ -377,6 +420,10 @@ class Ctx:
         # the key of the replicated child an event came from (`key` input of its handlers)
         self.key = ev.key if ev is not None and getattr(ev, "key", None) is not None else ""
         self._c = comp
+
+    def now(self) -> _dt.datetime:
+        """The wall-clock time of the current step (UTC). The same for every call in a step."""
+        return ms_to_dt(self._c.rt.wall)
 
     def in_(self, state):
         return state in self._c.active
@@ -689,9 +736,15 @@ class Comp:
 
 
 class Runtime:
-    def __init__(self, spec_path):
+    def __init__(self, spec_path, clock=None):
         self.d = ComponentDef(spec_path)
         self.now = 0
+        # wall-clock time = wall_base + now, unless `wall_source` (a live host's clock) is set.
+        # Without a `clock` the wall clock starts at the Unix epoch, so it equals `t`, and traces omit it.
+        self.wall_base = parse_time(clock) if clock is not None else 0
+        self.wall_set = clock is not None
+        self.wall_source = None
+        self.wall = self.wall_base
         self.timers = []
         self.seq = 0
         self.trace = []
@@ -719,6 +772,12 @@ class Runtime:
                 self._drain()
                 self._end()
         self.now = target
+
+    def set_clock(self, when):
+        """Set the wall clock to `when` (RFC 3339) from now on: a script's start date, or a jump.
+        Timers run on elapsed time and are not affected."""
+        self.wall_base = parse_time(when) - self.now
+        self.wall_set = True
 
     # -- external input
     def send(self, name, payload=None, source="view", target=None):
@@ -780,8 +839,11 @@ class Runtime:
 
     # -- trace
     def _begin(self, name, payload, source):
+        self.wall = self.wall_source() if self.wall_source else self.wall_base + self.now
         self.step = {"step": len(self.trace), "t": self.now, "event": name, "source": source,
                      "payload": payload, "fired": [], "commands": [], "outputs": []}
+        if self.wall_set or self.wall_source:
+            self.step["wall"] = rfc3339(self.wall)
         self.changed = {}
 
     def _end(self):

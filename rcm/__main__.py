@@ -29,7 +29,7 @@ import json
 import sys
 from pathlib import Path
 
-from .runtime import ComponentDef, Runtime, load_yaml
+from .runtime import ComponentDef, Runtime, load_yaml, start_clock
 
 
 def tree(d, n=None, ind=""):
@@ -44,10 +44,13 @@ def tree(d, n=None, ind=""):
 
 
 def run(spec, script):
-    rt = Runtime(spec)
+    steps = load_yaml(Path(script).read_text()) or []
+    rt = Runtime(spec, clock=start_clock(steps))
     fails = []
-    for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
-        if "view" in step:
+    for i, step in enumerate(steps):
+        if "clock" in step:
+            rt.set_clock(step["clock"])
+        elif "view" in step:
             rt.send(step["view"], step.get("with"), "view", step.get("target"))
         elif "port" in step:
             rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])

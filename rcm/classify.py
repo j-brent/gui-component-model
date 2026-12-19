@@ -29,7 +29,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .runtime import Event, Runtime, load_yaml
+from .runtime import Event, Runtime, load_yaml, start_clock
 
 
 # ------------------------------------------------------------------ a runtime that records
@@ -37,13 +37,13 @@ from .runtime import Event, Runtime, load_yaml
 class Probe(Runtime):
     """The reference runtime, recording a snapshot after every step and able to stop after step k."""
 
-    def __init__(self, spec_path, stop_after=None):
+    def __init__(self, spec_path, stop_after=None, clock=None):
         self.snaps = []
         self.stop_after = stop_after
         self.stopped = False
         self._fired = None
         self._action = None
-        super().__init__(spec_path)
+        super().__init__(spec_path, clock)
 
     def _end(self):
         super()._end()
@@ -109,7 +109,9 @@ def actions(script):
 
 def apply(rt, a, i):
     rt._action = i
-    if "view" in a:
+    if "clock" in a:
+        rt.set_clock(a["clock"])
+    elif "view" in a:
         rt.send(a["view"], a.get("with"), "view", a.get("target"))
     elif "port" in a:
         rt.send(a["port"], a.get("with"), "port:" + a["port"].split(".")[0])
@@ -118,7 +120,7 @@ def apply(rt, a, i):
 
 
 def run(spec, acts, stop_after=None):
-    rt = Probe(spec, stop_after)
+    rt = Probe(spec, stop_after, start_clock(acts))
     for i, a in enumerate(acts):
         if rt.stopped:
             break

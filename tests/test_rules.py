@@ -341,7 +341,8 @@ try:
 except SpecError as e:
     m = str(e)
     check("purity: an action module that reads the clock is rejected",
-          "imports 'time'" in m and "'global' keeps state between calls" in m)
+          "imports 'time'" in m and "'global' keeps state between calls" in m
+          and "reads the wall clock (datetime.datetime.now)" in m and "imports 'datetime'" not in m)
 try:
     ComponentDef(P / "computed-after.yaml")
     check("purity: a timer duration computed from data is rejected", False)
@@ -350,5 +351,45 @@ except SpecError as e:
 from rcm.runtime import impurities  # noqa: E402
 clean = [q for q in sorted(ROOT.glob("specs/*/*.py")) + sorted(F.glob("*.py")) if impurities(q)]
 check("purity: every function module in the repository passes the scan", not clean)
+
+# 12. now(): the wall-clock time of the current step (content/07-notation.md).
+from rcm.runtime import start_clock  # noqa: E402
+K = F / "clock"
+
+
+def play(spec, script):
+    steps = load_yaml(script.read_text())
+    rt = Runtime(spec, clock=start_clock(steps))
+    for st in steps:
+        if "clock" in st:
+            rt.set_clock(st["clock"])
+        elif "view" in st:
+            rt.send(st["view"], st.get("with"), "view")
+        elif "advance" in st:
+            rt.advance(st["advance"])
+    return rt
+
+
+rt = play(K / "reminder.yaml", K / "reminder-script.yaml")
+tr = rt.trace
+check("now(): a script's first `clock` step sets the start date, and every step records its wall time",
+      tr[0]["wall"] == "2026-12-19T09:30:00Z" and all("wall" in s_ for s_ in tr))
+check("now(): every function in one step sees the same time (Create's action and Waiting's entry)",
+      tr[1]["changed"][""] == {"created": "2026-12-19T09:30:00Z", "entered": "2026-12-19T09:30:00Z"})
+check("now(): a guard compares a stored Timestamp with now(); not yet due, so Check does nothing",
+      tr[3]["event"] == "Check" and tr[3]["config"][""] == ["Waiting"])
+check("now(): a clock jump does not move timers: Waiting's timer fires 60 s after entry, at the new wall time",
+      tr[4]["event"] == "after Waiting" and tr[4]["t"] == 60000
+      and tr[4]["changed"][""]["ticked"] == "2027-01-01T08:00:30Z")
+check("now(): after the jump the reminder is overdue", rt.is_in(rt.root, "Overdue"))
+check("now(): replaying the script gives the same trace", play(K / "reminder.yaml", K / "reminder-script.yaml").trace == tr)
+rt = Runtime(K / "stamp.yaml")
+rt.send("Note")
+rt.advance(86_400_000)
+rt.send("Note")
+check("now(): a Python function gets a UTC datetime; a stored one is kept as RFC 3339; without a clock, "
+      "the wall clock starts at the Unix epoch and traces leave it out",
+      rt.data()["log"] == ["1970-01-01T00:00:00Z", "1970-01-01", "1970-01-02T00:00:00Z", "1970-01-02"]
+      and "wall" not in rt.trace[-1])
 
 sys.exit(0 if ok else 1)

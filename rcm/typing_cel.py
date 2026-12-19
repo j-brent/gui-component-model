@@ -96,7 +96,8 @@ class Types:
         if cel is None:
             raise ValueError("cel-expr-python is not installed")
         env = cel.NewEnv(descriptor_pool=self.pool, container=self.package,
-                         variables={k: self._cel_type(k, t) for k, t in inputs.items()})
+                         variables={k: self._cel_type(k, t) for k, t in inputs.items()},
+                         functions=[cel.FunctionDecl("now", [cel.Overload("now_timestamp", cel.Type.TIMESTAMP, [])])])
         return env.compile(expr)
 
     def _cel_type(self, var, t):
@@ -106,6 +107,8 @@ class Types:
             return cel.Type.STRING
         return cel.Type(f"{self.package}.{t}")
 
-    def eval(self, compiled, inputs: dict, values: dict):
+    def eval(self, compiled, inputs: dict, values: dict, now=None):
+        """`now`: the step's wall-clock time (a UTC datetime), returned by the CEL function now()."""
         data = {k: (values[k] if k == "state" or t == "string" else self.to_msg(values[k], t)) for k, t in inputs.items()}
-        return self.to_py(compiled.eval(data=data).plain_value())
+        fns = [cel.Function("now", [], False, lambda: now, cel.Type.TIMESTAMP)] if now is not None else []
+        return self.to_py(compiled.eval(data=data, functions=fns).plain_value())

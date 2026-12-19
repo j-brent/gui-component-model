@@ -37,7 +37,7 @@ from pathlib import Path
 
 import yaml
 
-from .runtime import Runtime, _actions, _branches, load_yaml
+from .runtime import Runtime, _actions, _branches, load_yaml, start_clock
 
 WHOLE = ("entry", "exit", "after")      # moved as one list (L4)
 
@@ -459,9 +459,12 @@ def dump(spec, source_text, header=""):
 # ------------------------------------------------------------------ checking with traces
 
 def trace(spec_path, script_path):
-    rt = Runtime(spec_path)
-    for st in load_yaml(Path(script_path).read_text()) or []:
-        if "view" in st:
+    steps = load_yaml(Path(script_path).read_text()) or []
+    rt = Runtime(spec_path, clock=start_clock(steps))
+    for st in steps:
+        if "clock" in st:
+            rt.set_clock(st["clock"])
+        elif "view" in st:
             rt.send(st["view"], st.get("with"), "view")
         elif "port" in st:
             rt.send(st["port"], st.get("with"), "port:" + st["port"].split(".")[0])

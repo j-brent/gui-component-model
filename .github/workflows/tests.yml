@@ -3,13 +3,11 @@
 #              for all three targets, preview frames); the job fails if that changes anything. So a
 #              change to a generator or a spec must come with its regenerated output, which the
 #              target jobs below then build and test.
-#   regenerate-pr  when `generated` finds a difference, commits it to the branch regen/<branch> and
-#              opens a pull request into <branch> (or updates the open one), then starts this
-#              workflow on regen/<branch>, since a PR opened by a workflow starts no workflows.
-#              It runs no code from the PR: `generated` (read-only) makes the patch, this job only
-#              applies it. Not for pull requests from forks, whose token can't push. Needs the
-#              repository setting Actions → General → "Allow GitHub Actions to create and approve
-#              pull requests".
+#   regenerate-pr  when `generated` finds a difference, hands its patch to patch-pr.yml, which
+#              commits it to regen/<branch>, opens a pull request into <branch> (or updates the open
+#              one) and starts this workflow there. `generated`, read-only, runs the PR's code and
+#              makes the patch; patch-pr.yml, which can write, runs none. Not for pull requests from
+#              forks, whose token can't push, nor for regen/ branches.
 #   python  the reference interpreter: tests/test_rules.py and the golden traces (rcm all)
 #   qml     the Python + QML apps (PySide6, offscreen): tests/test_qt_host.py, tests/test_qml_replays.py,
 #           and the live-mode checks of tests/test_live_sim.py against the reference loopback
@@ -125,7 +123,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.generated == 'true') }}
     runs-on: ubuntu-24.04
-    steps:
     outputs:
       drift: ${{ steps.compare.outputs.drift }}
     steps:
@@ -168,48 +165,25 @@ jobs:
       ${{ failure() && needs.generated.outputs.drift == 'true'
           && !startsWith(github.head_ref || github.ref_name, 'regen/')
           && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-24.04
     permissions:
       contents: write          # push regen/<branch>
       pull-requests: write     # open the pull request
       actions: write           # start Tests on regen/<branch>
-    env:
-      GH_TOKEN: ${{ github.token }}
-      BASE: ${{ github.head_ref || github.ref_name }}
-      BASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: regen-patch
-          path: ${{ runner.temp }}
-      - name: Commit the regenerated files to regen/<branch>
-        run: |
-          git apply --index "$RUNNER_TEMP/regen.patch"
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Regenerate generated files for $BASE" \
-            -m "tools/regen.sh on $BASE_SHA changed these files; this commit is its output."
-          git push --force origin "HEAD:refs/heads/regen/$BASE"
-          echo "BRANCH=regen/$BASE" >> "$GITHUB_ENV"
-      - name: Open a pull request into the branch, or reuse the open one
-        run: |
-          owner=${GITHUB_REPOSITORY%%/*}
-          n=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$owner:$BRANCH&base=$BASE&state=open" --jq '.[0].number // empty')
-          if [ -n "$n" ]; then
-            echo "Updated the open pull request #$n"
-          else
-            cat > "$RUNNER_TEMP/body.md" <<EOF
-          Regenerating on \`$BASE\` at $BASE_SHA changed generated files, so they no longer match the generators and specs. This pull request holds the output of \`sh tools/regen.sh\`.
-
-          Opened by the \`regenerate-pr\` job of the Tests workflow ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). The same job started Tests on this branch; its checks appear on this pull request's commit. Merging updates \`$BASE\`, which then passes the \`generated\` check.
-          EOF
-            gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base="$BASE" \
-              -f title="Regenerate generated files for $BASE" -F body=@"$RUNNER_TEMP/body.md" --jq .html_url
-          fi
-      - name: Run Tests on the regenerated branch
-        run: gh workflow run tests.yml --ref "$BRANCH"
+    uses: ./.github/workflows/patch-pr.yml
+    with:
+      artifact: regen-patch
+      patch_file: regen.patch
+      base: ${{ github.head_ref || github.ref_name }}
+      base_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      branch: regen/${{ github.head_ref || github.ref_name }}
+      title: Regenerate generated files for ${{ github.head_ref || github.ref_name }}
+      body: >-
+        Regenerating (`sh tools/regen.sh`) on `${{ github.head_ref || github.ref_name }}` at
+        ${{ github.event.pull_request.head.sha || github.sha }} changed generated files, so they no
+        longer match the generators and specs. This is the output. Merging it updates the branch,
+        which then passes the `generated` check of the Tests workflow, whose run on this branch
+        shows on this commit.
+      run_workflow: tests.yml
 
   python:
     needs: changes

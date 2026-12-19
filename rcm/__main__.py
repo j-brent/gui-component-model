@@ -24,6 +24,9 @@
   python -m rcm classify SPEC.yaml [SCRIPT.yaml ...] [--json]
                                                     modes, and the structure the behaviour forces
                                                     (content/23-structure.md)
+  python -m rcm topology SPEC.yaml [--rest STATE] [--candidate "G=A,B;H=C,D" ...] [--json]
+                                                    entry and exit structure of a flat statechart, and the
+                                                    cost vector of candidate nestings (content/24-topology.md)
 """
 import json
 import sys
@@ -99,6 +102,9 @@ def main(argv):
     if cmd == "classify":
         from .classify import main as classify_main
         return classify_main(args)
+    if cmd == "topology":
+        from .topology import main as topology_main
+        return topology_main(args)
     if cmd == "nest":
         from .nest import main as nest_main
         return nest_main(args)

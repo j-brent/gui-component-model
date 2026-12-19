@@ -219,14 +219,37 @@ That is consistent with step 0:
 - **Next: placements inside each region.** Compute the carrier sets, shadowing included, inside each region. That shows whether the regions are also exit groups (ideal), or where the two halves disagree and what each option costs.
 - **The core can be named, but not dissolved.** One group over the 8 regions would be entered from rest through several doors, so its price is entry leaks: one per edge from rest into a door that isn't the group's initial leaf.
 
-## What a tool would do
+## The tool
 
-`rcm topology` does not exist yet. It would take a flat spec and, optionally, candidate hierarchies, and report:
-- universal branches, and whether their targets return to rest;
-- the dominator tree, with chains collapsed, regions, functional exits and start-up leaks;
-- strongly connected components, and the cycle among regions;
-- carrier sets, the sets they cross, and the shadowing and order checks of X1;
-- for each candidate, its cost vector, and the Pareto set.
+```
+python3 -m rcm topology SPEC.yaml [--rest STATE] [--universal FRACTION] [--depth N]
+                                  [--candidate "G=A,B;H=C,D" ...] [--json]
+```
+
+The input is a flat statechart, as for `rcm nest`. The rest state defaults to the root's initial state. The report has six parts:
+
+1. **The graph:** states, edges, the rest state, and the start-up and unreachable states.
+2. **Universal branches (step 0):** branches carried by at least `--universal` of the reachable leaves (0.75 by default), and root-level branches with a target. Each is either left out of the entry analysis (every path out of its target goes to rest first) or kept.
+3. **Entry structure:** the dominator regions below the rest state, with chains collapsed (`A > B > C`). For each region it gives its size, its functional exits (universal branches excluded) and its start-up leaks, nested to `--depth` levels.
+4. **Cycles:** the strongly connected components without the rest state. Each one is marked with its header, or as irreducible. The report also lists the regions that reach each other.
+5. **Exit structure:** pairs of carrier sets that cross, and whether shadowing resolves the crossing: one of the two widens to their union, and the other leaves shadow it (X1, with O(b) syntactic).
+6. **Candidates:** the flat chart, the groups `rcm nest` chooses, the dominator regions, and any given with `--candidate`.
+   - **Building them.** Each candidate is built with `rcm nest`'s lifting, so its behaviour is unchanged.
+   - **Costs.** Each gets a cost vector: placements, entry leaks, start-up leaks, depth and groups. Entry leaks are counted for each group's best initial leaf.
+   - **The Pareto set** is marked with `*`.
+   - **Group lines.** Each candidate's groups are printed as `--group` lines, ready to pass to `rcm nest --verify`.
+
+**Limits.**
+- **Placements are an upper bound.** `rcm nest` lifts only under L1–L4 and doesn't use shadowing.
+- **Not computed:** timer costs (use `rcm classify`), shared views (C2), and robustness to new edges.
+
+**The examples.**
+- **The worked example above** is `tests/fixtures/topology/form.yaml`. The tool reproduces its numbers.
+- **The flat watch** (`tests/fixtures/flatwatch.yaml`) shows a real trade-off:
+  - `rcm nest`'s groups: 35 placements and 1 entry leak;
+  - the dominator regions: 37 placements and no leaks.
+
+  Both are in the Pareto set.
 
 ## Open questions
 

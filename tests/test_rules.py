@@ -392,4 +392,96 @@ check("now(): a Python function gets a UTC datetime; a stored one is kept as RFC
       rt.data()["log"] == ["1970-01-01T00:00:00Z", "1970-01-01", "1970-01-02T00:00:00Z", "1970-01-02"]
       and "wall" not in rt.trace[-1])
 
+# 13. Topology: entry and exit structure of a flat statechart (rcm/topology.py, content/24-topology.md).
+import random  # noqa: E402
+from rcm import topology as topo  # noqa: E402
+
+T = F / "topology"
+r = topo.analyse(load_yaml((T / "form.yaml").read_text()), candidates={
+    "H1": {"Work": ["A1", "A2", "B"], "Form": ["A1", "A2"]}, "H4": {"Work": ["A1", "A2", "B"]}})
+check("topology: cancel is universal and returns to rest, so it is left out of the entry analysis",
+      [(u["target"], u["returns_to_rest"]) for u in r["universal"]] == [("R", True)])
+check("topology: the dominator regions below R are {A1, A2} (door A1) and {B}",
+      [(g["door"], g["members"]) for g in r["regions"]] == [("A1", ["A1", "A2"]), ("B", ["B"])])
+cost = {c["name"]: (tuple(c["cost"][k] for k in ("placements", "entry_leaks", "depth")), c["pareto"])
+        for c in r["candidates"]}
+check("topology: the worked example's costs (flat 9/0/0, H2 = dominators 8/0/1, H4 7/1/1, H1 7/1/2)",
+      cost["flat"][0] == (9, 0, 0) and cost["dominators"][0] == (8, 0, 1)
+      and cost["H4"][0] == (7, 1, 1) and cost["H1"][0] == (7, 1, 2))
+check("topology: H4 beats H1 on every cost, so H1 is not in the Pareto set; flat, H2 and H4 are",
+      not cost["H1"][1] and cost["H4"][1] and cost["dominators"][1] and cost["flat"][1])
+r = topo.analyse(load_yaml((T / "cross.yaml").read_text()))
+check("topology: crossing carrier sets that shadowing resolves (X1): e -> X widens over L3, whose e -> Y shadows it",
+      r["crossings"]["count"] == 1 and r["crossings"]["shown"][0]["widen"] == "a")
+r = topo.analyse(load_yaml(fw.read_text()))
+cost = {c["name"]: c for c in r["candidates"]}
+check("topology: in the flat watch, rcm nest's groups and the dominator regions are a trade-off "
+      "(fewer placements against no entry leaks), and both are in the Pareto set",
+      cost["rcm nest"]["cost"]["placements"] < cost["dominators"]["cost"]["placements"]
+      and cost["dominators"]["cost"]["entry_leaks"] == 0 < cost["rcm nest"]["cost"]["entry_leaks"]
+      and cost["rcm nest"]["pareto"] and cost["dominators"]["pareto"])
+
+
+def brute_dominates(succ, root, d, m):
+    """d dominates m: m can't be reached from root once d is removed."""
+    if d == m or d == root:
+        return True
+    seen, todo = {root}, [root]
+    while todo:
+        for y in succ[todo.pop()]:
+            if y != d and y not in seen:
+                seen.add(y)
+                todo.append(y)
+    return m not in seen
+
+
+rng = random.Random(7)
+agree = e1 = lossless = True
+for trial in range(150):
+    n = rng.randint(2, 12)
+    edges = {(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(1, 3 * n))}
+    succ = topo.successors(edges)
+    idom = topo.dominators(succ, 0)
+    kids = topo.children_of(idom, 0)
+    for m in idom:
+        anc, x = {m, 0}, m
+        while x != 0:
+            x = idom[x]
+            anc.add(x)
+        agree &= all((d in anc) == brute_dominates(succ, 0, d, m) for d in idom)
+    for d in idom:
+        sub = topo.subtree(kids, d)
+        e1 &= all(b == d for a, b in edges if a in idom and a not in sub and b in sub)   # E1, part 1
+        local = topo.successors({(a, b) for a, b in edges if a in sub and b in sub})
+        li = topo.dominators(local, d)
+        lossless &= set(li) == sub and all(li[x] == idom[x] for x in sub if x != d)       # recursion
+check("topology: the dominator algorithm agrees with brute force on 150 random graphs", agree)
+check("topology: every dominator subtree is entered only through its door (E1, part 1)", e1)
+check("topology: the dominator tree of a subtree, rooted at its door, is the restriction of the whole tree", lossless)
+succ = topo.successors({("r", "a"), ("r", "b"), ("a", "b"), ("b", "a")})
+idom = topo.dominators(succ, "r")
+check("topology: r->a, r->b, a<->b: no member of the cycle dominates the other (irreducible)",
+      idom["a"] == "r" and idom["b"] == "r")
+
+
+def random_flat(seed, n=30):
+    rg = random.Random(seed)
+    names = [f"S{i}" for i in range(n)]
+    states = {}
+    for i, nm in enumerate(names):
+        on = {f"e{j}": {"to": rg.choice(names[max(0, i - 4):i + 8])} for j in range(rg.randint(1, 3))}
+        if i > 2:
+            on["quit"] = {"to": "S1"}
+        states[nm] = {"on": on}
+    return {"component": "Random", "data": {}, "events": {**{f"e{j}": {} for j in range(3)}, "quit": {}},
+            "root": {"initial": "S0", "states": states}}
+
+
+zero = True
+for seed in range(12):
+    rr = topo.analyse(random_flat(seed), rest="S1")
+    dom = next(c for c in rr["candidates"] if c["name"] == "dominators")
+    zero &= "cost" in dom and dom["cost"]["entry_leaks"] == 0
+check("topology: dominator groups never leak (E1), even with unreachable states and start-up edges", zero)
+
 sys.exit(0 if ok else 1)

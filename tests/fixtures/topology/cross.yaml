@@ -1,0 +1,15 @@
+# Two carrier sets that cross: e -> X on {L1, L2} and f -> Z on {L2, L3}. L3's own e -> Y shadows e, so
+# e -> X can go on a group over all three, with f -> Z on {L2, L3} inside it (content/24-topology.md, X1).
+component: Cross
+data: {}
+events: {g: {}, h: {}, k: {}, e: {}, f: {}, back: {}}
+root:
+  initial: R
+  states:
+    R: {on: {g: {to: L1}, h: {to: L2}, k: {to: L3}}}
+    L1: {on: {e: {to: X}}}
+    L2: {on: {e: {to: X}, f: {to: Z}}}
+    L3: {on: {e: {to: Y}, f: {to: Z}}}
+    X: {on: {back: {to: R}}}
+    Y: {on: {back: {to: R}}}
+    Z: {on: {back: {to: R}}}

@@ -4,7 +4,7 @@ Böhm and Jacopini proved in 1966 that every flowchart can be written with seque
 
 This chapter asks the same question of the component model. A statechart has hierarchy, parallel regions and Replicate. Which of these does a program's **behaviour** force, and which are a choice? When there is a choice, what does each option cost? The aim is guidance for shaping a hierarchy and for comparing two hierarchies of the same program, as trade-offs. It is not a canonical form.
 
-Chapter *From a flat statechart to a nested one* covers the structure that only saves writing: grouping states and lifting shared branches. This chapter covers the structure that can't be removed for free. That turns out to be about time.
+Chapter *From a flat statechart to a nested one* covers the structure that only saves writing: grouping states and lifting shared branches. This chapter covers the structure that can't be removed for free. That turns out to be about time. Chapter *Topology* covers how to choose among the nestings that remain.
 
 ## Why time
 

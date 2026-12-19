@@ -1,0 +1,24 @@
+# Version 1 of a small door, for tests/test_diff.py: every kind of change rcm diff names is made
+# between this file and ../../v2/door/door.yaml.
+component: Door
+data: {opens: {type: int, init: 0}, locked: {type: bool, init: false}}
+events: {Open: {}, Close: {}, Lock: {}, Unlock: {}, Kick: {}}
+ports:
+  Motor: {commands: {run: {}, stop: {}}, events: {done: {}}}
+functions: {count: "opens += 1", lock: "locked := true", unlock: "locked := false", isLocked: "locked", canOpen: "not locked"}
+implementation: {python: door.py}
+root:
+  initial: Shut
+  states:
+    Shut:
+      on:
+        Open: [{if: canOpen, do: [count, {emit: Motor.run}], to: Moving}, {if: isLocked, to: Shut}]
+        Lock: {do: lock, to: Locked}
+    Moving:
+      after: {ms: 2000, to: Ajar}
+      on: {Motor.done: {do: {emit: Motor.stop}, to: Ajar}}
+    Ajar:
+      on: {Close: {to: Shut}, Kick: {to: Broken}}
+    Locked:
+      on: {Unlock: {do: unlock, to: Shut}}
+    Broken: {}

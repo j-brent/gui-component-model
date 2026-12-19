@@ -6,10 +6,22 @@
 #           Ubuntu 24.04: tests/test_cpp_target.py and the live-mode checks
 #   rust    the generated Rust + egui apps: tests/test_rust_target.py and the live-mode checks
 # Each app is built from what is committed in apps/; nothing is regenerated here.
+#
+# A pull request that changes only documentation skips the whole workflow: nothing under rcm/ or
+# tests/ reads these files. Pushes to main always run in full. If these checks are ever made
+# required in branch protection, a skipped workflow never reports and the PR waits for it; switch to
+# per-job filters then.
 name: Tests
 
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - content/**
+      - docs/**
+      - index.html
+      - structured-programs.html
+      - LICENSE*
   push:
     branches: [main]
   workflow_dispatch:

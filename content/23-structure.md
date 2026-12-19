@@ -1,225 +1,292 @@
 # A structure theorem for reactive components
 
-Böhm and Jacopini proved in 1966 that every flowchart can be written with sequence, selection and iteration. Their theorem is cheap in one direction, as Harel later showed: one loop and a variable simulate any flowchart. It became useful through the opposite question: which structure **cannot** be removed without extra variables (Knuth and Floyd, Kosaraju).
+Böhm and Jacopini proved in 1966 that every flowchart can be written with sequence, selection and iteration. The theorem is cheap in one direction. The folk version, traced by Harel in 1980, is that one loop and an extra variable simulate any flowchart. It became useful through the opposite question: which structure **can't** be removed without extra variables (Knuth and Floyd, Kosaraju).
 
-This chapter asks the same two questions of the component model:
+This chapter asks the same question of the component model. A statechart has hierarchy, parallel regions and Replicate. Which of these does a program's **behaviour** force, and which are a choice? When there is a choice, what does each option cost? The aim is guidance for shaping a hierarchy and for comparing two hierarchies of the same program, as trade-offs. It is not a canonical form.
 
-- What does a component's behaviour fix, independently of how its spec is written?
-- Which structure can't be removed?
+Chapter *From a flat statechart to a nested one* covers the structure that only saves writing: grouping states and lifting shared branches. This chapter covers the structure that can't be removed for free. That turns out to be about time.
 
-The answers are four results and a tool. They combine three independent proposals, drafted by separate agents from the same brief, and were checked against the specs with the interpreter.
+## Why time
+
+A component remembers things in exactly three places: its **configuration**, its **data** and its **pending timers**. A transition changes the configuration, and the data is a record that no transition loses. So for a program without timers, hierarchy carries nothing that a flat graph over the same data couldn't carry. Flattening always works, at some cost in size.
+
+Timers are different. A timer belongs to a state and is cancelled when that state is left. A timer that must keep running while the program moves between states therefore needs an owner that contains all of those states. That is a constraint on the shape of the hierarchy, and it comes from behaviour, not from taste.
+
+So the whole chapter follows one idea:
+
+> A future moment at which the program must act, and which its data doesn't record, is an **unrecorded deadline**. Each one has to be carried by a pending timer or by the configuration. Hierarchy keeps a carrying timer alive across the program's moves. Parallel regions keep two carriers alive when their lifetimes cross. Replicate keeps an unbounded number alive. The alternatives are to put the deadline in the data or in a port, to relay it between timers, or to count time in leaves. Each alternative has a cost.
 
 | Result | Says | Status |
 |---|---|---|
-| **T0** Cheap universality | With a port that wakes the program at a requested time, and extra data, every component is one state | Proven, trivial |
-| **T1** Modes | The modes and the moves between them are properties of behaviour | Proven, easy |
-| **T2** Span | A timer that outlives a change of mode rules out a flat statechart | Proven (dense time) |
-| **T3** Cross | Two timers that can each be cancelled while the other runs rule out a tree | Proven for step-level equivalence; a conjecture for effect-level equivalence |
-| **T4** Unbounded | Unboundedly many timers pending at once force Replicate | Proof sketch |
+| **T0** Cheap universality | With a port that wakes the program, and its traffic not observed, every component is one state | Proven, trivial |
+| **Lemma C** Carriers | Unrecorded deadlines live in timers or in the configuration | Proven |
+| **T2** Span | A change of mode while a deadline is pending forces hierarchy, or one of the costs above | Proven |
+| **T3a** Cross | Two lifetimes that cross once: Parallel, or a tree with a zombie timer | Proven |
+| **T3b** Streams | Two independently timed activities that each renew force Parallel | Proof sketch |
+| **T4** Unbounded | Unboundedly many independent deadlines force Replicate, unless the data records their start times | Proven |
 
-`python3 -m rcm classify SPEC` finds the modes and searches the scripts for witnesses of T2 and T3. It confirms each witness by replaying it.
+Each impossibility holds in dense time. In integer milliseconds it becomes a lower bound on size, because finitely many leaves can count the remaining time.
 
 ## Definitions
 
-These follow three decisions:
+**Timers.** A timer is written `after: {ms: E, …}` on a state, its owner.
+- It is armed when the owner is entered.
+- It fires at most once.
+- It is cancelled when the owner is exited or re-entered. The root is never exited.
 
-1. A timer step counts only through its effects.
-2. The view is not part of the model.
-3. A mode is what the component offers its environment.
+Today the notation requires E to be a literal. The results below also hold if E is computed from the data, the payload, props and `now()` (see *Purity, ports and time*), so they are stated for computed E.
 
-**Settled moment.** The state after a step, once eventless transitions and internal events are done. Passing states are never seen.
+**Time.** Time is either dense (the reals) or discrete (whole milliseconds). Each result says which.
+- `now()` is the wall-clock offset w plus the elapsed time.
+- A jump of the wall clock counts as an input.
 
-**Offer, and mode.** At a settled moment, the offer is:
-- **the events the component can handle**: a branch exists on an active state, with guards ignored. This covers view events and port events, in every active component.
-- **the timers it has running**, by duration.
+**State.** At a settled moment (after a step, once eventless transitions and internal events are done), a component is in the state σ = (c, d, P, w):
+- c is the configuration, including history registers;
+- d is the data;
+- P is the set of due times of the pending timers;
+- w is the wall-clock offset.
 
-Guards read data, so whether an event is currently *enabled* is data, not mode. The view is outside the model (chapter *The view contract*), so the offer says nothing about it.
+Functions are pure, so the future from time t is a function of σ, t and the inputs after t.
 
-A **mode** is a value of the offer. Two configurations that offer the same are the same mode. A spec is **mode-minimal** when no two reachable configurations offer the same thing.
+**Observation.** The observation is the sequence of settled moments at which the data, the commands or the outputs change. Each entry records:
+- the time;
+- the input, if there is one;
+- the data, the commands and the outputs.
 
-Handlers and timers belong to states, so the offer is always a function of the configuration. Of the old rule for state vs data, only one test remains: no two states may offer the same thing.
+Moments at the same time are kept as separate entries. A step that changes nothing is dropped, and state names are not observed. Two components X and S are **equivalent**, X ≡ S, when every timed input script gives the same observation. Equivalence covers the two questions in turn:
+- **Hidden variables.** The data is observed, so X can't hide an extra field. Harel's "extra variable" is excluded by the equivalence itself.
+- **Silent data changes.** X can't change its data at a step nobody sees, because a change of data is itself observed.
 
-**Two equivalences.**
-- **Step-level** (conformance): the golden traces as they are now. Every step counts, including a timer that fires and changes nothing.
-- **Effect-level** (the application). At each settled moment the observation is the data, the commands, the outputs and the mode, at their times. A step that changes none of these is dropped. Names of states that own transitions are ignored (`fired`, `after STATE`).
+**Classes.** Each class is a single chart, with child components inlined, and recursive Nest is excluded.
+- **Flat**: one exclusive root, with atomic leaves and timers on the root.
+- **Tree**: exclusive states only.
+- **Statechart**: parallel states added.
+- **Replicated**: Replicate added.
 
-Two specs are the **same application** when every timed input script gives the same effect-level observations.
+Charts outside Replicated have a bound on the number of timers pending at once.
 
-**Built-in assumptions.** Data and commands are observed, so a spec can't hide an extra field or a clock request: either one would show as a difference. Harel's "extra variable" is excluded by the equivalence itself. Functions are pure and timer durations are literals (see *Purity, ports and time*). Time is **dense**: an input can come at any real time, and the interpreter's integer milliseconds are a sampling of that (see *Discrete time*).
+**Families.** A family H is a set of reachable histories of S. Every history in it:
+- starts from the same initial wall clock;
+- ends at the same time t, with the same data and the same w;
+- then gets the same continuation of inputs.
 
-**Lifetimes.** A pending timer has an owner state. It ends in one of two ways:
-- **fired**: it expires and its branch runs;
-- **cancelled**: its owner is left or re-entered before it expires.
+A quantity **varies** over H when it takes uncountably many values (dense time), or k values (discrete time).
 
-**Witnesses.**
-- **Span.** An external input changes the mode while a timer τ, owned by a non-root state, stays pending without restart. τ then fires with an effect, and moving the input a little earlier or later does not move τ's expiry.
-- **Cross.** From one configuration, one input cancels timer A and keeps timer B, and another input cancels B and keeps A.
+**Carriers and deadlines.**
+- A pending timer of X is a **carrier** of a deadline e if its due time varies with e while everything else is held fixed.
+- A deadline is **unrecorded** at t if it varies over a family whose data is fixed.
+- A deadline is **never recorded** if no step of any history in H stores a time derived from it.
+- A deadline is **isolated** if it varies while S's data and every other deadline of S stay fixed.
 
 ## T0: cheap universality
 
-**Theorem.** Allow extra data fields and a port that wakes the program at a time it asks for, and ignore both in the observation. Then every component equals a component with one state.
+**Theorem.** Allow extra data fields and a port that wakes the program at a time it asks for. If both are left out of the observation, every component equals a component with one state.
 
 **Proof.**
-1. Store the configuration in a data field.
-2. Store every timer as a deadline field plus a wake-up request to that port, tagged with a generation number. An old reply carries an old generation and is ignored, which is the "latest wins" pattern of the image app.
-3. Write one branch per event that runs the step rule on these fields. ∎
+1. Store the configuration in a field.
+2. Store each timer as a deadline field, together with a wake-up request to the port. Tag each request with a generation number, so that a stale reply is ignored.
+3. Write one branch per event, which runs the step rule on these fields. ∎
 
-A port that only answers "what time is it?" is not enough: it never wakes the program, so it can't stand in for a timer.
+**Why it matters.** This is the Redux or Elm form of every program, so "every GUI fits the model" carries no information. The results below hold because the equivalence observes data and commands. T0 needs exactly those observations removed.
 
-**Why it matters.** This is the Redux or Elm form of every program. Because it always exists, the fact that "every GUI fits the model" carries no information. The results below hold only because the equivalence observes data and commands. Ignoring them is exactly what T0 needs.
+## Lemma C: where an unrecorded deadline can live
 
-## T1: modes are a property of behaviour
-
-**Theorem.**
-1. Equivalent components reach the same modes and the same moves between modes, (mode, event, mode).
-2. A mode-minimal component has exactly one reachable configuration per mode.
-
-So every mode-minimal spec of a behaviour has the same control states, up to renaming, and the same mode graph.
+**Lemma C.** Let X ≡ S. Over a family H, let e_h be S's first effect after t. Then e_h is a function of (c_h, P_h), X's configuration and pending due times at the end of history h.
 
 **Proof.**
-1. The mode is part of the observation, so equivalent components produce the same sequences of modes. Both their sets of modes and their edges between modes are read off those sequences.
-2. Mode-minimal means the map from configuration to mode is injective on reachable configurations. ∎
+1. With the continuation fixed, every step X takes before its first effect is either a fixed input or a timer step.
+2. None of these steps changes d, because a change of data would be an effect.
+3. A step at time s arms timers due at s + E(c, d, s). ∎
 
-**Why it matters.** The proof is trivial; the content is the definition. The mode graph is a description of an application above its code. It can be compared across applications and checked against an implementation.
+**Corollary.** If e_h varies while P_h is fixed, X needs k configurations. In dense time that is impossible, so some pending timer carries the deadline.
 
-When a spec is not mode-minimal, the configurations that share a mode hold a distinction that changes nothing the environment can do. The rule says that distinction belongs in data. Moving it there changes the record, so the result is a refactoring of the spec rather than an equivalent spec.
+**Lemma C′.** Suppose no step stores a time derived from the deadlines. Then every step time of X after t is a base time plus a sum of durations E(c, d, s):
+- the base time is t, or a due time in P_h;
+- each duration is computed from a configuration, from data that holds no such time, and from the time s of an earlier step.
 
-**Example: Blackjack.** `rcm classify` finds 5 reachable configurations and 4 modes.
+So each due time depends on at most one deadline's phase.
 
-| Mode | Offers | Runs |
+## T2: a change of mode during a deadline
+
+**Span.** A span is a family H, together with two continuations i and i′ from the end of each history. One of them may be "no input", and neither is a clock jump. It satisfies two conditions:
+1. **Twins.** After i and after i′, S has the same data and the same w, but different futures.
+2. **Unrecorded.** S's first effects after i, and after i′, are one-to-one functions of a single parameter of H.
+
+The simplest span has i′ = "no input", and an input i that changes no data while a timer runs on through it, for example opening the find bar while the typing timer runs.
+
+**Theorem T2.** If S has a span, every flat F ≡ S has at least k leaves. In dense time, no flat F exists.
+
+**Proof.**
+1. Group the histories by F's leaf just before the input. There are at most L groups.
+2. Within a group, suppose F kept its leaf on both i and i′. The data and w are equal after both, so F's states would be equal, and so would its futures. That contradicts the twins condition.
+3. So, within the group, F exits its leaf on one of the two continuations, always the same one. The leaf it enters is fixed by the group.
+4. F's pending timers are then the new leaf's timers, armed from (d, t), and the root's timers, which are fixed by the initial wall clock.
+5. By Lemma C, the first effect is constant on the group. It is one-to-one in the parameter, so the group holds only one history.
+6. So k ≤ L. ∎
+
+**The trade-off.** A deadline that outlives a change of mode can live in any of these places:
+
+| Where the deadline lives | Structure | Cost |
 |---|---|---|
-| WaitingForDeal, RoundOver | Deal | – |
-| Shuffling | `Random.shuffled` | – |
-| PlayerTurn | Hit, Stand, Split | – |
-| DealerTurn | – | 600 ms |
+| One live timer, whose owner contains every state visited meanwhile | Nest or Parallel | Depth. The owner is fixed by the deadline's lifetime |
+| A relay: a chain of timers that hand over at their own silent firings | Tree, with lower owners | A silent firing at each handover |
+| The data: a `deadline` field, and `after: deadline − now()` on each leaf | Flat | The record changes, so this is a refactoring. The timer is re-armed on every leaf. `now()` jumps with the wall clock. Exact only when durations have the deadline's resolution |
+| The configuration: one leaf per remaining time | Flat | k leaves: infinitely many in dense time, about duration/resolution in discrete time |
+| A hybrid: a coarse deadline in the data, with the rest in leaves | Flat | Both costs, each smaller |
+| A port alarm, "wake me at T", whose reply is an input | Flat | The commands change, so this is a refactoring. The timing leaves the model and the tool |
 
-`WaitingForDeal` and `RoundOver` offer the same thing. The only difference is whether a finished round is on the table, and a flag could carry that: Deal clears the table only if there is one. Blackjack's mode graph is a four-node cycle: deal, shuffle, play, the dealer plays, back.
+A deadline that is a function of (d, `now()`) needs no carrier that survives a move. Every leaf can re-arm it, so it forces no structure.
 
-## T2: a span rules out a flat statechart
+**Discrete time.** In integer milliseconds a flat F can count the remaining time in its leaves. T2 then says that F needs at least k leaves, where k is the number of distinguishable remaining times.
 
-**Theorem.** Let a component S have a **recurrent** span: one that can happen after any amount of time, for example because the program returns to the same state. Then no flat statechart (one exclusive root with atomic children) is equivalent to S.
+**Corollary (L4).** Chapter *From a flat statechart to a nested one* moves a timer up to a group only when nothing moves between the group's members. T2 explains the rule. A move between members that is a span has no flat version, unless one of the costs in the table is paid.
 
-**Proof.** Suppose a flat F is equivalent to S. Fix a span late enough that every timer F's root ever starts has already fired. The root is never left, so each of its timers fires once; there are finitely many, so such a span exists by recurrence.
+## T3: crossing lifetimes, Tree against Parallel
 
-1. Let τ start at t₀ and be due at t₀ + d. Let the input come at t₁. Pick an open interval I around t₁ that contains no other step of S. By the span condition, moving the input to any t ∈ I changes nothing before it and does not move τ's expiry.
-2. At time t, the mode changes. F's mode depends only on its leaf, so F changes leaf. Leaving a leaf cancels its timers, and the root has none left, so **every** timer F has pending afterwards started at t.
-3. Take a script with no input after the moved one. Every later step of F is then a timer step. Each of its timers started at t or at a later timer step, and every duration is a literal. So every later step of F happens at t + δ, where δ is a finite sum of F's literal durations. F has finitely many literals, so the set D of these sums is countable.
-4. S has an effect at t₀ + d, so F must have a step there: t₀ + d − t ∈ D. That holds for every t in I. I is an interval, so it has uncountably many points, and D is countable: a contradiction. ∎
+In a tree, the active states form a chain, and a transition exits a suffix of that chain. So if A's owner is an ancestor of B's owner, every step that cancels A also cancels B. Two lifetimes **cross** when each of the two timers can be cancelled while the other survives.
 
-The proof never looks at F's data, so it holds when functions read `now()` and store the time (see *Purity, ports and time*). It does need the durations to be literals.
+**Theorem T3a (a single cross costs a zombie).** Let H be a two-parameter family in which deadlines A and B vary independently. Both are isolated and never recorded. From the end of every history:
+- input 1 cancels A and keeps B;
+- input 2 cancels B and keeps A.
 
-**Corollary (L4 is exact).** Chapter *From a flat statechart to a nested one* moves a timer up to a group only when nothing moves between the group's members. T2 shows that condition is not just sufficient. Wherever a member-to-member move is a span, no flat version exists.
+Then every tree X ≡ S keeps pending, on input 1 or on input 2, a carrier of the deadline that S cancelled: a **zombie**. Another step must remove it before it fires, or it must fire with no effect, through a guard.
 
-**Why it matters.** This is the Kosaraju-type result. A timer that outlives a change of mode is structure that can't be written flat without extra variables. The extra variable is exactly what T0 adds, and the equivalence observes it. It is the first behavioural reason for hierarchy: Nest, or Parallel, which also lets a timer survive changes in another region.
+**Proof.** Restrict to a subfamily on which X's configuration is constant. One exists for almost every point, because the configuration is a measurable function of the input times. Then:
+1. Suppose input 1 removes every A-carrier and input 2 removes every B-carrier.
+2. After input 1, S keeps B, so X must carry it (Lemma C).
+3. Timers armed at input 1's time don't vary with B. So some B-carrier that was already pending survives, and its owner O_β is not exited.
+4. A transition and its eventless follow-ups exit a suffix of the chain. So every A-carrier's owner lies strictly below O_β.
+5. In the same way, every B-carrier's owner lies strictly below the owner O_α of a surviving A-carrier.
+6. So O_β lies below O_α, and O_α below O_β, a contradiction. ∎
 
-**Discrete time.** In integer milliseconds, a flat F *can* emulate a span. It chains leaves that all offer the same thing, each with a 1 ms timer, and counts time in its configuration; no effect shows. That needs at least as many leaves as the timer has milliseconds. In discrete time, T2 becomes a size bound instead of an impossibility. The same holds for timed automata, whose clocks are dense for the same reason. `now()` weakens the bound further for some programs. If S keeps τ's start time in its data, a flat F can poll instead: one leaf with a 1 ms timer back to itself and a guard comparing `now()` with the stored time. The polling steps change nothing, so no effect shows, and the size bound no longer applies to such an S.
+**Theorem T3b (renewing streams force Parallel). Proof sketch.** Let S have two streams of deadlines, A and B, in dense time:
+- each stream is isolated from the other and never recorded;
+- each stream has infinitely many deadlines;
+- at infinitely many armings of A a B-carrier is live, and the reverse.
 
-## T3: a cross rules out a tree
+Then no finite tree is equivalent to S. Two parallel regions suffice.
 
-**Theorem (step-level equivalence).** If S has a cross, no statechart with exclusive states only (a tree) is step-level equivalent to S, however many states it has.
+**Sketch.**
+1. A timer fires once, and an entry arms finitely many timers. So each stream needs infinitely many fresh carriers.
+2. A fresh A-carrier is armed at a step whose time is the due time of an A-carrier, or at an input that starts A.
+3. By Lemma C′, B can't be recomputed at that step, so the live B-carrier's owner must stay active.
+4. In a tree, entering a state while O stays active means entering strictly below O.
+5. Each time the upper stream needs a fresh carrier, it is entered below the other stream's live carrier. So the depth grows without bound.
 
-**Proof.** Take the cross: from configuration x, input 1 cancels A and keeps B, and input 2 cancels B and keeps A. Suppose a tree T is equivalent.
-1. At step level every timer step is observed, so a timer that S cancels must be cancelled in T too. Otherwise T would show a firing that S doesn't have. A timer that S keeps must be kept in T, by the argument of T2.
-2. In T, the timers realising A and B have owners that are both active at x. In a tree the active states form a chain, so one owner is an ancestor of the other. Say A's owner is above B's.
-3. Input 1 cancels A, so it leaves A's owner, and so also B's owner, which is below it. That cancels B, which input 1 keeps: a contradiction. The other order fails on input 2 in the same way. ∎
+Step 5 still needs writing out with that measure. A batch of carriers armed at once delays the growth but doesn't stop it.
 
-**Effect-level equivalence: a conjecture.** At effect level, step 1 fails. T may keep a timer pending and let it fire later with no effect, using a guard that checks where it now is. A single cross can then be absorbed by a few more states. The conjecture is that a **repeatable** cross still rules out every finite tree. Each repetition seems to force a new owner below the previous one, which would need unbounded depth. This is open.
+**What this says.**
+- **A single cross is a trade-off.** Use Parallel, or a tree with one zombie timer and a guard.
+- **Two activities whose timing is independent and renews force Parallel.** Examples: a stopwatch and an hourly chime, a sync interval and a retry backoff, or two countdowns started separately.
+- **Neither theorem needs a cancellation.**
 
-**Why it matters.** It gives a behavioural reason for Parallel: two activities whose lifetimes cross. The mail client's sync and retry timers are an example. Without a cross, parallel regions are a matter of economy: they make the spec smaller, which is the size result of Drusinsky and Harel (from memory), not a matter of what can be expressed.
+## T4: independent deadlines force Replicate
 
-## T4: unbounded lifetimes force Replicate
+**Theorem T4.** Suppose that over H, S holds n deadlines that vary independently over an open set (dense time) and are never recorded. Then every X ≡ S outside Replicated has at least n timers pending at t. If n has no bound, S needs Replicate.
 
-**Theorem (sketch).** If the number of timers that can be pending at once, each later firing with an effect, has no bound, then no component without Replicate is equivalent.
+**Proof.** By Lemma C′, each due time of X depends on one deadline's phase. By Lemma C, applied to each deadline in turn, each of the n deadlines needs its own carrier pending at t. ∎
 
-**Proof idea.** Without Replicate, a component has finitely many (state, timer) pairs, each with at most one live instance, so it has a bound K. Now start K + 1 timers at freely chosen times. Their expiries are K + 1 effects at independent times. As in T2, data and finitely many configurations can't remember K + 1 real numbers, so K + 1 timers would have to be pending. ∎
+**Why "never recorded".** Suppose S stores a start time p and erases it later. Then X can pack two deadlines into the due time of one timer, for example `E = 100 + 30·p`, and unpack them with `now()` when it fires. A pair of specs built this way matched on all 465 cases tried, with one timer where S had two.
 
-**Why it matters.** It is the behavioural reason for Replicate, such as the kitchen's timers. No script can show unboundedness, so the tool only reports the largest number it saw.
+**The trade-off.** Keeping the start times in the data lets one timer, plus decoding, stand in for Replicate. This is a refactoring of the record.
 
 ## The hierarchy
 
-Let Flat be one exclusive root with atomic children, Tree have exclusive states only, Statechart add parallel states, and Replicated add Replicate. Then:
+- **Effect level, dense time:**
+  - T2 separates Flat from Tree: a tree with a span is not flat.
+  - T3b separates Tree from Statechart.
+  - T4 separates Statechart from Replicated.
+- **Discrete time:** each separation becomes a size bound.
+- **With T0's unobserved data and wake-up port:** all four classes are equal.
 
-- **Effect level:** T2 gives Flat ⊊ Tree, and T4 gives Statechart ⊊ Replicated.
-- **Step level:** T3 also gives Tree ⊊ Statechart.
-- **With T0's extra data and wake-up port:** all four classes are equal.
+This parallels Kosaraju's hierarchy of goto-free programs: strict without auxiliary variables, collapsed with them. It is only an analogy. Kosaraju's hierarchy is infinite, and here the strictness comes from dense time, not from the depth of loop exits.
 
-This is the same picture as Kosaraju's hierarchy of goto-free programs: strict without auxiliary variables, collapsed with them.
+**Conjecture: everything else is size.** Shared branches, entry and exit actions, and history compile into a flat chart. History needs duplicated states for this, because a history field would change the record. The conjecture is that this changes only the size of the spec (after Drusinsky and Harel), not what the program can do.
 
-**What forces structure is only lifetimes.** Shared branches, entry and exit actions, history and cross-level transitions all compile away into a flat statechart with the same data (chapter *From a flat statechart to a nested one*, and Böhm–Jacopini's construction for single entry). Only timers, and the child components that own them, carry structure that behaviour can see.
+## Guidance: shaping and comparing hierarchies
 
-**What forces structure depends on how time is modelled.** Timers scoped to states give the hierarchy above. With a clock any transition can reset, as in timed automata, a flat chart could reset a clock on entry to a group, and hierarchy would only be economy. With a port that wakes the program, and its traffic left out of the comparison, everything is T0. A port that only tells the time changes nothing.
+1. **List the deadlines.** For each timer of the behaviour, determine:
+   - its lifetime (the moves made while it is pending);
+   - whether the data records its deadline;
+   - whether it renews.
+
+   Recorded deadlines force nothing.
+2. **Place the owners (Lemma C, T2).** An unrecorded deadline is carried through its lifetime in one of these ways:
+   - by a timer whose owner contains every configuration visited meanwhile;
+   - by a relay of timers, each covering its own stretch;
+   - by the configuration, for finitely many values;
+   - or it is moved to the data or to a port.
+
+   Without relays, the lowest possible owner is the least common ancestor of the states visited meanwhile. A higher owner adds zombie firings, which need a guard.
+3. **Check the cancellation order (T3).** When two lifetimes cross, use one of:
+   - Parallel;
+   - a zombie timer, which is not possible if both deadlines renew independently;
+   - moving one deadline into the data.
+4. **Count the deadlines (T4).** The number pending at once must be bounded for a fixed chart. Otherwise use Replicate, or keep the start times in the data.
+5. **Compare two hierarchies.** For each deadline, write down where each hierarchy keeps it (timer, relay, data, configuration or port) and what that costs:
+   - zombie firings and guards;
+   - relay firings;
+   - fields added to the record;
+   - leaves that encode time;
+   - port traffic.
+
+   The differences between two hierarchies of the same behaviour are exactly these costs, plus the size differences covered by chapter *From a flat statechart to a nested one*.
+
+**Modes as vocabulary.** The *offer* of a configuration is the events it can handle (guards ignored) and the timers it declares. It is a useful way to talk about state against data. Two configurations that offer the same thing usually hold a distinction that belongs in the data. In the watch, 94 configurations offer only 20 different things: the nine set-time states, for example, differ only in which field is being set.
+
+The offer is a property of the spec, not of behaviour, so the results above don't use it. A guard that is always false still adds its event to the offer.
 
 ## Purity, ports and time
 
-The results hold for every spec the notation accepts, as long as two rules hold. Only the second is about time. The first is general; time is just where it is most often broken.
+The results hold for every spec the notation accepts, as long as functions are pure.
 
-**Rule 1: functions are pure.** Guards, actions and payload functions compute their result from their inputs only: the data, the event payload, props and the configuration. Everything else reaches the program as an event, from a port or a timer, and the trace records it. A function that reads anything else has an input the trace doesn't show. Replaying a script then stops giving the same run, and "the same observations for every script", which every result here compares, stops meaning anything.
+**Rule: functions are pure.** Guards, actions and payload functions compute their result only from:
+- the data;
+- the event payload;
+- props;
+- the configuration;
+- the time of the step, through `now()`.
 
-The most common slip is reading the clock inside an action, as `time.time()`, `datetime.now()` or `Date.now()`. The fix for that one is `now()`, which returns the time of the current step (below). Other slips are random numbers, files, environment variables, the network, and state kept between calls. The fix for those is to ask a port and store the answer in the data.
+Everything else reaches the program as an event, from a port or a timer, and the trace records it. A function that reads anything else has an input the trace doesn't show, so replaying a script stops giving the same run.
+- **The commonest slip** is reading the clock inside an action. Use `now()` instead.
+- **For random numbers, files, the environment or the network,** ask a port and store the answer.
 
-**Rule 2: the program's own timing is written as literal timers.** Timers are the only thing that makes a program act when no event arrives, and the structure the theorems detect lives in their lifetimes. A literal duration is the same on every entry, so a state that is entered can't continue a timer that started before it. That is what makes a span impossible for a flat chart (T2).
+**`now()`: the wall-clock time of the step.** `now()` returns the wall-clock time of the current step, as Unix time in UTC to the millisecond. Every function in a step sees the same value, and the trace records it.
+- **Elapsed time and the calendar.** Timers run on elapsed time. `now()` is the calendar, and it can jump.
+- **Which to use.** To time something, use `after:`. To compare a date with today, use `now()`.
+- **Time zones** arrive through a port or `props`.
 
-A duration computed when the timer starts, such as `after: {ms: deadline - now}`, breaks this, even though it is computed only once. Each state can then arm "the time left", and a flat chart can imitate a group timer:
+**Timer durations.** The notation currently requires `after: ms` to be a literal whole number. That rule was there to protect the theorems, and it doesn't: the results above hold for computed durations too. Allowing them makes the trade-offs visible. For example, row 3 of the table in T2 is only possible with a computed duration. Rejecting it hides the choice instead of explaining it.
 
-```yaml
-TypingA: {entry: setDeadline, after: {ms: deadline - now}, on: {Edit: TypingB}}
-TypingB: {after: {ms: deadline - now}, on: {Edit: TypingA}}
-```
+**What a port may do.** Anything: what crosses a port is observed. But timing that a port provides (an alarm, a ticker, polling) is outside these results, and `rcm classify` doesn't see it.
 
-Moving from A to B 100 ms in arms 200 ms, so the timer fires at 300 ms, as the group's timer would. This needs a start time in the data. Programs may keep one, and any program can be given one, so the classification would then measure what the data holds, not the structure.
+**How `rcm` enforces purity.**
+- **Python implementations are scanned.** The scan reports:
+  - imports such as `time`, `random` and `os`;
+  - clock reads such as `datetime.now()`;
+  - `global` and `nonlocal`;
+  - calls such as `open` and `eval`.
 
-**What a port may do.** Anything: what crosses a port is observed, so it can't hide a difference. What a port does is outside the theorems, though.
-
-| Use | Allowed | Effect on the results |
-|---|---|---|
-| Read the time of the step with `now()` | Yes | None: it is an input, and the trace records it |
-| Ask a port for something (a file, a random number) and store the answer | Yes | None: the answer is an input, and the trace records it |
-| Keep times, dates and durations in the data | Yes | None |
-| A port that sends events later (an alarm, a ticker, polling) | Yes | That timing is outside T2–T4. `rcm classify` sees only `after` timers, so it may report "no witness" for a program whose structure is carried by port events |
-| Read the clock, or anything else, inside a function | No | Breaks rule 1 |
-| Compute an `after` duration | No | Breaks rule 2 |
-
-**`now()`: the wall-clock time of the step.** Every step happens at one moment: the time its event arrived, or a timer's due time. `now()` returns that moment's wall-clock time, as Unix time in UTC to the millisecond (a `google.protobuf.Timestamp`). Every function in the step sees the same value, and the trace records it, so `now()` is pure. A program that never calls it is unaffected.
-
-- **Why not a clock port.** Asking a port for the time means sending a command and waiting for the reply event. The answer is stale by the time it arrives, and the program needs a state for the wait and has to decide what happens to the events in between. The runtime already knows each step's time, so it simply stamps the step.
-- **Wall clock and timers are different clocks.** Timers run on elapsed time. `now()` is the calendar, and it can jump, for example when the user changes the date or a time sync corrects it. A jump moves `now()` and never a timer. To compare a date with today, use `now()`. To time something, use `after:`: the difference between two readings of `now()` is wrong across a jump.
-- **Time zones.** `now()` is UTC. "Today" depends on the user's time zone, which belongs to the outside world: it arrives through a port or `props`, and is kept in the data.
-- **The results.** T2's proof doesn't depend on the data, and T3's never touches it, so both still hold. Only the discrete-time bound is weaker (see *Discrete time*). T0 needs much more than `now()`: a port that wakes the program at a requested time, *and* its traffic and fields left out of the comparison.
-
-**How `rcm` enforces the rules.** A spec that breaks either rule is rejected when it loads.
-- Native Python implementations are scanned. The scan reports:
-  - importing `time`, `random`, `os` or a similar module;
-  - reading the clock, as `datetime.now()` or `date.today()` (`datetime` itself is allowed, to do arithmetic on `now()`);
-  - `global` or `nonlocal`, and calls such as `open` or `eval`.
-
-  This is a scan of the source: it catches the usual slips, not every possible one.
-- CEL bodies are pure by construction.
-- The C++ and Rust implementations are not scanned. The golden traces catch an impurity once it shows in the data. Those targets don't provide `now()` yet.
-- `after: ms` must be a positive whole number.
+  It catches the usual slips, not every one: an aliased import, or module-level state, still gets through.
+- **CEL bodies** are pure by construction.
+- **The C++ and Rust implementations** are not scanned. The golden traces catch an impurity once it shows in the data.
 
 ## What the repository's programs show
 
-`rcm classify` on every spec, with its own scripts. For the editor and the mail client it also uses two small witness scripts in `tests/fixtures/classify/`.
+`rcm classify` replays each spec's scripts and looks for candidate witnesses. A candidate supports a result only once its hypotheses are checked. The table shows how far that has gone.
 
-| Program | Modes / configurations | Structure found | Witness |
+| Program | Modes / configurations | Candidate | Status under the results above |
 |---|---|---|---|
-| Blackjack | 4 / 5 | no witness | – |
-| Mastermind | 4 / 5 | no witness | Won and Lost are one mode |
-| Drawing | 4 / 5 | no witness | Pressed and Moving are one mode |
-| Image app | 9 / 15 | no witness | e.g. Saved and Unsaved offer the same |
-| Editor | 10 / 10 | not flat | the 1 s typing timer outlives opening the find bar |
-| HMI | 22 / 22 | not flat | the 60 s login timer outlives signing in; Setup, Rest and Summary likewise |
-| Mail | 17 / 17 | not a tree (step level) | Retry cancels the retry and keeps the sync; from the same point Refresh does the opposite |
-| Kitchen | 7 / 11 | not flat | one timer's tick outlives another timer starting |
-| Platformer | 8 / 15 | not flat | the frame clock outlives a jump |
-| Watch | 20 / 94 | not flat | the 2-minute `Inactivity` timer outlives `aUp`; the stopwatch and the quartz tick likewise |
+| Blackjack, Mastermind, Drawing | 4 / 5 | none | – |
+| Image app | 9 / 15 | none | – |
+| Editor | 10 / 10 | the 1 s typing timer runs on while the find bar opens | Data-silent: T2 applies, if the typing deadline is unrecorded |
+| HMI | 22 / 22 | the 60 s login timer runs on through signing in; likewise Rest and Summary | Data-silent: T2 applies. `Choose` changes data and needs a twin |
+| Mail | 17 / 17 | sync and retry cross | T3a candidate. Both renew, so possibly T3b. Not checked |
+| Kitchen | 7 / 11 | independent countdowns | T4 candidate |
+| Platformer | 8 / 15 | the frame clock runs on through a jump | `JumpDown` changes data and needs a twin |
+| Watch | 20 / 94 | `Inactivity`, the stopwatch and the quartz tick | Not re-checked. The stopwatch against the chime is a T3b candidate that no script plays |
 
-**What this says above the code.**
-
-- **The watch keeps data in control states.** 94 configurations offer only 20 different things. For example, the nine set-time states offer the same buttons and run the same timers. Which field is being set is data, by the model's own rule. Harel's chart uses states for it because statecharts had no record.
-- **The editor and the HMI are not flat, and the reason is timing, not layout.** Their parallel regions own no timers that cross, so as far as the scripts show, the regions are economy.
-- **The mail client is the one program whose parallelism is behavioural** (at step level): its sync and its retry each run on while the other is cancelled.
-- **No witness means only that the scripts did not find one.** The watch probably has a cross (the stopwatch against the hourly chime), but no script plays it.
+No candidate means only that the scripts didn't find one. Recurrence and the "never recorded" condition are not checked by the tool.
 
 ## The tool
 
@@ -227,38 +294,49 @@ Moving from A to B 100 ms in arms 200 ms, so the timer fires at 300 ms, as the g
 python3 -m rcm classify SPEC.yaml [SCRIPT.yaml ...] [--json]
 ```
 
-It runs the scripts (by default the spec's `scripts/`) with the reference interpreter. After every step it records the configuration, the mode and every pending timer. Then:
+The tool replays the scripts with the reference interpreter. After every step it records the configuration, the offer and every pending timer. Then:
+- **Offers:** it groups the reachable configurations by offer.
+- **Spans:** it looks for an input that changes the offer while a non-root timer stays pending. It confirms the candidate by replay: the timer fires on time with an effect, and it still fires at the same moment when the input is delayed by 1 ms.
+- **Crosses:** it looks for two inputs that, from the same configuration, cancel two timers in opposite ways.
 
-- **Modes.** It groups the reachable configurations by mode and lists the groups with more than one configuration, naming the states they differ in.
-- **Spans.** It looks for an external step that changes the mode while a non-root timer stays pending. It confirms each one twice:
-  1. replay to that step, add no input, and check that the timer fires on time with an effect;
-  2. replay with the input 1 ms later, and check that the timer still fires at the same moment.
-- **Crosses.** It looks for two configurations, in any scripts, that are the same and from which the two inputs cancel the two timers in opposite ways. It confirms each one by replaying one script to that point and applying the other script's input there.
+Each result is a **candidate**, not a proof. The tool doesn't yet check:
+- the twins condition;
+- that the deadline is unrecorded;
+- recurrence;
+- renewing streams.
 
-A confirmed witness proves its result, under the assumptions above. That includes recurrence for T2, which the tool does not check. Finding none proves nothing.
+The next version should do those checks, and report for each deadline where it lives and what that costs.
 
 ## Proposed changes to the model
 
-Not made yet; each needs a decision.
+None of these have been made yet. Each needs a decision.
 
-1. **Restate the rule for state vs data** with the offer: a distinction is a control state only if it changes the events the component can handle or the timers it runs. "Changes the structure of the view" becomes advice to view authors.
-2. **Name the two equivalences** in *The formalism*: step-level for conformance, effect-level for "the same application".
-3. **Allow guarded initial transitions.** This would make "history = data + guarded initial" literal. It would also give the Böhm–Jacopini construction directly: a compound entered in several places gets one entry register and one guarded initial.
-4. **Record timer steps by a timer name** rather than by owner, so traces of restructured specs can be compared directly.
+1. **Allow computed timer durations**, from the data, the payload, props and `now()`. Decide what a duration of zero or less means.
+2. **Give deadlines an elapsed clock.** A deadline stored with `now()` moves when the wall clock jumps; a timer doesn't. The options:
+   - accept that;
+   - add an elapsed-time reading;
+   - add `after: {at: …}` on the elapsed clock.
+3. **Name the equivalences** in *The formalism*:
+   - effect level, without state names, for "the same application";
+   - golden traces for conformance.
+4. **Restate the rule for state against data,** using offers as advice.
 
 ## Open questions
 
-- T3 at effect level: does a repeatable cross rule out every finite tree?
-- Does a component with no cross always have an equivalent tree, possibly with more states?
-- Is there a mode-minimal equivalent with the same record whenever the merged states differ only in their timers?
+- Write out step 5 of T3b.
+- Is "everything else is size" true, and by how much?
+- Is there a weaker hypothesis than "twins" under which T2 still holds when the input changes data?
+- In discrete time, what are the exact size bounds of T3b and T4?
 
 ## References
 
-All from memory:
+From memory; to be checked.
 - Böhm and Jacopini, *CACM* 9(5), 1966.
 - Knuth and Floyd, *Information Processing Letters* 1(1), 1971.
+- Ashcroft and Manna, *IFIP Congress*, 1971.
 - Kosaraju, *JCSS* 9(3), 1974.
 - Harel, "On Folk Theorems", *CACM* 23(7), 1980.
 - Harel, "Statecharts", *Science of Computer Programming* 8, 1987.
 - Alur and Dill, "A theory of timed automata", *TCS* 126, 1994.
 - Drusinsky and Harel, "On the power of bounded concurrency I", *JACM* 41(3), 1994.
+- Henzinger, Manna and Pnueli, "What good are digital clocks?", *ICALP*, 1992.

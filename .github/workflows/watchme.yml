@@ -1,0 +1,44 @@
+# Cross-checks specs/watch against the conformance walk of github.com/j-brent/watch-me (public):
+# tests/xcheck_watchme.py reads the rows of watch-me's tools/verify.py, plays each one against our
+# watch with the reference interpreter, and checks the transitions, active states and forbidden
+# lines that watch-me expects. Pure Python; no app is built.
+#
+# Run it by hand (Actions → Watch-me cross-check → Run workflow) or from another workflow
+# (`uses: ./.github/workflows/watchme.yml`). No workflow calls it yet.
+name: Watch-me cross-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      watchme_ref:
+        description: Branch, tag or commit of j-brent/watch-me to check against
+        required: false
+        default: main
+  workflow_call:
+    inputs:
+      watchme_ref:
+        description: Branch, tag or commit of j-brent/watch-me to check against
+        type: string
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  xcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: j-brent/watch-me
+          ref: ${{ inputs.watchme_ref || 'main' }}
+          path: watch-me
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Cross-check the watch against watch-me's verify.py
+        run: python3 tests/xcheck_watchme.py watch-me

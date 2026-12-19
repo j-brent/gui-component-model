@@ -1,0 +1,153 @@
+# Runs every test suite on pull requests and on pushes to main:
+#   python  the reference interpreter: tests/test_rules.py and the golden traces (rcm all)
+#   qml     the Python + QML apps (PySide6, offscreen): tests/test_qt_host.py, tests/test_qml_replays.py,
+#           and the live-mode checks of tests/test_live_sim.py against the reference loopback
+#   cpp     the generated C++/QML apps, built for the desktop with Qt 6.4 and protobuf 3.21 from
+#           Ubuntu 24.04: tests/test_cpp_target.py and the live-mode checks
+#   rust    the generated Rust + egui apps: tests/test_rust_target.py and the live-mode checks
+# Each app is built from what is committed in apps/; nothing is regenerated here.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APPS: "mastermind hmi blackjack watch kitchen image editor drawing mail platformer"
+  LIVE_APPS: "hmi watch editor image mail"      # the specs with a live/ folder
+  QT_QPA_PLATFORM: offscreen
+  # Libraries Qt needs at run time, offscreen included (PySide6 wheels and the system Qt alike)
+  QT_RUNTIME_LIBS: >-
+    libegl1 libgl1 libopengl0 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libglib2.0-0t64
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rules
+        run: python3 tests/test_rules.py
+      - name: Golden traces
+        run: python3 -m rcm all
+
+  qml:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Qt runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $QT_RUNTIME_LIBS
+      - run: pip install -r requirements.txt
+      - name: Live-mode smoke test of the QML host
+        run: python3 tests/test_qt_host.py
+      - name: QML apps replay the golden traces
+        run: python3 tests/test_qml_replays.py
+      - name: Live mode against the simulators (reference and QML)
+        run: |
+          fail=0
+          for app in $LIVE_APPS; do
+            echo "::group::$app"
+            python3 tests/test_live_sim.py --app $app ref qml || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+
+  cpp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Qt 6 Quick, protobuf and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $QT_RUNTIME_LIBS \
+            cmake ninja-build g++ libgl-dev libegl-dev \
+            qt6-base-dev qt6-declarative-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript \
+            libprotobuf-dev protobuf-compiler
+      - run: pip install -r requirements.txt
+      - name: Build the C++ apps
+        run: |
+          for app in $APPS; do
+            echo "::group::$app"
+            cmake -S apps/$app-cpp -B build/$app -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/$app
+            echo "::endgroup::"
+          done
+      - name: C++ apps replay the golden traces
+        run: |
+          fail=0
+          for app in $APPS; do
+            python3 tests/test_cpp_target.py build/$app $app || fail=1
+          done
+          exit $fail
+      - name: Live mode against the simulators (C++)
+        run: |
+          fail=0
+          for app in $LIVE_APPS; do
+            echo "::group::$app"
+            python3 tests/test_live_sim.py --app $app cpp build/$app || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Qt runtime libraries (the live-mode test imports the Qt host)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $QT_RUNTIME_LIBS
+      - run: pip install -r requirements.txt
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/*-egui/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('apps/*-egui/Cargo.lock', 'rcm/hosts/rust/**') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Build the Rust apps
+        run: |
+          for app in $APPS; do
+            echo "::group::$app"
+            (cd apps/$app-egui && cargo build --release)
+            echo "::endgroup::"
+          done
+      - name: Rust apps replay the golden traces
+        run: python3 tests/test_rust_target.py all
+      - name: Live mode against the simulators (Rust)
+        run: |
+          fail=0
+          for app in $LIVE_APPS; do
+            echo "::group::$app"
+            python3 tests/test_live_sim.py --app $app rust || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail

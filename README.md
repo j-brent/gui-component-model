@@ -6,6 +6,7 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `content/examples/*.json` – the nine modelled programs (statechart tree, data, ports, transitions, lessons)
 - `content/sources.json` – references
 - `index.html` – renders the content; holds no content of its own
+- `structured-programs.html` – renders the essay `content/essays/structured-programs.md`: the model compared with the structured program theorem
 - `content/02b-boundaries.md`, `content/07-notation.md`, `content/coverage-sample.json` – round two
 - `specs/<name>/` – specs in notation v0, function implementations, scripts, golden traces
 - `rcm/` – Python reference interpreter: `python3 -m rcm all`, `python3 -m rcm check SPEC`

@@ -41,3 +41,5 @@ python3 -m rcm preview specs/blackjack/blackjack.yaml specs/blackjack/scripts/sp
 python3 -m rcm preview specs/blackjack/blackjack.yaml specs/blackjack/scripts/dealer-busts.yaml specs/blackjack/views/preview-dealer-busts.json
 python3 -m rcm preview specs/watch/watch.yaml specs/watch/scripts/set-time.yaml specs/watch/views/preview-set-time.json
 python3 -m rcm preview specs/watch/watch.yaml specs/watch/scripts/both-alarms.yaml specs/watch/views/preview-both-alarms.json
+# model views (viz/*.html) and the graphs the explainer draws its statecharts from (content/graphs/*.json)
+python3 -m rcm viz-all specs viz --graphs content/graphs

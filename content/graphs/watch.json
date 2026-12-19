@@ -1,0 +1,4553 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/watch/watch.yaml",
+ "root": "Watch",
+ "components": {
+  "Watch": {
+   "name": "Watch",
+   "file": "watch.yaml",
+   "doc": "A digital watch with four buttons (a upper left; b, c, d on the right): time, date, two alarms, an hourly chime, a stopwatch, a backlight and a beep test, powered by a battery that can weaken, die or be removed. Six orthogonal components as in the paper, plus three for what the paper leaves to the hardware: the 2-minute return timer, the quartz second, and the stopwatch counter.\n",
+   "root": "Watch",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "aDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "aUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "bDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "bUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "cDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "cUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "dDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "dUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Battery.inserted",
+     "kind": "port",
+     "port": "Battery",
+     "type": "Empty"
+    },
+    {
+     "name": "Battery.weakens",
+     "kind": "port",
+     "port": "Battery",
+     "type": "Empty"
+    },
+    {
+     "name": "Battery.dies",
+     "kind": "port",
+     "port": "Battery",
+     "type": "Empty"
+    },
+    {
+     "name": "Battery.removed",
+     "kind": "port",
+     "port": "Battery",
+     "type": "Empty"
+    },
+    {
+     "name": "second",
+     "kind": "internal"
+    },
+    {
+     "name": "idle",
+     "kind": "internal"
+    },
+    {
+     "name": "swStart",
+     "kind": "internal"
+    },
+    {
+     "name": "swStop",
+     "kind": "internal"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Battery",
+     "commands": [],
+     "events": [
+      {
+       "name": "inserted",
+       "type": "Empty"
+      },
+      {
+       "name": "weakens",
+       "type": "Empty"
+      },
+      {
+       "name": "dies",
+       "type": "Empty"
+      },
+      {
+       "name": "removed",
+       "type": "Empty"
+      }
+     ]
+    },
+    {
+     "name": "Beeper",
+     "commands": [
+      {
+       "name": "short",
+       "type": "Empty"
+      }
+     ],
+     "events": []
+    }
+   ],
+   "data": [
+    {
+     "name": "seconds",
+     "init": 43200
+    },
+    {
+     "name": "year",
+     "init": 1987
+    },
+    {
+     "name": "month",
+     "init": 6
+    },
+    {
+     "name": "day",
+     "init": 1
+    },
+    {
+     "name": "weekday",
+     "init": 1
+    },
+    {
+     "name": "h24",
+     "init": false
+    },
+    {
+     "name": "t1",
+     "init": 720
+    },
+    {
+     "name": "t2",
+     "init": 720
+    },
+    {
+     "name": "sw",
+     "init": 0
+    },
+    {
+     "name": "lap",
+     "init": 0
+    }
+   ],
+   "functions": [
+    {
+     "name": "resetClock",
+     "kind": "action",
+     "contract": "power-on values: 1987-06-01 (a Monday) 12:00:00, both alarms 12:00, stopwatch zero",
+     "cel": "{\"seconds\": 43200, \"year\": 1987, \"month\": 6, \"day\": 1, \"weekday\": 1, \"t1\": 720, \"t2\": 720, \"sw\": 0, \"lap\": 0}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "day",
+      "lap",
+      "month",
+      "seconds",
+      "sw",
+      "t1",
+      "t2",
+      "weekday",
+      "year"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "resetMode",
+     "kind": "action",
+     "contract": "12-hour mode",
+     "cel": "{\"h24\": false}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "h24"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "tick",
+     "kind": "action",
+     "contract": "one second later; at midnight the date moves on (day, month, year) and the weekday too",
+     "cel": "d.seconds < 86399 ? {\"seconds\": d.seconds + 1} : {\"seconds\": 0, \"weekday\": d.weekday % 7 + 1, \"day\": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day + 1 : 1, \"month\": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.month : d.month % 12 + 1, \"year\": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] || d.month < 12 ? d.year : d.year + 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "day",
+      "month",
+      "seconds",
+      "weekday",
+      "year"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incSec",
+     "kind": "action",
+     "contract": "update.sec: seconds := 0",
+     "cel": "{\"seconds\": d.seconds - d.seconds % 60}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "inc1Min",
+     "kind": "action",
+     "contract": "update.1min: the ones digit of the minute + 1, mod 10, no carry",
+     "cel": "{\"seconds\": d.seconds - (d.seconds / 60 % 60 % 10) * 60 + ((d.seconds / 60 % 60 % 10 + 1) % 10) * 60}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "inc10Min",
+     "kind": "action",
+     "contract": "update.10min: the tens digit of the minute + 1, mod 6, no carry",
+     "cel": "{\"seconds\": d.seconds - (d.seconds / 600 % 6) * 600 + ((d.seconds / 600 % 6 + 1) % 6) * 600}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incHr",
+     "kind": "action",
+     "contract": "update.hr: hour + 1, mod 24",
+     "cel": "{\"seconds\": (d.seconds + 3600) % 86400}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incMon",
+     "kind": "action",
+     "contract": "update.mon: month + 1 (12 -> 1); the day clamped to the new month's length",
+     "cel": "{\"month\": (d.month % 12 + 1), \"day\": d.day <= [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][((d.month % 12 + 1)) - 1] ? d.day : [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][((d.month % 12 + 1)) - 1]}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day",
+      "month"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incDate",
+     "kind": "action",
+     "contract": "update.date: day + 1, back to 1 after the month's last day",
+     "cel": "{\"day\": d.day < [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day + 1 : 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incDay",
+     "kind": "action",
+     "contract": "update.day: weekday + 1 (Sunday -> Monday); the date does not change",
+     "cel": "{\"weekday\": d.weekday % 7 + 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "weekday"
+     ],
+     "writes": [
+      "weekday"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incYear",
+     "kind": "action",
+     "contract": "update.year: year + 1, 2099 -> 1980; the day clamped (29 February)",
+     "cel": "{\"year\": (d.year < 2099 ? d.year + 1 : 1980), \"day\": d.day <= [31, (((d.year < 2099 ? d.year + 1 : 1980)) % 4 == 0 && ((d.year < 2099 ? d.year + 1 : 1980)) % 100 != 0) || ((d.year < 2099 ? d.year + 1 : 1980)) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] ? d.day : [31, (((d.year < 2099 ? d.year + 1 : 1980)) % 4 == 0 && ((d.year < 2099 ? d.year + 1 : 1980)) % 100 != 0) || ((d.year < 2099 ? d.year + 1 : 1980)) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1]}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day",
+      "year"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "toggle24",
+     "kind": "action",
+     "contract": "update.mode: 12 <-> 24-hour mode",
+     "cel": "{\"h24\": !d.h24}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "h24"
+     ],
+     "writes": [
+      "h24"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT1Hr",
+     "kind": "action",
+     "contract": "update1.hr: alarm 1 hour + 1, mod 24",
+     "cel": "{\"t1\": (d.t1 + 60) % 1440}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT1TenMin",
+     "kind": "action",
+     "contract": "update1.10min: the tens digit of alarm 1's minute + 1, mod 6",
+     "cel": "{\"t1\": d.t1 - (d.t1 % 60 / 10) * 10 + ((d.t1 % 60 / 10 + 1) % 6) * 10}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT1Min",
+     "kind": "action",
+     "contract": "update1.1min: the ones digit of alarm 1's minute + 1, mod 10",
+     "cel": "{\"t1\": d.t1 - d.t1 % 10 + (d.t1 % 10 + 1) % 10}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT2Hr",
+     "kind": "action",
+     "contract": "update2.hr: alarm 2 hour + 1, mod 24",
+     "cel": "{\"t2\": (d.t2 + 60) % 1440}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT2TenMin",
+     "kind": "action",
+     "contract": "update2.10min: the tens digit of alarm 2's minute + 1, mod 6",
+     "cel": "{\"t2\": d.t2 - (d.t2 % 60 / 10) * 10 + ((d.t2 % 60 / 10 + 1) % 6) * 10}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "incT2Min",
+     "kind": "action",
+     "contract": "update2.1min: the ones digit of alarm 2's minute + 1, mod 10",
+     "cel": "{\"t2\": d.t2 - d.t2 % 10 + (d.t2 % 10 + 1) % 10}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "swTick",
+     "kind": "action",
+     "contract": "stopwatch: one more centisecond",
+     "cel": "{\"sw\": d.sw + 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "sw"
+     ],
+     "writes": [
+      "sw"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "swLap",
+     "kind": "action",
+     "contract": "lap := the stopwatch now",
+     "cel": "{\"lap\": d.sw}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "sw"
+     ],
+     "writes": [
+      "lap"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "swReset",
+     "kind": "action",
+     "contract": "stopwatch and lap := 0",
+     "cel": "{\"sw\": 0, \"lap\": 0}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "lap",
+      "sw"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hitsT1",
+     "kind": "guard",
+     "contract": "the time has just reached alarm 1 (T hits T1)",
+     "cel": "d.seconds % 60 == 0 && d.seconds / 60 == d.t1",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds",
+      "t1"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hitsT2",
+     "kind": "guard",
+     "contract": "the time has just reached alarm 2 (T hits T2)",
+     "cel": "d.seconds % 60 == 0 && d.seconds / 60 == d.t2",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds",
+      "t2"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "sameAlarms",
+     "kind": "guard",
+     "contract": "T1 == T2",
+     "cel": "d.t1 == d.t2",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "t1",
+      "t2"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "wholeHour",
+     "kind": "guard",
+     "contract": "the time has just reached a whole hour (T is whole hour)",
+     "cel": "d.seconds % 3600 == 0",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "seconds"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "valid",
+     "kind": "guard",
+     "contract": "every value in range: the time of day, a real date, the weekday, both alarms, lap <= stopwatch",
+     "cel": "d.seconds >= 0 && d.seconds < 86400 && d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= [31, ((d.year) % 4 == 0 && (d.year) % 100 != 0) || (d.year) % 400 == 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(d.month) - 1] && d.weekday >= 1 && d.weekday <= 7 && d.t1 >= 0 && d.t1 < 1440 && d.t2 >= 0 && d.t2 < 1440 && d.lap <= d.sw && d.lap >= 0",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "day",
+      "lap",
+      "month",
+      "seconds",
+      "sw",
+      "t1",
+      "t2",
+      "weekday",
+      "year"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "lcd",
+     "kind": "payload",
+     "contract": "the numbers on the LCD: the time, both alarm times (hours as shown in 12 or 24-hour mode, pm), the stopwatch shown (the lap value while lap is shown), wrapping after 59'59\"99, and the minute digits",
+     "cel": "{\"hour\": (d.h24 ? d.seconds / 3600 : (d.seconds / 3600 % 12 == 0 ? 12 : d.seconds / 3600 % 12)), \"minute\": d.seconds / 60 % 60, \"second\": d.seconds % 60, \"pm\": !d.h24 && d.seconds >= 43200, \"t1_hour\": (d.h24 ? d.t1 / 60 : (d.t1 / 60 % 12 == 0 ? 12 : d.t1 / 60 % 12)), \"t1_minute\": d.t1 % 60, \"t1_pm\": !d.h24 && d.t1 >= 720, \"t2_hour\": (d.h24 ? d.t2 / 60 : (d.t2 / 60 % 12 == 0 ? 12 : d.t2 / 60 % 12)), \"t2_minute\": d.t2 % 60, \"t2_pm\": !d.h24 && d.t2 >= 720, \"sw_minutes\": (state.SwLap ? d.lap : d.sw) / 6000 % 60, \"sw_seconds\": (state.SwLap ? d.lap : d.sw) / 100 % 60, \"sw_centis\": (state.SwLap ? d.lap : d.sw) % 100, \"minute_tens\": d.seconds / 600 % 6, \"minute_ones\": d.seconds / 60 % 10, \"t1_minute_tens\": d.t1 % 60 / 10, \"t1_minute_ones\": d.t1 % 10, \"t2_minute_tens\": d.t2 % 60 / 10, \"t2_minute_ones\": d.t2 % 10}",
+     "native": false,
+     "in": {
+      "d": "Data",
+      "state": "active"
+     },
+     "out": "Lcd",
+     "reads": [
+      "h24",
+      "lap",
+      "seconds",
+      "sw",
+      "t1",
+      "t2"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": true
+    }
+   ],
+   "derived": {
+    "lcd": "lcd"
+   },
+   "states": [
+    {
+     "name": "Watch",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Dead",
+     "history": null,
+     "children": [
+      "Dead",
+      "Alive"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Dead",
+     "kind": "atomic",
+     "parent": "Watch",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alive",
+     "kind": "and",
+     "parent": "Watch",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Main",
+      "Alarm1Status",
+      "Alarm2Status",
+      "ChimeStatus",
+      "Light",
+      "Power",
+      "Inactivity",
+      "Quartz",
+      "SwCounter"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Main",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "Displays",
+     "history": null,
+     "children": [
+      "Displays",
+      "AlarmsBeep"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Displays",
+     "kind": "xor",
+     "parent": "Main",
+     "depth": 3,
+     "initial": "Regular",
+     "history": "deep",
+     "children": [
+      "Regular",
+      "Wait",
+      "Out",
+      "Stopwatch"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Regular",
+     "kind": "and",
+     "parent": "Displays",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [
+      "TimeDate",
+      "BeepTest"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "TimeDate",
+     "kind": "xor",
+     "parent": "Regular",
+     "depth": 5,
+     "initial": "Time",
+     "history": null,
+     "children": [
+      "Time",
+      "Date",
+      "Update"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Time",
+     "kind": "atomic",
+     "parent": "TimeDate",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Date",
+     "kind": "atomic",
+     "parent": "TimeDate",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update",
+     "kind": "xor",
+     "parent": "TimeDate",
+     "depth": 6,
+     "initial": "UpdateSec",
+     "history": null,
+     "children": [
+      "UpdateSec",
+      "Update1Min",
+      "Update10Min",
+      "UpdateHr",
+      "UpdateMon",
+      "UpdateDate",
+      "UpdateDay",
+      "UpdateYear",
+      "UpdateMode"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateSec",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update1Min",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update10Min",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateHr",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateMon",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateDate",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateDay",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateYear",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "UpdateMode",
+     "kind": "atomic",
+     "parent": "Update",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "BeepTest",
+     "kind": "xor",
+     "parent": "Regular",
+     "depth": 5,
+     "initial": "Bt00",
+     "history": null,
+     "children": [
+      "Bt00",
+      "Bt10",
+      "Bt01",
+      "BtBeep"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Bt00",
+     "kind": "atomic",
+     "parent": "BeepTest",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Bt10",
+     "kind": "atomic",
+     "parent": "BeepTest",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Bt01",
+     "kind": "atomic",
+     "parent": "BeepTest",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "BtBeep",
+     "kind": "xor",
+     "parent": "BeepTest",
+     "depth": 6,
+     "initial": "BtBeepOn",
+     "history": null,
+     "children": [
+      "BtBeepOn",
+      "BtBeepOff"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "BtBeepOn",
+     "kind": "atomic",
+     "parent": "BtBeep",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "BtBeepOff",
+     "kind": "atomic",
+     "parent": "BtBeep",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Wait",
+     "kind": "atomic",
+     "parent": "Displays",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      2000
+     ]
+    },
+    {
+     "name": "Out",
+     "kind": "xor",
+     "parent": "Displays",
+     "depth": 4,
+     "initial": "Alarm1",
+     "history": null,
+     "children": [
+      "Alarm1",
+      "Update1",
+      "Alarm2",
+      "Update2",
+      "Chime"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1",
+     "kind": "xor",
+     "parent": "Out",
+     "depth": 5,
+     "initial": "Alarm1Off",
+     "history": "shallow",
+     "children": [
+      "Alarm1Off",
+      "Alarm1On"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1Off",
+     "kind": "atomic",
+     "parent": "Alarm1",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1On",
+     "kind": "atomic",
+     "parent": "Alarm1",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update1",
+     "kind": "xor",
+     "parent": "Out",
+     "depth": 5,
+     "initial": "Update1Hr",
+     "history": null,
+     "children": [
+      "Update1Hr",
+      "Update1TenMin",
+      "Update1OneMin"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update1Hr",
+     "kind": "atomic",
+     "parent": "Update1",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update1TenMin",
+     "kind": "atomic",
+     "parent": "Update1",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update1OneMin",
+     "kind": "atomic",
+     "parent": "Update1",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2",
+     "kind": "xor",
+     "parent": "Out",
+     "depth": 5,
+     "initial": "Alarm2Off",
+     "history": "shallow",
+     "children": [
+      "Alarm2Off",
+      "Alarm2On"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2Off",
+     "kind": "atomic",
+     "parent": "Alarm2",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2On",
+     "kind": "atomic",
+     "parent": "Alarm2",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update2",
+     "kind": "xor",
+     "parent": "Out",
+     "depth": 5,
+     "initial": "Update2Hr",
+     "history": null,
+     "children": [
+      "Update2Hr",
+      "Update2TenMin",
+      "Update2OneMin"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update2Hr",
+     "kind": "atomic",
+     "parent": "Update2",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update2TenMin",
+     "kind": "atomic",
+     "parent": "Update2",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Update2OneMin",
+     "kind": "atomic",
+     "parent": "Update2",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Chime",
+     "kind": "xor",
+     "parent": "Out",
+     "depth": 5,
+     "initial": "ChimeOff",
+     "history": "shallow",
+     "children": [
+      "ChimeOff",
+      "ChimeOn"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeOff",
+     "kind": "atomic",
+     "parent": "Chime",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeOn",
+     "kind": "atomic",
+     "parent": "Chime",
+     "depth": 6,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Stopwatch",
+     "kind": "xor",
+     "parent": "Displays",
+     "depth": 4,
+     "initial": "SwZero",
+     "history": "deep",
+     "children": [
+      "SwZero",
+      "SwNonzero"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwZero",
+     "kind": "atomic",
+     "parent": "Stopwatch",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwNonzero",
+     "kind": "and",
+     "parent": "Stopwatch",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [
+      "SwDisplay",
+      "SwRun"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwDisplay",
+     "kind": "xor",
+     "parent": "SwNonzero",
+     "depth": 6,
+     "initial": "SwReg",
+     "history": null,
+     "children": [
+      "SwReg",
+      "SwLap"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwReg",
+     "kind": "atomic",
+     "parent": "SwDisplay",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwLap",
+     "kind": "atomic",
+     "parent": "SwDisplay",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwRun",
+     "kind": "xor",
+     "parent": "SwNonzero",
+     "depth": 6,
+     "initial": "SwOn",
+     "history": null,
+     "children": [
+      "SwOn",
+      "SwOff"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwOn",
+     "kind": "atomic",
+     "parent": "SwRun",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwOff",
+     "kind": "atomic",
+     "parent": "SwRun",
+     "depth": 7,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "AlarmsBeep",
+     "kind": "xor",
+     "parent": "Main",
+     "depth": 3,
+     "initial": "Alarm1Beeps",
+     "history": null,
+     "children": [
+      "Alarm1Beeps",
+      "Alarm2Beeps",
+      "BothBeep"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      30000
+     ]
+    },
+    {
+     "name": "Alarm1Beeps",
+     "kind": "atomic",
+     "parent": "AlarmsBeep",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2Beeps",
+     "kind": "atomic",
+     "parent": "AlarmsBeep",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "BothBeep",
+     "kind": "atomic",
+     "parent": "AlarmsBeep",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1Status",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "Alarm1Disabled",
+     "history": null,
+     "children": [
+      "Alarm1Disabled",
+      "Alarm1Enabled"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1Disabled",
+     "kind": "atomic",
+     "parent": "Alarm1Status",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm1Enabled",
+     "kind": "atomic",
+     "parent": "Alarm1Status",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2Status",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "Alarm2Disabled",
+     "history": null,
+     "children": [
+      "Alarm2Disabled",
+      "Alarm2Enabled"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2Disabled",
+     "kind": "atomic",
+     "parent": "Alarm2Status",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Alarm2Enabled",
+     "kind": "atomic",
+     "parent": "Alarm2Status",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeStatus",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "ChimeDisabled",
+     "history": null,
+     "children": [
+      "ChimeDisabled",
+      "ChimeEnabled"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeDisabled",
+     "kind": "atomic",
+     "parent": "ChimeStatus",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeEnabled",
+     "kind": "xor",
+     "parent": "ChimeStatus",
+     "depth": 3,
+     "initial": "ChimeQuiet",
+     "history": null,
+     "children": [
+      "ChimeQuiet",
+      "ChimeBeep"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeQuiet",
+     "kind": "atomic",
+     "parent": "ChimeEnabled",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "ChimeBeep",
+     "kind": "atomic",
+     "parent": "ChimeEnabled",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      2000
+     ]
+    },
+    {
+     "name": "Light",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "LightOff",
+     "history": null,
+     "children": [
+      "LightOff",
+      "LightOn"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "LightOff",
+     "kind": "atomic",
+     "parent": "Light",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "LightOn",
+     "kind": "atomic",
+     "parent": "Light",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Power",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "PowerOk",
+     "history": null,
+     "children": [
+      "PowerOk",
+      "PowerBlink"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "PowerOk",
+     "kind": "atomic",
+     "parent": "Power",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "PowerBlink",
+     "kind": "atomic",
+     "parent": "Power",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Inactivity",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "Idle",
+     "history": null,
+     "children": [
+      "Idle",
+      "Counting"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Idle",
+     "kind": "atomic",
+     "parent": "Inactivity",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Counting",
+     "kind": "atomic",
+     "parent": "Inactivity",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      120000
+     ]
+    },
+    {
+     "name": "Quartz",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "Ticking",
+     "history": null,
+     "children": [
+      "Ticking"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "Ticking",
+     "kind": "atomic",
+     "parent": "Quartz",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      1000
+     ]
+    },
+    {
+     "name": "SwCounter",
+     "kind": "xor",
+     "parent": "Alive",
+     "depth": 2,
+     "initial": "SwStopped",
+     "history": null,
+     "children": [
+      "SwStopped",
+      "SwRunning"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwStopped",
+     "kind": "atomic",
+     "parent": "SwCounter",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": []
+    },
+    {
+     "name": "SwRunning",
+     "kind": "atomic",
+     "parent": "SwCounter",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Watch",
+     "timers": [
+      10
+     ]
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Dead#port:Battery.inserted#0",
+     "source": "Dead",
+     "region": "Watch",
+     "trigger": "port",
+     "event": "Battery.inserted",
+     "label": "Battery.inserted",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alive",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Battery"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alive#entry:#0",
+     "source": "Alive",
+     "region": "Watch",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "resetClock",
+       "text": "resetClock"
+      },
+      {
+       "kind": "call",
+       "fn": "resetMode",
+       "text": "resetMode"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "resetClock",
+      "resetMode"
+     ],
+     "reads": [],
+     "writes": [
+      "day",
+      "h24",
+      "lap",
+      "month",
+      "seconds",
+      "sw",
+      "t1",
+      "t2",
+      "weekday",
+      "year"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alive#port:Battery.removed#0",
+     "source": "Alive",
+     "region": "Watch",
+     "trigger": "port",
+     "event": "Battery.removed",
+     "label": "Battery.removed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "clear",
+       "state": "Main",
+       "text": "clear Main"
+      }
+     ],
+     "target": "Dead",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Battery"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Displays#internal:second#0",
+     "source": "Displays",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "second",
+     "label": "second",
+     "guard": "(hitsT1 ∧ in Alarm1Enabled ∧ in Alarm2Enabled ∧ sameAlarms)",
+     "guard_fns": [
+      "hitsT1",
+      "sameAlarms"
+     ],
+     "guard_states": [
+      "Alarm1Enabled",
+      "Alarm2Enabled"
+     ],
+     "actions": [],
+     "target": "BothBeep",
+     "history": false,
+     "functions": [
+      "hitsT1",
+      "sameAlarms"
+     ],
+     "reads": [
+      "seconds",
+      "t1",
+      "t2"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Displays#internal:second#1",
+     "source": "Displays",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "second",
+     "label": "second",
+     "guard": "(hitsT1 ∧ in Alarm1Enabled ∧ (in Alarm2Disabled ∨ not sameAlarms))",
+     "guard_fns": [
+      "hitsT1",
+      "sameAlarms"
+     ],
+     "guard_states": [
+      "Alarm1Enabled",
+      "Alarm2Disabled"
+     ],
+     "actions": [],
+     "target": "Alarm1Beeps",
+     "history": false,
+     "functions": [
+      "hitsT1",
+      "sameAlarms"
+     ],
+     "reads": [
+      "seconds",
+      "t1",
+      "t2"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Displays#internal:second#2",
+     "source": "Displays",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "second",
+     "label": "second",
+     "guard": "(hitsT2 ∧ in Alarm2Enabled ∧ (in Alarm1Disabled ∨ not sameAlarms))",
+     "guard_fns": [
+      "hitsT2",
+      "sameAlarms"
+     ],
+     "guard_states": [
+      "Alarm1Disabled",
+      "Alarm2Enabled"
+     ],
+     "actions": [],
+     "target": "Alarm2Beeps",
+     "history": false,
+     "functions": [
+      "hitsT2",
+      "sameAlarms"
+     ],
+     "reads": [
+      "seconds",
+      "t1",
+      "t2"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Time#view:aDown#0",
+     "source": "Time",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm1",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Time#view:dDown#0",
+     "source": "Time",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "(in Bt00 ∨ in Bt01)",
+     "guard_fns": [],
+     "guard_states": [
+      "Bt00",
+      "Bt01"
+     ],
+     "actions": [],
+     "target": "Date",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Time#view:cDown#0",
+     "source": "Time",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Wait",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Date#view:dDown#0",
+     "source": "Date",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Date#internal:idle#0",
+     "source": "Date",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "idle",
+     "label": "idle",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update#view:bDown#0",
+     "source": "Update",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update#internal:idle#0",
+     "source": "Update",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "idle",
+     "label": "idle",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateSec#view:cDown#0",
+     "source": "UpdateSec",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update1Min",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateSec#view:dDown#0",
+     "source": "UpdateSec",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incSec",
+       "text": "incSec"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incSec"
+     ],
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1Min#view:cDown#0",
+     "source": "Update1Min",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update10Min",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1Min#view:dDown#0",
+     "source": "Update1Min",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "inc1Min",
+       "text": "inc1Min"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "inc1Min"
+     ],
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update10Min#view:cDown#0",
+     "source": "Update10Min",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateHr",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update10Min#view:dDown#0",
+     "source": "Update10Min",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "inc10Min",
+       "text": "inc10Min"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "inc10Min"
+     ],
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateHr#view:cDown#0",
+     "source": "UpdateHr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateMon",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateHr#view:dDown#0",
+     "source": "UpdateHr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incHr",
+       "text": "incHr"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incHr"
+     ],
+     "reads": [
+      "seconds"
+     ],
+     "writes": [
+      "seconds"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateMon#view:cDown#0",
+     "source": "UpdateMon",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateDate",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateMon#view:dDown#0",
+     "source": "UpdateMon",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incMon",
+       "text": "incMon"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incMon"
+     ],
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day",
+      "month"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateDate#view:cDown#0",
+     "source": "UpdateDate",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateDay",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateDate#view:dDown#0",
+     "source": "UpdateDate",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incDate",
+       "text": "incDate"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incDate"
+     ],
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateDay#view:cDown#0",
+     "source": "UpdateDay",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateYear",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateDay#view:dDown#0",
+     "source": "UpdateDay",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incDay",
+       "text": "incDay"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incDay"
+     ],
+     "reads": [
+      "weekday"
+     ],
+     "writes": [
+      "weekday"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateYear#view:cDown#0",
+     "source": "UpdateYear",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateMode",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateYear#view:dDown#0",
+     "source": "UpdateYear",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incYear",
+       "text": "incYear"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incYear"
+     ],
+     "reads": [
+      "day",
+      "month",
+      "year"
+     ],
+     "writes": [
+      "day",
+      "year"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateMode#view:cDown#0",
+     "source": "UpdateMode",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "UpdateMode#view:dDown#0",
+     "source": "UpdateMode",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "toggle24",
+       "text": "toggle24"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "toggle24"
+     ],
+     "reads": [
+      "h24"
+     ],
+     "writes": [
+      "h24"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt00#view:bDown#0",
+     "source": "Bt00",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt10",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt00#view:dDown#0",
+     "source": "Bt00",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt01",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt10#view:dDown#0",
+     "source": "Bt10",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "BtBeep",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt10#view:bUp#0",
+     "source": "Bt10",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bUp",
+     "label": "bUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt00",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt01#view:bDown#0",
+     "source": "Bt01",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "BtBeep",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Bt01#view:dUp#0",
+     "source": "Bt01",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dUp",
+     "label": "dUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt00",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "BtBeep#view:dUp#0",
+     "source": "BtBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dUp",
+     "label": "dUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt10",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "BtBeep#view:bUp#0",
+     "source": "BtBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bUp",
+     "label": "bUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Bt01",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "BtBeepOn#view:aDown#0",
+     "source": "BtBeepOn",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "BtBeepOff",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "BtBeepOff#view:aUp#0",
+     "source": "BtBeepOff",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aUp",
+     "label": "aUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "BtBeepOn",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Wait#view:cUp#0",
+     "source": "Wait",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cUp",
+     "label": "cUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Time",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Wait#timer:after 2 s#0",
+     "source": "Wait",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 2 s",
+     "label": "after 2 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "UpdateSec",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Out#internal:idle#0",
+     "source": "Out",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "idle",
+     "label": "idle",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Regular",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1#view:aDown#0",
+     "source": "Alarm1",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm2",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1#view:cDown#0",
+     "source": "Alarm1",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update1Hr",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1Off#view:dDown#0",
+     "source": "Alarm1Off",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm1On",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1On#view:dDown#0",
+     "source": "Alarm1On",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm1Off",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1#view:bDown#0",
+     "source": "Update1",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm1",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1Hr#view:cDown#0",
+     "source": "Update1Hr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update1TenMin",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1Hr#view:dDown#0",
+     "source": "Update1Hr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT1Hr",
+       "text": "incT1Hr"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT1Hr"
+     ],
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1TenMin#view:cDown#0",
+     "source": "Update1TenMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update1OneMin",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1TenMin#view:dDown#0",
+     "source": "Update1TenMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT1TenMin",
+       "text": "incT1TenMin"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT1TenMin"
+     ],
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1OneMin#view:cDown#0",
+     "source": "Update1OneMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm1",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update1OneMin#view:dDown#0",
+     "source": "Update1OneMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT1Min",
+       "text": "incT1Min"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT1Min"
+     ],
+     "reads": [
+      "t1"
+     ],
+     "writes": [
+      "t1"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2#view:aDown#0",
+     "source": "Alarm2",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Chime",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2#view:cDown#0",
+     "source": "Alarm2",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update2Hr",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2Off#view:dDown#0",
+     "source": "Alarm2Off",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm2On",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2On#view:dDown#0",
+     "source": "Alarm2On",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm2Off",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2#view:bDown#0",
+     "source": "Update2",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm2",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2Hr#view:cDown#0",
+     "source": "Update2Hr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update2TenMin",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2Hr#view:dDown#0",
+     "source": "Update2Hr",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT2Hr",
+       "text": "incT2Hr"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT2Hr"
+     ],
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2TenMin#view:cDown#0",
+     "source": "Update2TenMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Update2OneMin",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2TenMin#view:dDown#0",
+     "source": "Update2TenMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT2TenMin",
+       "text": "incT2TenMin"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT2TenMin"
+     ],
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2OneMin#view:cDown#0",
+     "source": "Update2OneMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Alarm2",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Update2OneMin#view:dDown#0",
+     "source": "Update2OneMin",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "incT2Min",
+       "text": "incT2Min"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "incT2Min"
+     ],
+     "reads": [
+      "t2"
+     ],
+     "writes": [
+      "t2"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Chime#view:aDown#0",
+     "source": "Chime",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Stopwatch",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeOff#view:dDown#0",
+     "source": "ChimeOff",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "ChimeOn",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeOn#view:dDown#0",
+     "source": "ChimeOn",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "ChimeOff",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Stopwatch#view:aDown#0",
+     "source": "Stopwatch",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Regular",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwZero#view:bDown#0",
+     "source": "SwZero",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "swStart",
+       "text": "raise swStart"
+      },
+      {
+       "kind": "emit",
+       "port": "Beeper",
+       "cmd": "short",
+       "with": null,
+       "text": "▸ Beeper.short"
+      }
+     ],
+     "target": "SwNonzero",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Beeper"
+     ],
+     "raises": [
+      "swStart"
+     ],
+     "tells": []
+    },
+    {
+     "id": "SwReg#view:dDown#0",
+     "source": "SwReg",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in SwOn",
+     "guard_fns": [],
+     "guard_states": [
+      "SwOn"
+     ],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "swLap",
+       "text": "swLap"
+      }
+     ],
+     "target": "SwLap",
+     "history": false,
+     "functions": [
+      "swLap"
+     ],
+     "reads": [
+      "sw"
+     ],
+     "writes": [
+      "lap"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwReg#view:dDown#1",
+     "source": "SwReg",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in SwOff",
+     "guard_fns": [],
+     "guard_states": [
+      "SwOff"
+     ],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "swReset",
+       "text": "swReset"
+      }
+     ],
+     "target": "SwZero",
+     "history": false,
+     "functions": [
+      "swReset"
+     ],
+     "reads": [],
+     "writes": [
+      "lap",
+      "sw"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwLap#view:dDown#0",
+     "source": "SwLap",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "SwReg",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwOn#view:bDown#0",
+     "source": "SwOn",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "swStop",
+       "text": "raise swStop"
+      },
+      {
+       "kind": "emit",
+       "port": "Beeper",
+       "cmd": "short",
+       "with": null,
+       "text": "▸ Beeper.short"
+      }
+     ],
+     "target": "SwOff",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Beeper"
+     ],
+     "raises": [
+      "swStop"
+     ],
+     "tells": []
+    },
+    {
+     "id": "SwOff#view:bDown#0",
+     "source": "SwOff",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "swStart",
+       "text": "raise swStart"
+      },
+      {
+       "kind": "emit",
+       "port": "Beeper",
+       "cmd": "short",
+       "with": null,
+       "text": "▸ Beeper.short"
+      }
+     ],
+     "target": "SwOn",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Beeper"
+     ],
+     "raises": [
+      "swStart"
+     ],
+     "tells": []
+    },
+    {
+     "id": "AlarmsBeep#view:aDown#0",
+     "source": "AlarmsBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Displays",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "AlarmsBeep#view:bDown#0",
+     "source": "AlarmsBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Displays",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "AlarmsBeep#view:cDown#0",
+     "source": "AlarmsBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Displays",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "AlarmsBeep#view:dDown#0",
+     "source": "AlarmsBeep",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Displays",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "AlarmsBeep#timer:after 30 s#0",
+     "source": "AlarmsBeep",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 30 s",
+     "label": "after 30 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Displays",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1Disabled#view:dDown#0",
+     "source": "Alarm1Disabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in Alarm1Off",
+     "guard_fns": [],
+     "guard_states": [
+      "Alarm1Off"
+     ],
+     "actions": [],
+     "target": "Alarm1Enabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm1Enabled#view:dDown#0",
+     "source": "Alarm1Enabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in Alarm1On",
+     "guard_fns": [],
+     "guard_states": [
+      "Alarm1On"
+     ],
+     "actions": [],
+     "target": "Alarm1Disabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2Disabled#view:dDown#0",
+     "source": "Alarm2Disabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in Alarm2Off",
+     "guard_fns": [],
+     "guard_states": [
+      "Alarm2Off"
+     ],
+     "actions": [],
+     "target": "Alarm2Enabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Alarm2Enabled#view:dDown#0",
+     "source": "Alarm2Enabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in Alarm2On",
+     "guard_fns": [],
+     "guard_states": [
+      "Alarm2On"
+     ],
+     "actions": [],
+     "target": "Alarm2Disabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeDisabled#view:dDown#0",
+     "source": "ChimeDisabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in ChimeOff",
+     "guard_fns": [],
+     "guard_states": [
+      "ChimeOff"
+     ],
+     "actions": [],
+     "target": "ChimeEnabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeEnabled#view:dDown#0",
+     "source": "ChimeEnabled",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": "in ChimeOn",
+     "guard_fns": [],
+     "guard_states": [
+      "ChimeOn"
+     ],
+     "actions": [],
+     "target": "ChimeDisabled",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeQuiet#internal:second#0",
+     "source": "ChimeQuiet",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "second",
+     "label": "second",
+     "guard": "wholeHour",
+     "guard_fns": [
+      "wholeHour"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "ChimeBeep",
+     "history": false,
+     "functions": [
+      "wholeHour"
+     ],
+     "reads": [
+      "seconds"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "ChimeBeep#timer:after 2 s#0",
+     "source": "ChimeBeep",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 2 s",
+     "label": "after 2 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "ChimeQuiet",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LightOff#view:bDown#0",
+     "source": "LightOff",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "LightOn",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LightOn#view:bUp#0",
+     "source": "LightOn",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bUp",
+     "label": "bUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "LightOff",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PowerOk#port:Battery.weakens#0",
+     "source": "PowerOk",
+     "region": "Watch",
+     "trigger": "port",
+     "event": "Battery.weakens",
+     "label": "Battery.weakens",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "PowerBlink",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Battery"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PowerBlink#port:Battery.dies#0",
+     "source": "PowerBlink",
+     "region": "Watch",
+     "trigger": "port",
+     "event": "Battery.dies",
+     "label": "Battery.dies",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "clear",
+       "state": "Main",
+       "text": "clear Main"
+      }
+     ],
+     "target": "Dead",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Battery"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Idle#always:#0",
+     "source": "Idle",
+     "region": "Watch",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "(in Date ∨ in Update ∨ in Out)",
+     "guard_fns": [],
+     "guard_states": [
+      "Date",
+      "Out",
+      "Update"
+     ],
+     "actions": [],
+     "target": "Counting",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Counting#view:aDown#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "aDown",
+     "label": "aDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Counting",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Counting#view:bDown#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "bDown",
+     "label": "bDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Counting",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Counting#view:cDown#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "cDown",
+     "label": "cDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Counting",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Counting#view:dDown#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "view",
+     "event": "dDown",
+     "label": "dDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Counting",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Counting#timer:after 120 s#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 120 s",
+     "label": "after 120 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "idle",
+       "text": "raise idle"
+      }
+     ],
+     "target": "Idle",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "idle"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Counting#always:#0",
+     "source": "Counting",
+     "region": "Watch",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not (in Date ∨ in Update ∨ in Out)",
+     "guard_fns": [],
+     "guard_states": [
+      "Date",
+      "Out",
+      "Update"
+     ],
+     "actions": [],
+     "target": "Idle",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ticking#timer:after 1 s#0",
+     "source": "Ticking",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 1 s",
+     "label": "after 1 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "tick",
+       "text": "tick"
+      },
+      {
+       "kind": "raise",
+       "event": "second",
+       "text": "raise second"
+      }
+     ],
+     "target": "Ticking",
+     "history": false,
+     "functions": [
+      "tick"
+     ],
+     "reads": [
+      "day",
+      "month",
+      "seconds",
+      "weekday",
+      "year"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "second"
+     ],
+     "tells": []
+    },
+    {
+     "id": "SwStopped#internal:swStart#0",
+     "source": "SwStopped",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "swStart",
+     "label": "swStart",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "SwRunning",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwRunning#internal:swStop#0",
+     "source": "SwRunning",
+     "region": "Watch",
+     "trigger": "internal",
+     "event": "swStop",
+     "label": "swStop",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "SwStopped",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SwRunning#timer:after 10 ms#0",
+     "source": "SwRunning",
+     "region": "Watch",
+     "trigger": "timer",
+     "event": "after 10 ms",
+     "label": "after 10 ms",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "swTick",
+       "text": "swTick"
+      }
+     ],
+     "target": "SwRunning",
+     "history": false,
+     "functions": [
+      "swTick"
+     ],
+     "reads": [
+      "sw"
+     ],
+     "writes": [
+      "sw"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "valuesInRange",
+     "text": "valid"
+    },
+    {
+     "name": "alarm1Lockstep",
+     "text": "(in Alarm1On ⇒ in Alarm1Enabled ∧ in Alarm1Off ⇒ in Alarm1Disabled)"
+    },
+    {
+     "name": "alarm2Lockstep",
+     "text": "(in Alarm2On ⇒ in Alarm2Enabled ∧ in Alarm2Off ⇒ in Alarm2Disabled)"
+    },
+    {
+     "name": "chimeLockstep",
+     "text": "(in ChimeOn ⇒ in ChimeEnabled ∧ in ChimeOff ⇒ in ChimeDisabled)"
+    },
+    {
+     "name": "stopwatchLockstep",
+     "text": "(in SwOn ⇒ in SwRunning ∧ in SwOff ⇒ in SwStopped ∧ in SwZero ⇒ in SwStopped)"
+    },
+    {
+     "name": "returnTimerArmed",
+     "text": "(in Date ∨ in Update ∨ in Out) ⇒ in Counting"
+    }
+   ],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

@@ -1,0 +1,2062 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/platformer/platformer.yaml",
+ "root": "Platformer",
+ "components": {
+  "Platformer": {
+   "name": "Platformer",
+   "file": "platformer.yaml",
+   "doc": "Run (A, D) and jump (W) through one screen: collect the coins, stomp the enemies by landing on them, do not touch them from the side or fall into the pit, and reach the flag. Three lives.\n",
+   "root": "Platformer",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Start",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Pause",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "LeftDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "LeftUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "RightDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "RightUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "JumpDown",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "JumpUp",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Enemies.gone",
+     "kind": "child",
+     "state": "Enemies",
+     "component": "Enemy",
+     "output": "gone"
+    }
+   ],
+   "ports": [],
+   "data": [
+    {
+     "name": "level",
+     "init": {
+      "platforms": [
+       {
+        "y": 2200,
+        "w": 1700,
+        "h": 200,
+        "x": 0
+       },
+       {
+        "x": 2100,
+        "y": 2200,
+        "w": 1900,
+        "h": 200
+       },
+       {
+        "x": 600,
+        "y": 1700,
+        "w": 800,
+        "h": 80
+       },
+       {
+        "x": 1500,
+        "y": 1200,
+        "w": 800,
+        "h": 80
+       },
+       {
+        "x": 2600,
+        "y": 1700,
+        "w": 800,
+        "h": 80
+       }
+      ],
+      "coins": [
+       {
+        "x": 960,
+        "y": 1500
+       },
+       {
+        "x": 1820,
+        "y": 1000
+       },
+       {
+        "x": 1980,
+        "y": 1000
+       },
+       {
+        "x": 1860,
+        "y": 1900
+       },
+       {
+        "x": 2960,
+        "y": 1500
+       }
+      ],
+      "enemies": [
+       {
+        "id": "g1",
+        "x": 1000,
+        "y": 2060,
+        "vx": -10,
+        "lo": 600,
+        "hi": 1560,
+        "squashed": false
+       },
+       {
+        "id": "g2",
+        "x": 3000,
+        "y": 2060,
+        "vx": -10,
+        "lo": 2200,
+        "hi": 3400,
+        "squashed": false
+       },
+       {
+        "id": "g3",
+        "x": 2800,
+        "y": 1560,
+        "vx": 10,
+        "lo": 2600,
+        "hi": 3260,
+        "squashed": false
+       }
+      ],
+      "spawn": {
+       "x": 160,
+       "y": 2040
+      },
+      "flag": 3760
+     }
+    },
+    {
+     "name": "x",
+     "init": 160
+    },
+    {
+     "name": "y",
+     "init": 2040
+    },
+    {
+     "name": "vx",
+     "init": 0
+    },
+    {
+     "name": "vy",
+     "init": 0
+    },
+    {
+     "name": "left",
+     "init": false
+    },
+    {
+     "name": "right",
+     "init": false
+    },
+    {
+     "name": "coins",
+     "init": []
+    },
+    {
+     "name": "enemies",
+     "init": []
+    },
+    {
+     "name": "score",
+     "init": 0
+    },
+    {
+     "name": "collected",
+     "init": 0
+    },
+    {
+     "name": "lives",
+     "init": 3
+    }
+   ],
+   "functions": [
+    {
+     "name": "newGame",
+     "kind": "action",
+     "contract": "the level's coins and enemies in play; the player at the spawn point; score 0, 3 lives",
+     "cel": "{\"x\": d.level.spawn.x, \"y\": d.level.spawn.y, \"vx\": 0, \"vy\": 0, \"coins\": d.level.coins, \"enemies\": d.level.enemies, \"score\": 0, \"collected\": 0, \"lives\": 3}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "level"
+     ],
+     "writes": [
+      "coins",
+      "collected",
+      "enemies",
+      "lives",
+      "score",
+      "vx",
+      "vy",
+      "x",
+      "y"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "respawn",
+     "kind": "action",
+     "contract": "the player back at the spawn point, at rest",
+     "cel": "{\"x\": d.level.spawn.x, \"y\": d.level.spawn.y, \"vx\": 0, \"vy\": 0}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "level"
+     ],
+     "writes": [
+      "vx",
+      "vy",
+      "x",
+      "y"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "loseLife",
+     "kind": "action",
+     "contract": "lives -= 1",
+     "cel": "{\"lives\": d.lives - 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "lives"
+     ],
+     "writes": [
+      "lives"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "outOfLives",
+     "kind": "guard",
+     "contract": "lives = 0",
+     "cel": "d.lives <= 0",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "lives"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "holdLeft",
+     "kind": "action",
+     "contract": "left := true",
+     "cel": "{\"left\": true}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dropLeft",
+     "kind": "action",
+     "contract": "left := false",
+     "cel": "{\"left\": false}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "holdRight",
+     "kind": "action",
+     "contract": "right := true",
+     "cel": "{\"right\": true}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "right"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dropRight",
+     "kind": "action",
+     "contract": "right := false",
+     "cel": "{\"right\": false}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "right"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "moving",
+     "kind": "guard",
+     "contract": "exactly one of left and right is held",
+     "cel": "d.left != d.right",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "left",
+      "right"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "jump",
+     "kind": "action",
+     "contract": "vy := -100 (up)",
+     "cel": "{\"vy\": -100}",
+     "native": false,
+     "in": {},
+     "out": null,
+     "reads": [],
+     "writes": [
+      "vy"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "cutJump",
+     "kind": "action",
+     "contract": "a short jump: vy := max(vy, -40)",
+     "cel": "{\"vy\": d.vy < -40 ? -40 : d.vy}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "vy"
+     ],
+     "writes": [
+      "vy"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "rising",
+     "kind": "guard",
+     "contract": "vy < 0",
+     "cel": "d.vy < 0",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "vy"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "steer",
+     "kind": "action",
+     "contract": "vx := 30 * (right - left)",
+     "cel": "{\"vx\": (d.right ? 30 : 0) - (d.left ? 30 : 0)}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "left",
+      "right"
+     ],
+     "writes": [
+      "vx"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "walk",
+     "kind": "action",
+     "contract": "x += vx, kept on the screen (0 .. 3880)",
+     "cel": "{\"x\": d.x + d.vx < 0 ? 0 : (d.x + d.vx > 3880 ? 3880 : d.x + d.vx)}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "vx",
+      "x"
+     ],
+     "writes": [
+      "x"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "fall",
+     "kind": "action",
+     "contract": "vy += 8, at most 100",
+     "cel": "{\"vy\": d.vy + 8 > 100 ? 100 : d.vy + 8}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "vy"
+     ],
+     "writes": [
+      "vy"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "land",
+     "kind": "action",
+     "contract": "y += vy; but if the feet cross the top of a platform below them while falling, stop on it (y := top - 160, vy := 0). Platforms are solid only from above.",
+     "cel": "d.level.platforms.exists(p, d.vy >= 0 && d.x + 120 > p.x && d.x < p.x + p.w\n                            && d.y + 160 <= p.y && d.y + 160 + d.vy >= p.y)\n? {\"y\": d.level.platforms.filter(p, d.vy >= 0 && d.x + 120 > p.x && d.x < p.x + p.w\n                                    && d.y + 160 <= p.y && d.y + 160 + d.vy >= p.y)[0].y - 160,\n   \"vy\": 0}\n: {\"y\": d.y + d.vy}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "level",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "patrol",
+     "kind": "action",
+     "contract": "every enemy that is not squashed moves by vx and turns round at lo and hi",
+     "cel": "{\"enemies\": d.enemies.map(e, e.squashed ? e : EnemyItem{id: e.id, x: e.x + e.vx, y: e.y,\n    vx: e.x + e.vx <= e.lo || e.x + e.vx >= e.hi ? 0 - e.vx : e.vx, lo: e.lo, hi: e.hi})}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "enemies"
+     ],
+     "writes": [
+      "enemies"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "collect",
+     "kind": "action",
+     "contract": "the coins the player touches are taken: collected += their number",
+     "cel": "{\"coins\": d.coins.filter(c, !(d.x < c.x + 80 && c.x < d.x + 120 && d.y < c.y + 80 && c.y < d.y + 160)),\n \"collected\": d.collected + size(d.coins.filter(c, d.x < c.x + 80 && c.x < d.x + 120 && d.y < c.y + 80 && c.y < d.y + 160))}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "coins",
+      "collected",
+      "x",
+      "y"
+     ],
+     "writes": [
+      "coins",
+      "collected"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "onGround",
+     "kind": "guard",
+     "contract": "the feet rest on the top of a platform",
+     "cel": "d.level.platforms.exists(p, d.x + 120 > p.x && d.x < p.x + p.w && d.y + 160 == p.y)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "level",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "stomping",
+     "kind": "guard",
+     "contract": "falling, the feet in the top 100 of a walking enemy the player overlaps",
+     "cel": "d.enemies.exists(e, !e.squashed && d.vy > 0 && d.y + 160 <= e.y + 100\n                    && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "enemies",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "stomped",
+     "kind": "key",
+     "contract": "the id of the first enemy being stomped (see stomping)",
+     "cel": "d.enemies.filter(e, !e.squashed && d.vy > 0 && d.y + 160 <= e.y + 100\n                    && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)[0].id",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "enemies",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "stomp",
+     "kind": "action",
+     "contract": "that enemy is squashed (it stops); the player bounces up (vy := -60); score += 100",
+     "cel": "{\"enemies\": d.enemies.map(e, e.id == d.enemies.filter(f, !f.squashed && d.vy > 0 && d.y + 160 <= f.y + 100\n                    && d.x < f.x + 140 && f.x < d.x + 120 && d.y < f.y + 140 && f.y < d.y + 160)[0].id\n              ? EnemyItem{id: e.id, x: e.x, y: e.y, squashed: true} : e),\n \"vy\": -60, \"score\": d.score + 100}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "enemies",
+      "score",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [
+      "enemies",
+      "score",
+      "vy"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hurt",
+     "kind": "guard",
+     "contract": "the player overlaps a walking enemy other than by stomping it",
+     "cel": "d.enemies.exists(e, !e.squashed && !(d.vy > 0 && d.y + 160 <= e.y + 100)\n                    && d.x < e.x + 140 && e.x < d.x + 120 && d.y < e.y + 140 && e.y < d.y + 160)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "enemies",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "fellOut",
+     "kind": "guard",
+     "contract": "below the bottom of the screen",
+     "cel": "d.y > 2400",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "atFlag",
+     "kind": "guard",
+     "contract": "the player reaches the flag pole",
+     "cel": "d.x + 120 >= d.level.flag",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "level",
+      "x"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "removeEnemy",
+     "kind": "action",
+     "contract": "enemies := enemies without the one with id key",
+     "cel": "{\"enemies\": d.enemies.filter(e, e.id != key)}",
+     "native": false,
+     "in": {
+      "d": "Data",
+      "key": "string"
+     },
+     "out": null,
+     "reads": [
+      "enemies"
+     ],
+     "writes": [
+      "enemies"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "enemyProps",
+     "kind": "payload",
+     "contract": "the enemy's body in pixels; a squashed one is 5 px high, on the same floor",
+     "cel": "{\"x\": item.x / 10, \"y\": item.squashed ? item.y / 10 + 9 : item.y / 10, \"h\": item.squashed ? 5 : 14}",
+     "native": false,
+     "in": {
+      "item": "EnemyItem"
+     },
+     "out": "EnemyProps",
+     "reads": [],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "sceneOf",
+     "kind": "payload",
+     "contract": "player, coins, platforms and flag in whole pixels",
+     "cel": "{\"px\": d.x / 10, \"py\": d.y / 10, \"flag\": d.level.flag / 10,\n \"coins\": d.coins.map(c, Spot{x: c.x / 10, y: c.y / 10}),\n \"platforms\": d.level.platforms.map(p, Rect{x: p.x / 10, y: p.y / 10, w: p.w / 10, h: p.h / 10})}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": "Scene",
+     "reads": [
+      "coins",
+      "level",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {
+    "scene": "sceneOf"
+   },
+   "states": [
+    {
+     "name": "Platformer",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Title",
+     "history": null,
+     "children": [
+      "Title",
+      "Game",
+      "GameOver",
+      "Won"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Title",
+     "kind": "atomic",
+     "parent": "Platformer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Game",
+     "kind": "and",
+     "parent": "Platformer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Run",
+      "Enemies"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Run",
+     "kind": "xor",
+     "parent": "Game",
+     "depth": 2,
+     "initial": "Playing",
+     "history": null,
+     "children": [
+      "Playing",
+      "Paused",
+      "Dead",
+      "LifeLost"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Playing",
+     "kind": "and",
+     "parent": "Run",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Clock",
+      "Player"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Clock",
+     "kind": "xor",
+     "parent": "Playing",
+     "depth": 4,
+     "initial": "Ticking",
+     "history": null,
+     "children": [
+      "Ticking"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Ticking",
+     "kind": "atomic",
+     "parent": "Clock",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": [
+      50
+     ]
+    },
+    {
+     "name": "Player",
+     "kind": "xor",
+     "parent": "Playing",
+     "depth": 4,
+     "initial": "Standing",
+     "history": "shallow",
+     "children": [
+      "Standing",
+      "Running",
+      "Jumping",
+      "Falling"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Standing",
+     "kind": "atomic",
+     "parent": "Player",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Running",
+     "kind": "atomic",
+     "parent": "Player",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Jumping",
+     "kind": "atomic",
+     "parent": "Player",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Falling",
+     "kind": "atomic",
+     "parent": "Player",
+     "depth": 5,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Paused",
+     "kind": "atomic",
+     "parent": "Run",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Dead",
+     "kind": "atomic",
+     "parent": "Run",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": [
+      1200
+     ]
+    },
+    {
+     "name": "LifeLost",
+     "kind": "atomic",
+     "parent": "Run",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Enemies",
+     "kind": "atomic",
+     "parent": "Game",
+     "depth": 2,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": {
+      "component": "Enemy",
+      "over": "enemies",
+      "key": "id",
+      "props": "enemyProps"
+     },
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "GameOver",
+     "kind": "atomic",
+     "parent": "Platformer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    },
+    {
+     "name": "Won",
+     "kind": "atomic",
+     "parent": "Platformer",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Platformer",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Platformer#view:LeftDown#0",
+     "source": "Platformer",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "LeftDown",
+     "label": "LeftDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "holdLeft",
+       "text": "holdLeft"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "holdLeft"
+     ],
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Platformer#view:LeftUp#0",
+     "source": "Platformer",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "LeftUp",
+     "label": "LeftUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dropLeft",
+       "text": "dropLeft"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "dropLeft"
+     ],
+     "reads": [],
+     "writes": [
+      "left"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Platformer#view:RightDown#0",
+     "source": "Platformer",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "RightDown",
+     "label": "RightDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "holdRight",
+       "text": "holdRight"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "holdRight"
+     ],
+     "reads": [],
+     "writes": [
+      "right"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Platformer#view:RightUp#0",
+     "source": "Platformer",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "RightUp",
+     "label": "RightUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dropRight",
+       "text": "dropRight"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "dropRight"
+     ],
+     "reads": [],
+     "writes": [
+      "right"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Title#view:Start#0",
+     "source": "Title",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "newGame",
+       "text": "newGame"
+      }
+     ],
+     "target": "Game",
+     "history": false,
+     "functions": [
+      "newGame"
+     ],
+     "reads": [
+      "level"
+     ],
+     "writes": [
+      "coins",
+      "collected",
+      "enemies",
+      "lives",
+      "score",
+      "vx",
+      "vy",
+      "x",
+      "y"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Playing#view:Pause#0",
+     "source": "Playing",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "Pause",
+     "label": "Pause",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Paused",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Playing#always:#0",
+     "source": "Playing",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "stomping",
+     "guard_fns": [
+      "stomping"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "tell",
+       "state": "Enemies",
+       "event": "Stomp",
+       "key": "stomped",
+       "with": null,
+       "text": "tell Enemies Stomp"
+      },
+      {
+       "kind": "call",
+       "fn": "stomp",
+       "text": "stomp"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "stomp",
+      "stomped",
+      "stomping"
+     ],
+     "reads": [
+      "enemies",
+      "score",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [
+      "enemies",
+      "score",
+      "vy"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": [
+      "Enemies"
+     ]
+    },
+    {
+     "id": "Playing#always:#1",
+     "source": "Playing",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "(hurt ∨ fellOut)",
+     "guard_fns": [
+      "fellOut",
+      "hurt"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Dead",
+     "history": false,
+     "functions": [
+      "fellOut",
+      "hurt"
+     ],
+     "reads": [
+      "enemies",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Playing#always:#2",
+     "source": "Playing",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "atFlag",
+     "guard_fns": [
+      "atFlag"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Won",
+     "history": false,
+     "functions": [
+      "atFlag"
+     ],
+     "reads": [
+      "level",
+      "x"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Ticking#timer:after 50 ms#0",
+     "source": "Ticking",
+     "region": "Platformer",
+     "trigger": "timer",
+     "event": "after 50 ms",
+     "label": "after 50 ms",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "steer",
+       "text": "steer"
+      },
+      {
+       "kind": "call",
+       "fn": "walk",
+       "text": "walk"
+      },
+      {
+       "kind": "call",
+       "fn": "fall",
+       "text": "fall"
+      },
+      {
+       "kind": "call",
+       "fn": "land",
+       "text": "land"
+      },
+      {
+       "kind": "call",
+       "fn": "patrol",
+       "text": "patrol"
+      },
+      {
+       "kind": "call",
+       "fn": "collect",
+       "text": "collect"
+      }
+     ],
+     "target": "Ticking",
+     "history": false,
+     "functions": [
+      "collect",
+      "fall",
+      "land",
+      "patrol",
+      "steer",
+      "walk"
+     ],
+     "reads": [
+      "coins",
+      "collected",
+      "enemies",
+      "left",
+      "level",
+      "right",
+      "vx",
+      "vy",
+      "x",
+      "y"
+     ],
+     "writes": [
+      "coins",
+      "collected",
+      "enemies",
+      "vx",
+      "vy",
+      "x"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Standing#view:JumpDown#0",
+     "source": "Standing",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "JumpDown",
+     "label": "JumpDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "jump",
+       "text": "jump"
+      }
+     ],
+     "target": "Jumping",
+     "history": false,
+     "functions": [
+      "jump"
+     ],
+     "reads": [],
+     "writes": [
+      "vy"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Standing#always:#0",
+     "source": "Standing",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not onGround",
+     "guard_fns": [
+      "onGround"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Falling",
+     "history": false,
+     "functions": [
+      "onGround"
+     ],
+     "reads": [
+      "level",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Standing#always:#1",
+     "source": "Standing",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "moving",
+     "guard_fns": [
+      "moving"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Running",
+     "history": false,
+     "functions": [
+      "moving"
+     ],
+     "reads": [
+      "left",
+      "right"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#view:JumpDown#0",
+     "source": "Running",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "JumpDown",
+     "label": "JumpDown",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "jump",
+       "text": "jump"
+      }
+     ],
+     "target": "Jumping",
+     "history": false,
+     "functions": [
+      "jump"
+     ],
+     "reads": [],
+     "writes": [
+      "vy"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#always:#0",
+     "source": "Running",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not onGround",
+     "guard_fns": [
+      "onGround"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Falling",
+     "history": false,
+     "functions": [
+      "onGround"
+     ],
+     "reads": [
+      "level",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Running#always:#1",
+     "source": "Running",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not moving",
+     "guard_fns": [
+      "moving"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Standing",
+     "history": false,
+     "functions": [
+      "moving"
+     ],
+     "reads": [
+      "left",
+      "right"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Jumping#view:JumpUp#0",
+     "source": "Jumping",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "JumpUp",
+     "label": "JumpUp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "cutJump",
+       "text": "cutJump"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "cutJump"
+     ],
+     "reads": [
+      "vy"
+     ],
+     "writes": [
+      "vy"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Jumping#always:#0",
+     "source": "Jumping",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "not rising",
+     "guard_fns": [
+      "rising"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Falling",
+     "history": false,
+     "functions": [
+      "rising"
+     ],
+     "reads": [
+      "vy"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Falling#always:#0",
+     "source": "Falling",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "onGround",
+     "guard_fns": [
+      "onGround"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Standing",
+     "history": false,
+     "functions": [
+      "onGround"
+     ],
+     "reads": [
+      "level",
+      "x",
+      "y"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Falling#always:#1",
+     "source": "Falling",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "rising",
+     "guard_fns": [
+      "rising"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "Jumping",
+     "history": false,
+     "functions": [
+      "rising"
+     ],
+     "reads": [
+      "vy"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Paused#view:Pause#0",
+     "source": "Paused",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "Pause",
+     "label": "Pause",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Player",
+     "history": true,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Dead#timer:after 1.2 s#0",
+     "source": "Dead",
+     "region": "Platformer",
+     "trigger": "timer",
+     "event": "after 1.2 s",
+     "label": "after 1.2 s",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "loseLife",
+       "text": "loseLife"
+      }
+     ],
+     "target": "LifeLost",
+     "history": false,
+     "functions": [
+      "loseLife"
+     ],
+     "reads": [
+      "lives"
+     ],
+     "writes": [
+      "lives"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LifeLost#always:#0",
+     "source": "LifeLost",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "outOfLives",
+     "guard_fns": [
+      "outOfLives"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "GameOver",
+     "history": false,
+     "functions": [
+      "outOfLives"
+     ],
+     "reads": [
+      "lives"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "LifeLost#always:#1",
+     "source": "LifeLost",
+     "region": "Platformer",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "respawn",
+       "text": "respawn"
+      }
+     ],
+     "target": "Playing",
+     "history": false,
+     "functions": [
+      "respawn"
+     ],
+     "reads": [
+      "level"
+     ],
+     "writes": [
+      "vx",
+      "vy",
+      "x",
+      "y"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Enemies#child:Enemies.gone#0",
+     "source": "Enemies",
+     "region": "Platformer",
+     "trigger": "child",
+     "event": "Enemies.gone",
+     "label": "Enemies.gone",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "removeEnemy",
+       "text": "removeEnemy"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "removeEnemy"
+     ],
+     "reads": [
+      "enemies"
+     ],
+     "writes": [
+      "enemies"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "GameOver#view:Start#0",
+     "source": "GameOver",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Title",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Won#view:Start#0",
+     "source": "Won",
+     "region": "Platformer",
+     "trigger": "view",
+     "event": "Start",
+     "label": "Start",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Title",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "groundedOnGround",
+     "text": "(in Standing ∨ in Running) ⇒ onGround"
+    },
+    {
+     "name": "livesInGame",
+     "text": "in Game ⇒ not outOfLives"
+    }
+   ],
+   "wires": [
+    {
+     "state": "Enemies",
+     "component": "Enemy",
+     "replicate": true,
+     "over": "enemies",
+     "props_fn": "enemyProps",
+     "reads": [],
+     "outputs": [
+      "Enemies.gone"
+     ],
+     "tells": [
+      "Stomp"
+     ]
+    }
+   ],
+   "views": [
+    "neutral"
+   ]
+  },
+  "Enemy": {
+   "name": "Enemy",
+   "file": "enemy.yaml",
+   "doc": "Walks until it is stomped; then lies flat for 0.6 s and tells the Platformer it is gone.",
+   "root": "Enemy",
+   "parallel": false,
+   "props_type": "EnemyProps",
+   "props": null,
+   "outputs": [
+    {
+     "name": "gone",
+     "type": "Empty"
+    }
+   ],
+   "events": [
+    {
+     "name": "Stomp",
+     "kind": "view",
+     "type": "Empty"
+    }
+   ],
+   "ports": [],
+   "data": [],
+   "functions": [],
+   "derived": {},
+   "states": [
+    {
+     "name": "Enemy",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Walking",
+     "history": null,
+     "children": [
+      "Walking",
+      "Stomped",
+      "Gone"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Enemy",
+     "timers": []
+    },
+    {
+     "name": "Walking",
+     "kind": "atomic",
+     "parent": "Enemy",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Enemy",
+     "timers": []
+    },
+    {
+     "name": "Stomped",
+     "kind": "atomic",
+     "parent": "Enemy",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Enemy",
+     "timers": [
+      600
+     ]
+    },
+    {
+     "name": "Gone",
+     "kind": "atomic",
+     "parent": "Enemy",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Enemy",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Walking#view:Stomp#0",
+     "source": "Walking",
+     "region": "Enemy",
+     "trigger": "view",
+     "event": "Stomp",
+     "label": "Stomp",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Stomped",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Stomped#timer:after 600 ms#0",
+     "source": "Stomped",
+     "region": "Enemy",
+     "trigger": "timer",
+     "event": "after 600 ms",
+     "label": "after 600 ms",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "output",
+       "name": "gone",
+       "with": null,
+       "text": "output gone"
+      }
+     ],
+     "target": "Gone",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

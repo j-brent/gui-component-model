@@ -1,0 +1,1009 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/blackjack/blackjack.yaml",
+ "root": "Blackjack",
+ "components": {
+  "Blackjack": {
+   "name": "Blackjack",
+   "file": "blackjack.yaml",
+   "doc": "One player against the dealer, one fresh 52-card deck per round, one split allowed.",
+   "root": "Blackjack",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Deal",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Hit",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Stand",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Split",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Random.shuffled",
+     "kind": "port",
+     "port": "Random",
+     "type": "Shuffled"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Random",
+     "commands": [
+      {
+       "name": "shuffle",
+       "type": "Shuffle"
+      }
+     ],
+     "events": [
+      {
+       "name": "shuffled",
+       "type": "Shuffled"
+      }
+     ]
+    }
+   ],
+   "data": [
+    {
+     "name": "deck",
+     "init": []
+    },
+    {
+     "name": "next",
+     "init": 0
+    },
+    {
+     "name": "hands",
+     "init": []
+    },
+    {
+     "name": "active",
+     "init": 0
+    },
+    {
+     "name": "dealer",
+     "init": []
+    }
+   ],
+   "functions": [
+    {
+     "name": "clearTable",
+     "kind": "action",
+     "contract": "every field back to its initial value",
+     "cel": "{\"deck\": [], \"next\": 0, \"hands\": [], \"active\": 0, \"dealer\": []}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "active",
+      "dealer",
+      "deck",
+      "hands",
+      "next"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setDeck",
+     "kind": "action",
+     "contract": "deck := [card(i) for i in ev.order], where card(i) = {rank: i % 13 + 1, suit: i / 13}\nnext := 0",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data",
+      "ev": "Shuffled"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "deck",
+      "next"
+     ],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "deal",
+     "kind": "action",
+     "contract": "player, dealer, player, dealer: hands := [[deck 0, deck 2]], dealer := [deck 1, deck 3]",
+     "cel": "{\"hands\": [Hand{cards: [d.deck[0], d.deck[2]]}], \"dealer\": [d.deck[1], d.deck[3]],\n \"next\": 4, \"active\": 0}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "deck"
+     ],
+     "writes": [
+      "active",
+      "dealer",
+      "hands",
+      "next"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "naturalDealt",
+     "kind": "guard",
+     "contract": "the unsplit player hand or the dealer hand is an ace and a ten-valued card",
+     "cel": "(size(d.hands) == 1 && size(d.hands[0].cards) == 2 &&\n  ((d.hands[0].cards[0].rank == 1 && d.hands[0].cards[1].rank >= 10) ||\n   (d.hands[0].cards[1].rank == 1 && d.hands[0].cards[0].rank >= 10))) ||\n(size(d.dealer) == 2 &&\n  ((d.dealer[0].rank == 1 && d.dealer[1].rank >= 10) ||\n   (d.dealer[1].rank == 1 && d.dealer[0].rank >= 10)))",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer",
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "allDone",
+     "kind": "guard",
+     "contract": "every hand has been played",
+     "cel": "d.active >= size(d.hands)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "active",
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "activeBust",
+     "kind": "guard",
+     "contract": "total(hands[active]) > 21",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "active",
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hit",
+     "kind": "action",
+     "contract": "hands[active].cards += [deck[next]]; next += 1",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "active",
+      "deck",
+      "next"
+     ],
+     "writes": [
+      "hands",
+      "next"
+     ],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "stand",
+     "kind": "action",
+     "contract": "the active hand is done: active += 1",
+     "cel": "{\"active\": d.active + 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "active"
+     ],
+     "writes": [
+      "active"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "maySplit",
+     "kind": "guard",
+     "contract": "no split yet, and the hand is two cards of the same rank",
+     "cel": "size(d.hands) == 1 && size(d.hands[0].cards) == 2 && d.hands[0].cards[0].rank == d.hands[0].cards[1].rank",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "split",
+     "kind": "action",
+     "contract": "hands := [[card 0, deck[next]], [card 1, deck[next + 1]]]; next += 2\nsplit aces take one card each and stand: active := 2 for aces, else 0",
+     "cel": "{\"hands\": [Hand{cards: [d.hands[0].cards[0], d.deck[d.next]]},\n           Hand{cards: [d.hands[0].cards[1], d.deck[d.next + 1]]}],\n \"next\": d.next + 2,\n \"active\": d.hands[0].cards[0].rank == 1 ? 2 : 0}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "deck",
+      "hands",
+      "next"
+     ],
+     "writes": [
+      "active",
+      "hands",
+      "next"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dealerStands",
+     "kind": "guard",
+     "contract": "every player hand is bust, or total(dealer) > 17, or total(dealer) == 17 and not soft\n(the dealer hits soft 17)",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dealerDraw",
+     "kind": "action",
+     "contract": "dealer += [deck[next]]; next += 1",
+     "cel": "{\"dealer\": d.dealer + [d.deck[d.next]], \"next\": d.next + 1}",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer",
+      "deck",
+      "next"
+     ],
+     "writes": [
+      "dealer",
+      "next"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "settle",
+     "kind": "action",
+     "contract": "for each hand: bust -> lose; else a natural (two cards, 21, no split) -> push if the dealer\nhas a natural, else blackjack; else dealer natural -> lose; else dealer bust -> win;\nelse compare totals: win, lose or push",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "table",
+     "kind": "payload",
+     "contract": "the table as the player may see it, without any presentation. Dealer cards, with\ndealer[1] shown with rank hidden while PlayerTurn is active; the total of the dealer cards\nface up. Per hand: its cards, total, soft, active (PlayerTurn and index == active), result,\nand bust (total > 21).",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data",
+      "state": "active"
+     },
+     "out": "Table",
+     "reads": [
+      "active",
+      "dealer"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": true
+    },
+    {
+     "name": "atMostTwoHands",
+     "kind": "guard",
+     "contract": "size(hands) <= 2",
+     "cel": "size(d.hands) <= 2",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "cardsConserved",
+     "kind": "guard",
+     "contract": "every card dealt came from the deck once: next == cards on the table <= size(deck)",
+     "cel": "d.next <= size(d.deck) && d.next == size(d.dealer) + (size(d.hands) > 0 ? size(d.hands[0].cards) : 0)\n                         + (size(d.hands) > 1 ? size(d.hands[1].cards) : 0)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer",
+      "deck",
+      "hands",
+      "next"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "dealerHasTwo",
+     "kind": "guard",
+     "contract": "the dealer holds exactly two cards",
+     "cel": "size(d.dealer) == 2",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "dealer"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "unsettled",
+     "kind": "guard",
+     "contract": "no hand has a result",
+     "cel": "size(d.hands) == 0 || (d.hands[0].result == 0 && (size(d.hands) < 2 || d.hands[1].result == 0))",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "settled",
+     "kind": "guard",
+     "contract": "every hand has a result",
+     "cel": "d.hands[0].result != 0 && (size(d.hands) < 2 || d.hands[1].result != 0)",
+     "native": false,
+     "in": {
+      "d": "Data"
+     },
+     "out": null,
+     "reads": [
+      "hands"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "holeCardHidden",
+     "kind": "guard",
+     "contract": "the table shown to the view has dealer[1] face down",
+     "cel": null,
+     "native": true,
+     "in": {
+      "d": "Data",
+      "state": "active"
+     },
+     "out": null,
+     "reads": [
+      "dealer"
+     ],
+     "writes": [],
+     "rw_from": "contract",
+     "reads_props": false,
+     "reads_state": true
+    }
+   ],
+   "derived": {
+    "table": "table"
+   },
+   "states": [
+    {
+     "name": "Blackjack",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "WaitingForDeal",
+     "history": null,
+     "children": [
+      "WaitingForDeal",
+      "Shuffling",
+      "PlayerTurn",
+      "DealerTurn",
+      "RoundOver"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": []
+    },
+    {
+     "name": "WaitingForDeal",
+     "kind": "atomic",
+     "parent": "Blackjack",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": []
+    },
+    {
+     "name": "Shuffling",
+     "kind": "atomic",
+     "parent": "Blackjack",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": []
+    },
+    {
+     "name": "PlayerTurn",
+     "kind": "atomic",
+     "parent": "Blackjack",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": []
+    },
+    {
+     "name": "DealerTurn",
+     "kind": "atomic",
+     "parent": "Blackjack",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": [
+      600
+     ]
+    },
+    {
+     "name": "RoundOver",
+     "kind": "atomic",
+     "parent": "Blackjack",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "Blackjack",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "WaitingForDeal#view:Deal#0",
+     "source": "WaitingForDeal",
+     "region": "Blackjack",
+     "trigger": "view",
+     "event": "Deal",
+     "label": "Deal",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Shuffling",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Shuffling#entry:#0",
+     "source": "Shuffling",
+     "region": "Blackjack",
+     "trigger": "entry",
+     "event": null,
+     "label": "entry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Random",
+       "cmd": "shuffle",
+       "with": null,
+       "text": "▸ Random.shuffle"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Random"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Shuffling#port:Random.shuffled#0",
+     "source": "Shuffling",
+     "region": "Blackjack",
+     "trigger": "port",
+     "event": "Random.shuffled",
+     "label": "Random.shuffled",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setDeck",
+       "text": "setDeck"
+      },
+      {
+       "kind": "call",
+       "fn": "deal",
+       "text": "deal"
+      }
+     ],
+     "target": "PlayerTurn",
+     "history": false,
+     "functions": [
+      "deal",
+      "setDeck"
+     ],
+     "reads": [
+      "deck"
+     ],
+     "writes": [
+      "active",
+      "dealer",
+      "deck",
+      "hands",
+      "next"
+     ],
+     "ports": [
+      "Random"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#view:Hit#0",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "view",
+     "event": "Hit",
+     "label": "Hit",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "hit",
+       "text": "hit"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "hit"
+     ],
+     "reads": [
+      "active",
+      "deck",
+      "next"
+     ],
+     "writes": [
+      "hands",
+      "next"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#view:Stand#0",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "view",
+     "event": "Stand",
+     "label": "Stand",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "stand",
+       "text": "stand"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "stand"
+     ],
+     "reads": [
+      "active"
+     ],
+     "writes": [
+      "active"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#view:Split#0",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "view",
+     "event": "Split",
+     "label": "Split",
+     "guard": "maySplit",
+     "guard_fns": [
+      "maySplit"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "split",
+       "text": "split"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "maySplit",
+      "split"
+     ],
+     "reads": [
+      "deck",
+      "hands",
+      "next"
+     ],
+     "writes": [
+      "active",
+      "hands",
+      "next"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#always:#0",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "naturalDealt",
+     "guard_fns": [
+      "naturalDealt"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "DealerTurn",
+     "history": false,
+     "functions": [
+      "naturalDealt"
+     ],
+     "reads": [
+      "dealer",
+      "hands"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#always:#1",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "allDone",
+     "guard_fns": [
+      "allDone"
+     ],
+     "guard_states": [],
+     "actions": [],
+     "target": "DealerTurn",
+     "history": false,
+     "functions": [
+      "allDone"
+     ],
+     "reads": [
+      "active",
+      "hands"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "PlayerTurn#always:#2",
+     "source": "PlayerTurn",
+     "region": "Blackjack",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "activeBust",
+     "guard_fns": [
+      "activeBust"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "stand",
+       "text": "stand"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "activeBust",
+      "stand"
+     ],
+     "reads": [
+      "active",
+      "hands"
+     ],
+     "writes": [
+      "active"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "DealerTurn#timer:after 600 ms#0",
+     "source": "DealerTurn",
+     "region": "Blackjack",
+     "trigger": "timer",
+     "event": "after 600 ms",
+     "label": "after 600 ms",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "dealerDraw",
+       "text": "dealerDraw"
+      }
+     ],
+     "target": "DealerTurn",
+     "history": false,
+     "functions": [
+      "dealerDraw"
+     ],
+     "reads": [
+      "dealer",
+      "deck",
+      "next"
+     ],
+     "writes": [
+      "dealer",
+      "next"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "DealerTurn#always:#0",
+     "source": "DealerTurn",
+     "region": "Blackjack",
+     "trigger": "always",
+     "event": null,
+     "label": "always",
+     "guard": "dealerStands",
+     "guard_fns": [
+      "dealerStands"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "settle",
+       "text": "settle"
+      }
+     ],
+     "target": "RoundOver",
+     "history": false,
+     "functions": [
+      "dealerStands",
+      "settle"
+     ],
+     "reads": [
+      "dealer"
+     ],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "RoundOver#view:Deal#0",
+     "source": "RoundOver",
+     "region": "Blackjack",
+     "trigger": "view",
+     "event": "Deal",
+     "label": "Deal",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "clearTable",
+       "text": "clearTable"
+      }
+     ],
+     "target": "Shuffling",
+     "history": false,
+     "functions": [
+      "clearTable"
+     ],
+     "reads": [],
+     "writes": [
+      "active",
+      "dealer",
+      "deck",
+      "hands",
+      "next"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "atMostTwoHands",
+     "text": "atMostTwoHands"
+    },
+    {
+     "name": "cardsConserved",
+     "text": "cardsConserved"
+    },
+    {
+     "name": "dealerWaits",
+     "text": "in PlayerTurn ⇒ dealerHasTwo"
+    },
+    {
+     "name": "dealerPeeks",
+     "text": "in PlayerTurn ⇒ not naturalDealt"
+    },
+    {
+     "name": "holeCardHidden",
+     "text": "in PlayerTurn ⇒ holeCardHidden"
+    },
+    {
+     "name": "resultsAtTheEnd",
+     "text": "not in RoundOver ⇒ unsettled"
+    },
+    {
+     "name": "everyHandSettled",
+     "text": "in RoundOver ⇒ settled"
+    }
+   ],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

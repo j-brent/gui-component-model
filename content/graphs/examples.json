@@ -1,0 +1,5 @@
+{
+ "$comment": "Which spec each of the nine programs is drawn from: content/examples/<id>.json -> content/graphs/<spec>.json and viz/<spec>.html, both written by python3 -m rcm viz-all specs viz --graphs content/graphs.",
+ "watch": "watch", "blackjack": "blackjack", "mastermind": "mastermind", "texteditor": "editor", "drawing": "drawing",
+ "imageproc": "image", "platformer": "platformer", "hmi": "hmi", "mail": "mail"
+}

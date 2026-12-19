@@ -18,6 +18,12 @@
                                                     record the view-model after every step
   python -m rcm contract SPEC.yaml [OUT_DIR]        write each component's view contract (JSON Schema)
   python -m rcm expand SPEC.yaml VIEW OUT.json      the view with user-defined view components expanded
+  python -m rcm graph  SPEC.yaml [OUT.json]         every primitive of the spec and their links, as JSON
+  python -m rcm viz    SPEC.yaml OUT.html [--scripts GLOB ...] [--title TEXT] [--json]
+                                                    a self-contained page of model views: chart, sequence,
+                                                    state x event, ports, data, region graph, interfaces
+  python -m rcm viz-all [SPECS_DIR] [OUT_DIR] [--graphs DIR]
+                                                    a page for every SPECS_DIR/<name>/<name>.yaml and an index
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
@@ -128,6 +134,15 @@ def main(argv):
                 print("  " + e)
             bad += bool(errs)
         return 1 if bad else 0
+    if cmd == "graph":
+        from .viz.graph import main as gmain
+        return gmain(args)
+    if cmd == "viz-all":
+        from .viz import main_all
+        return main_all(args)
+    if cmd == "viz":
+        from .viz import main as vmain
+        return vmain(args)
     if cmd == "contract":
         from .contract import write
         for f in write(args[0], args[1] if len(args) > 1 else None):

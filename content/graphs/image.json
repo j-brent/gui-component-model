@@ -1,0 +1,2266 @@
+{
+ "format": "rcm-graph/1",
+ "spec": "specs/image/image.yaml",
+ "root": "ImageApp",
+ "components": {
+  "ImageApp": {
+   "name": "ImageApp",
+   "file": "image.yaml",
+   "doc": "Open an image, choose a filter (blur, sharpen, threshold) and step its parameter; every change sends a request to the worker and cancels the one in flight. Compare before and after side by side, or one at a time and hold a button to see the original. Export the after image.\n",
+   "root": "ImageApp",
+   "parallel": false,
+   "props_type": null,
+   "props": null,
+   "outputs": [],
+   "events": [
+    {
+     "name": "Open",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Close",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Choose",
+     "kind": "view",
+     "type": "Choose"
+    },
+    {
+     "name": "More",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Less",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Cancel",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Retry",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "SideBySide",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Single",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "HoldBefore",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "LetGo",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Export",
+     "kind": "view",
+     "type": "Empty"
+    },
+    {
+     "name": "Files.opened",
+     "kind": "port",
+     "port": "Files",
+     "type": "Picture"
+    },
+    {
+     "name": "Files.openFailed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Failure"
+    },
+    {
+     "name": "Files.openCancelled",
+     "kind": "port",
+     "port": "Files",
+     "type": "Empty"
+    },
+    {
+     "name": "Files.saved",
+     "kind": "port",
+     "port": "Files",
+     "type": "Saved"
+    },
+    {
+     "name": "Files.saveFailed",
+     "kind": "port",
+     "port": "Files",
+     "type": "Failure"
+    },
+    {
+     "name": "Worker.progress",
+     "kind": "port",
+     "port": "Worker",
+     "type": "Progress"
+    },
+    {
+     "name": "Worker.done",
+     "kind": "port",
+     "port": "Worker",
+     "type": "Rendered"
+    },
+    {
+     "name": "Worker.failed",
+     "kind": "port",
+     "port": "Worker",
+     "type": "JobFailed"
+    },
+    {
+     "name": "changed",
+     "kind": "internal"
+    }
+   ],
+   "ports": [
+    {
+     "name": "Files",
+     "commands": [
+      {
+       "name": "open",
+       "type": "Empty"
+      },
+      {
+       "name": "save",
+       "type": "Save"
+      }
+     ],
+     "events": [
+      {
+       "name": "opened",
+       "type": "Picture"
+      },
+      {
+       "name": "openFailed",
+       "type": "Failure"
+      },
+      {
+       "name": "openCancelled",
+       "type": "Empty"
+      },
+      {
+       "name": "saved",
+       "type": "Saved"
+      },
+      {
+       "name": "saveFailed",
+       "type": "Failure"
+      }
+     ]
+    },
+    {
+     "name": "Worker",
+     "commands": [
+      {
+       "name": "process",
+       "type": "Job"
+      },
+      {
+       "name": "cancel",
+       "type": "JobRef"
+      }
+     ],
+     "events": [
+      {
+       "name": "progress",
+       "type": "Progress"
+      },
+      {
+       "name": "done",
+       "type": "Rendered"
+      },
+      {
+       "name": "failed",
+       "type": "JobFailed"
+      }
+     ]
+    }
+   ],
+   "data": [
+    {
+     "name": "source",
+     "init": null
+    },
+    {
+     "name": "params",
+     "init": {
+      "radius": 2,
+      "amount": 100,
+      "level": 128,
+      "filter": "NONE"
+     }
+    },
+    {
+     "name": "latest",
+     "init": 0
+    },
+    {
+     "name": "progress",
+     "init": 0
+    },
+    {
+     "name": "result",
+     "init": null
+    },
+    {
+     "name": "dropped",
+     "init": 0
+    },
+    {
+     "name": "error",
+     "init": ""
+    },
+    {
+     "name": "save_error",
+     "init": ""
+    },
+    {
+     "name": "saved_as",
+     "init": ""
+    }
+   ],
+   "functions": [
+    {
+     "name": "setSource",
+     "kind": "action",
+     "contract": "source := ev; error := ''",
+     "cel": "{\"source\": ev, \"error\": \"\"}",
+     "native": false,
+     "in": {
+      "ev": "Picture"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "source"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "openError",
+     "kind": "action",
+     "contract": "error := ev.reason",
+     "cel": "{\"error\": ev.reason}",
+     "native": false,
+     "in": {
+      "ev": "Failure"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "close",
+     "kind": "action",
+     "contract": "forget the image, the after image and the messages; keep params, latest and dropped",
+     "cel": "{\"source\": null, \"result\": null, \"progress\": 0, \"error\": \"\", \"save_error\": \"\", \"saved_as\": \"\"}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error",
+      "progress",
+      "result",
+      "save_error",
+      "saved_as",
+      "source"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasSource",
+     "kind": "guard",
+     "contract": "an image is open",
+     "cel": "d.source.handle != 0",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "source"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "choose",
+     "kind": "action",
+     "contract": "params.filter := ev.filter",
+     "cel": "{\"params\": Params{filter: ev.filter, radius: d.params.radius, amount: d.params.amount, level: d.params.level}}",
+     "native": false,
+     "in": {
+      "d": "ImageData",
+      "ev": "Choose"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canMore",
+     "kind": "guard",
+     "contract": "the chosen filter's parameter is below its maximum (radius 10, amount 200, level 240)",
+     "cel": "d.params.filter == 1 ? d.params.radius < 10 : d.params.filter == 2 ? d.params.amount < 200 : d.params.filter == 3 && d.params.level < 240",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "canLess",
+     "kind": "guard",
+     "contract": "the chosen filter's parameter is above its minimum (radius 1, amount 25, level 16)",
+     "cel": "d.params.filter == 1 ? d.params.radius > 1 : d.params.filter == 2 ? d.params.amount > 25 : d.params.filter == 3 && d.params.level > 16",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "more",
+     "kind": "action",
+     "contract": "one step up for the chosen filter: radius += 1, amount += 25 or level += 16",
+     "cel": "{\"params\": Params{filter: d.params.filter,\n  radius: d.params.radius + (d.params.filter == 1 ? 1 : 0),\n  amount: d.params.amount + (d.params.filter == 2 ? 25 : 0),\n  level:  d.params.level  + (d.params.filter == 3 ? 16 : 0)}}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "less",
+     "kind": "action",
+     "contract": "one step down for the chosen filter: radius -= 1, amount -= 25 or level -= 16",
+     "cel": "{\"params\": Params{filter: d.params.filter,\n  radius: d.params.radius - (d.params.filter == 1 ? 1 : 0),\n  amount: d.params.amount - (d.params.filter == 2 ? 25 : 0),\n  level:  d.params.level  - (d.params.filter == 3 ? 16 : 0)}}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "request",
+     "kind": "action",
+     "contract": "a new request: latest += 1; progress := 0",
+     "cel": "{\"latest\": d.latest + 1, \"progress\": 0}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "latest"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "job",
+     "kind": "payload",
+     "contract": "-> {id: latest, source: source.handle, params}",
+     "cel": "{\"id\": d.latest, \"source\": d.source.handle, \"params\": d.params}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": "Job",
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "latestRef",
+     "kind": "payload",
+     "contract": "-> {id: latest}",
+     "cel": "{\"id\": d.latest}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": "JobRef",
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "isLatest",
+     "kind": "guard",
+     "contract": "the result answers the newest request",
+     "cel": "ev.id == d.latest",
+     "native": false,
+     "in": {
+      "d": "ImageData",
+      "ev": "Rendered"
+     },
+     "out": null,
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "progressOfLatest",
+     "kind": "guard",
+     "contract": "the progress is of the newest request",
+     "cel": "ev.id == d.latest",
+     "native": false,
+     "in": {
+      "d": "ImageData",
+      "ev": "Progress"
+     },
+     "out": null,
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "failureOfLatest",
+     "kind": "guard",
+     "contract": "the failure is of the newest request",
+     "cel": "ev.id == d.latest",
+     "native": false,
+     "in": {
+      "d": "ImageData",
+      "ev": "JobFailed"
+     },
+     "out": null,
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setProgress",
+     "kind": "action",
+     "contract": "progress := ev.percent",
+     "cel": "{\"progress\": ev.percent}",
+     "native": false,
+     "in": {
+      "ev": "Progress"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "progress"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "accept",
+     "kind": "action",
+     "contract": "result := {ev.handle, params}; progress := 100",
+     "cel": "{\"result\": Edited{handle: ev.handle, params: d.params}, \"progress\": 100}",
+     "native": false,
+     "in": {
+      "d": "ImageData",
+      "ev": "Rendered"
+     },
+     "out": null,
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "progress",
+      "result"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "jobError",
+     "kind": "action",
+     "contract": "error := ev.reason",
+     "cel": "{\"error\": ev.reason}",
+     "native": false,
+     "in": {
+      "ev": "JobFailed"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "error"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "drop",
+     "kind": "action",
+     "contract": "an answer to an older request: dropped += 1",
+     "cel": "{\"dropped\": d.dropped + 1}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "dropped"
+     ],
+     "writes": [
+      "dropped"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "saveReq",
+     "kind": "payload",
+     "contract": "-> {handle: result.handle}",
+     "cel": "{\"handle\": d.result.handle}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": "Save",
+     "reads": [
+      "result"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "setSaved",
+     "kind": "action",
+     "contract": "saved_as := ev.name; save_error := ''",
+     "cel": "{\"saved_as\": ev.name, \"save_error\": \"\"}",
+     "native": false,
+     "in": {
+      "ev": "Saved"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "save_error",
+      "saved_as"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "saveError",
+     "kind": "action",
+     "contract": "save_error := ev.reason",
+     "cel": "{\"save_error\": ev.reason}",
+     "native": false,
+     "in": {
+      "ev": "Failure"
+     },
+     "out": null,
+     "reads": [],
+     "writes": [
+      "save_error"
+     ],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "panel",
+     "kind": "payload",
+     "contract": "-> {value: the chosen filter's parameter, after_value: the same for the after image's parameters}",
+     "cel": "{\"value\": d.params.filter == 1 ? d.params.radius : d.params.filter == 2 ? d.params.amount :\n          d.params.filter == 3 ? d.params.level : 0,\n \"after_value\": d.result.params.filter == 1 ? d.result.params.radius :\n                d.result.params.filter == 2 ? d.result.params.amount :\n                d.result.params.filter == 3 ? d.result.params.level : 0}",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": "Panel",
+     "reads": [
+      "params",
+      "result"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasResult",
+     "kind": "guard",
+     "contract": "an after image exists",
+     "cel": "d.result.handle != 0",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "result"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "resultMatches",
+     "kind": "guard",
+     "contract": "the after image was made with the parameters the controls show",
+     "cel": "d.result.params.filter == d.params.filter && d.result.params.radius == d.params.radius && d.result.params.amount == d.params.amount && d.result.params.level == d.params.level",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "params",
+      "result"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    },
+    {
+     "name": "hasRequest",
+     "kind": "guard",
+     "contract": "a request has been sent",
+     "cel": "d.latest > 0",
+     "native": false,
+     "in": {
+      "d": "ImageData"
+     },
+     "out": null,
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "rw_from": "cel",
+     "reads_props": false,
+     "reads_state": false
+    }
+   ],
+   "derived": {
+    "panel": "panel"
+   },
+   "states": [
+    {
+     "name": "ImageApp",
+     "kind": "xor",
+     "parent": null,
+     "depth": 0,
+     "initial": "Empty",
+     "history": null,
+     "children": [
+      "Empty",
+      "Opening",
+      "OpenFailed",
+      "Editing"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Empty",
+     "kind": "atomic",
+     "parent": "ImageApp",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Opening",
+     "kind": "atomic",
+     "parent": "ImageApp",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "OpenFailed",
+     "kind": "atomic",
+     "parent": "ImageApp",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Editing",
+     "kind": "and",
+     "parent": "ImageApp",
+     "depth": 1,
+     "initial": null,
+     "history": null,
+     "children": [
+      "Work",
+      "Compare",
+      "Export"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Work",
+     "kind": "xor",
+     "parent": "Editing",
+     "depth": 2,
+     "initial": "Idle",
+     "history": null,
+     "children": [
+      "Idle",
+      "Busy",
+      "Done",
+      "Cancelled",
+      "Failed"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Idle",
+     "kind": "atomic",
+     "parent": "Work",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Busy",
+     "kind": "atomic",
+     "parent": "Work",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Done",
+     "kind": "atomic",
+     "parent": "Work",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Cancelled",
+     "kind": "atomic",
+     "parent": "Work",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Failed",
+     "kind": "atomic",
+     "parent": "Work",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Compare",
+     "kind": "xor",
+     "parent": "Editing",
+     "depth": 2,
+     "initial": "SideBySide",
+     "history": null,
+     "children": [
+      "SideBySide",
+      "Single"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "SideBySide",
+     "kind": "atomic",
+     "parent": "Compare",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Single",
+     "kind": "xor",
+     "parent": "Compare",
+     "depth": 3,
+     "initial": "After",
+     "history": null,
+     "children": [
+      "After",
+      "Before"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "After",
+     "kind": "atomic",
+     "parent": "Single",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Before",
+     "kind": "atomic",
+     "parent": "Single",
+     "depth": 4,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Export",
+     "kind": "xor",
+     "parent": "Editing",
+     "depth": 2,
+     "initial": "Unsaved",
+     "history": null,
+     "children": [
+      "Unsaved",
+      "Saving",
+      "Saved",
+      "SaveFailed"
+     ],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Unsaved",
+     "kind": "atomic",
+     "parent": "Export",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Saving",
+     "kind": "atomic",
+     "parent": "Export",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "Saved",
+     "kind": "atomic",
+     "parent": "Export",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    },
+    {
+     "name": "SaveFailed",
+     "kind": "atomic",
+     "parent": "Export",
+     "depth": 3,
+     "initial": null,
+     "history": null,
+     "children": [],
+     "component": null,
+     "props": null,
+     "replicate": null,
+     "region": "ImageApp",
+     "timers": []
+    }
+   ],
+   "transitions": [
+    {
+     "id": "Empty#view:Open#0",
+     "source": "Empty",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Open",
+     "label": "Open",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "open",
+       "with": null,
+       "text": "▸ Files.open"
+      }
+     ],
+     "target": "Opening",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Opening#port:Files.opened#0",
+     "source": "Opening",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Files.opened",
+     "label": "Files.opened",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setSource",
+       "text": "setSource"
+      }
+     ],
+     "target": "Editing",
+     "history": false,
+     "functions": [
+      "setSource"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "source"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Opening#port:Files.openFailed#0",
+     "source": "Opening",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Files.openFailed",
+     "label": "Files.openFailed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "openError",
+       "text": "openError"
+      }
+     ],
+     "target": "OpenFailed",
+     "history": false,
+     "functions": [
+      "openError"
+     ],
+     "reads": [],
+     "writes": [
+      "error"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Opening#port:Files.openCancelled#0",
+     "source": "Opening",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Files.openCancelled",
+     "label": "Files.openCancelled",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Empty",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "OpenFailed#view:Open#0",
+     "source": "OpenFailed",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Open",
+     "label": "Open",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "open",
+       "with": null,
+       "text": "▸ Files.open"
+      }
+     ],
+     "target": "Opening",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Close#0",
+     "source": "Editing",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Close",
+     "label": "Close",
+     "guard": "in Busy",
+     "guard_fns": [],
+     "guard_states": [
+      "Busy"
+     ],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "cancel",
+       "with": "latestRef",
+       "text": "▸ Worker.cancel"
+      },
+      {
+       "kind": "call",
+       "fn": "close",
+       "text": "close"
+      }
+     ],
+     "target": "Empty",
+     "history": false,
+     "functions": [
+      "close",
+      "latestRef"
+     ],
+     "reads": [
+      "latest"
+     ],
+     "writes": [
+      "error",
+      "progress",
+      "result",
+      "save_error",
+      "saved_as",
+      "source"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Editing#view:Close#1",
+     "source": "Editing",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Close",
+     "label": "Close",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "close",
+       "text": "close"
+      }
+     ],
+     "target": "Empty",
+     "history": false,
+     "functions": [
+      "close"
+     ],
+     "reads": [],
+     "writes": [
+      "error",
+      "progress",
+      "result",
+      "save_error",
+      "saved_as",
+      "source"
+     ],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Work#view:Choose#0",
+     "source": "Work",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Choose",
+     "label": "Choose",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "choose",
+       "text": "choose"
+      },
+      {
+       "kind": "raise",
+       "event": "changed",
+       "text": "raise changed"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "choose"
+     ],
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "ports": [],
+     "raises": [
+      "changed"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Work#view:More#0",
+     "source": "Work",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "More",
+     "label": "More",
+     "guard": "canMore",
+     "guard_fns": [
+      "canMore"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "more",
+       "text": "more"
+      },
+      {
+       "kind": "raise",
+       "event": "changed",
+       "text": "raise changed"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "canMore",
+      "more"
+     ],
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "ports": [],
+     "raises": [
+      "changed"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Work#view:Less#0",
+     "source": "Work",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Less",
+     "label": "Less",
+     "guard": "canLess",
+     "guard_fns": [
+      "canLess"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "less",
+       "text": "less"
+      },
+      {
+       "kind": "raise",
+       "event": "changed",
+       "text": "raise changed"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "canLess",
+      "less"
+     ],
+     "reads": [
+      "params"
+     ],
+     "writes": [
+      "params"
+     ],
+     "ports": [],
+     "raises": [
+      "changed"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Work#port:Worker.done#0",
+     "source": "Work",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.done",
+     "label": "Worker.done",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "drop",
+       "text": "drop"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "drop"
+     ],
+     "reads": [
+      "dropped"
+     ],
+     "writes": [
+      "dropped"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Work#port:Worker.failed#0",
+     "source": "Work",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.failed",
+     "label": "Worker.failed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "drop",
+       "text": "drop"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "drop"
+     ],
+     "reads": [
+      "dropped"
+     ],
+     "writes": [
+      "dropped"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Idle#internal:changed#0",
+     "source": "Idle",
+     "region": "ImageApp",
+     "trigger": "internal",
+     "event": "changed",
+     "label": "changed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "request",
+       "text": "request"
+      },
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "process",
+       "with": "job",
+       "text": "▸ Worker.process"
+      }
+     ],
+     "target": "Busy",
+     "history": false,
+     "functions": [
+      "job",
+      "request"
+     ],
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#internal:changed#0",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "internal",
+     "event": "changed",
+     "label": "changed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "cancel",
+       "with": "latestRef",
+       "text": "▸ Worker.cancel"
+      },
+      {
+       "kind": "call",
+       "fn": "request",
+       "text": "request"
+      },
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "process",
+       "with": "job",
+       "text": "▸ Worker.process"
+      }
+     ],
+     "target": "Busy",
+     "history": false,
+     "functions": [
+      "job",
+      "latestRef",
+      "request"
+     ],
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#port:Worker.progress#0",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.progress",
+     "label": "Worker.progress",
+     "guard": "progressOfLatest",
+     "guard_fns": [
+      "progressOfLatest"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setProgress",
+       "text": "setProgress"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "progressOfLatest",
+      "setProgress"
+     ],
+     "reads": [
+      "latest"
+     ],
+     "writes": [
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#port:Worker.done#0",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.done",
+     "label": "Worker.done",
+     "guard": "isLatest",
+     "guard_fns": [
+      "isLatest"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "accept",
+       "text": "accept"
+      }
+     ],
+     "target": "Done",
+     "history": false,
+     "functions": [
+      "accept",
+      "isLatest"
+     ],
+     "reads": [
+      "latest",
+      "params"
+     ],
+     "writes": [
+      "progress",
+      "result"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#port:Worker.done#1",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.done",
+     "label": "Worker.done",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "drop",
+       "text": "drop"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "drop"
+     ],
+     "reads": [
+      "dropped"
+     ],
+     "writes": [
+      "dropped"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#port:Worker.failed#0",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.failed",
+     "label": "Worker.failed",
+     "guard": "failureOfLatest",
+     "guard_fns": [
+      "failureOfLatest"
+     ],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "jobError",
+       "text": "jobError"
+      }
+     ],
+     "target": "Failed",
+     "history": false,
+     "functions": [
+      "failureOfLatest",
+      "jobError"
+     ],
+     "reads": [
+      "latest"
+     ],
+     "writes": [
+      "error"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#port:Worker.failed#1",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Worker.failed",
+     "label": "Worker.failed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "drop",
+       "text": "drop"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [
+      "drop"
+     ],
+     "reads": [
+      "dropped"
+     ],
+     "writes": [
+      "dropped"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Busy#view:Cancel#0",
+     "source": "Busy",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Cancel",
+     "label": "Cancel",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "cancel",
+       "with": "latestRef",
+       "text": "▸ Worker.cancel"
+      }
+     ],
+     "target": "Cancelled",
+     "history": false,
+     "functions": [
+      "latestRef"
+     ],
+     "reads": [
+      "latest"
+     ],
+     "writes": [],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Done#internal:changed#0",
+     "source": "Done",
+     "region": "ImageApp",
+     "trigger": "internal",
+     "event": "changed",
+     "label": "changed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "request",
+       "text": "request"
+      },
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "process",
+       "with": "job",
+       "text": "▸ Worker.process"
+      }
+     ],
+     "target": "Busy",
+     "history": false,
+     "functions": [
+      "job",
+      "request"
+     ],
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Cancelled#internal:changed#0",
+     "source": "Cancelled",
+     "region": "ImageApp",
+     "trigger": "internal",
+     "event": "changed",
+     "label": "changed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "request",
+       "text": "request"
+      },
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "process",
+       "with": "job",
+       "text": "▸ Worker.process"
+      }
+     ],
+     "target": "Busy",
+     "history": false,
+     "functions": [
+      "job",
+      "request"
+     ],
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Cancelled#view:Retry#0",
+     "source": "Cancelled",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Retry",
+     "label": "Retry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "changed",
+       "text": "raise changed"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "changed"
+     ],
+     "tells": []
+    },
+    {
+     "id": "Failed#internal:changed#0",
+     "source": "Failed",
+     "region": "ImageApp",
+     "trigger": "internal",
+     "event": "changed",
+     "label": "changed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "request",
+       "text": "request"
+      },
+      {
+       "kind": "emit",
+       "port": "Worker",
+       "cmd": "process",
+       "with": "job",
+       "text": "▸ Worker.process"
+      }
+     ],
+     "target": "Busy",
+     "history": false,
+     "functions": [
+      "job",
+      "request"
+     ],
+     "reads": [
+      "latest",
+      "params",
+      "source"
+     ],
+     "writes": [
+      "latest",
+      "progress"
+     ],
+     "ports": [
+      "Worker"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Failed#view:Retry#0",
+     "source": "Failed",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Retry",
+     "label": "Retry",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "raise",
+       "event": "changed",
+       "text": "raise changed"
+      }
+     ],
+     "target": null,
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [
+      "changed"
+     ],
+     "tells": []
+    },
+    {
+     "id": "SideBySide#view:Single#0",
+     "source": "SideBySide",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Single",
+     "label": "Single",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Single",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Single#view:SideBySide#0",
+     "source": "Single",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "SideBySide",
+     "label": "SideBySide",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "SideBySide",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "After#view:HoldBefore#0",
+     "source": "After",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "HoldBefore",
+     "label": "HoldBefore",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "Before",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Before#view:LetGo#0",
+     "source": "Before",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "LetGo",
+     "label": "LetGo",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [],
+     "target": "After",
+     "history": false,
+     "functions": [],
+     "reads": [],
+     "writes": [],
+     "ports": [],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Unsaved#view:Export#0",
+     "source": "Unsaved",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Export",
+     "label": "Export",
+     "guard": "in Done",
+     "guard_fns": [],
+     "guard_states": [
+      "Done"
+     ],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "save",
+       "with": "saveReq",
+       "text": "▸ Files.save"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "saveReq"
+     ],
+     "reads": [
+      "result"
+     ],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#port:Files.saved#0",
+     "source": "Saving",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Files.saved",
+     "label": "Files.saved",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "setSaved",
+       "text": "setSaved"
+      }
+     ],
+     "target": "Saved",
+     "history": false,
+     "functions": [
+      "setSaved"
+     ],
+     "reads": [],
+     "writes": [
+      "save_error",
+      "saved_as"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saving#port:Files.saveFailed#0",
+     "source": "Saving",
+     "region": "ImageApp",
+     "trigger": "port",
+     "event": "Files.saveFailed",
+     "label": "Files.saveFailed",
+     "guard": null,
+     "guard_fns": [],
+     "guard_states": [],
+     "actions": [
+      {
+       "kind": "call",
+       "fn": "saveError",
+       "text": "saveError"
+      }
+     ],
+     "target": "SaveFailed",
+     "history": false,
+     "functions": [
+      "saveError"
+     ],
+     "reads": [],
+     "writes": [
+      "save_error"
+     ],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "Saved#view:Export#0",
+     "source": "Saved",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Export",
+     "label": "Export",
+     "guard": "in Done",
+     "guard_fns": [],
+     "guard_states": [
+      "Done"
+     ],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "save",
+       "with": "saveReq",
+       "text": "▸ Files.save"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "saveReq"
+     ],
+     "reads": [
+      "result"
+     ],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    },
+    {
+     "id": "SaveFailed#view:Export#0",
+     "source": "SaveFailed",
+     "region": "ImageApp",
+     "trigger": "view",
+     "event": "Export",
+     "label": "Export",
+     "guard": "in Done",
+     "guard_fns": [],
+     "guard_states": [
+      "Done"
+     ],
+     "actions": [
+      {
+       "kind": "emit",
+       "port": "Files",
+       "cmd": "save",
+       "with": "saveReq",
+       "text": "▸ Files.save"
+      }
+     ],
+     "target": "Saving",
+     "history": false,
+     "functions": [
+      "saveReq"
+     ],
+     "reads": [
+      "result"
+     ],
+     "writes": [],
+     "ports": [
+      "Files"
+     ],
+     "raises": [],
+     "tells": []
+    }
+   ],
+   "invariants": [
+    {
+     "name": "editingHasSource",
+     "text": "in Editing ⇒ hasSource"
+    },
+    {
+     "name": "busyHasRequest",
+     "text": "in Busy ⇒ hasRequest"
+    },
+    {
+     "name": "doneIsCurrent",
+     "text": "in Done ⇒ (hasResult ∧ resultMatches)"
+    },
+    {
+     "name": "savingHasResult",
+     "text": "in Saving ⇒ hasResult"
+    }
+   ],
+   "wires": [],
+   "views": [
+    "neutral"
+   ]
+  }
+ }
+}

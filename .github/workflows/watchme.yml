@@ -21,10 +21,6 @@ on:
         type: string
         required: false
         default: main
-  # TEMPORARY: lets the pull request that adds this file run it once, because workflow_dispatch
-  # only works for a workflow that is already on the default branch. Removed before merging.
-  pull_request:
-    paths: [.github/workflows/watchme.yml]
 
 permissions:
   contents: read

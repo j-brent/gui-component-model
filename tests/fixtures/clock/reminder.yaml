@@ -1,0 +1,25 @@
+# now() in CEL bodies (tests/test_rules.py, section 12; content/07-notation.md). Every function in a
+# step sees the same time; a timer step's time is its due time; a clock jump moves now() but not timers.
+component: Reminder
+types: {proto: reminder.proto, package: reminder, record: Data}
+data: {}
+events: {Create: Empty, SetDue: When, Check: Empty}
+functions:
+  stampCreated: {kind: action, in: {d: Data}, contract: "created := now()", cel: '{"created": now()}'}
+  stampEntered: {kind: action, in: {d: Data}, contract: "entered := now()", cel: '{"entered": now()}'}
+  stampTicked:  {kind: action, in: {d: Data}, contract: "ticked := now()", cel: '{"ticked": now()}'}
+  setDue:       {kind: action, in: {d: Data, ev: When}, contract: "due := ev.at", cel: '{"due": ev.at}'}
+  overdue:      {kind: guard, in: {d: Data}, contract: "a due time is set and it has passed",
+                 cel: 'has(d.due) && now() > d.due'}
+root:
+  initial: Idle
+  on:
+    SetDue: {do: setDue}
+  states:
+    Idle:
+      on: {Create: {do: stampCreated, to: Waiting}}
+    Waiting:
+      entry: stampEntered
+      after: {ms: 60000, do: stampTicked, to: Waiting}
+      on: {Check: {if: overdue, to: Overdue}}
+    Overdue: {}

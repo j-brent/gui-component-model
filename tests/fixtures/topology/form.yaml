@@ -1,0 +1,16 @@
+# The worked example of content/24-topology.md: a rest state R, a two-page form A1 <-> A2, and a
+# confirmation B. Every state but R can cancel back to R. Input for `python3 -m rcm topology`.
+component: Form
+data: {}
+events: {a: {}, b: {}, next: {}, back: {}, done: {}, ok: {}, cancel: {}}
+root:
+  initial: R
+  states:
+    R:
+      on: {a: {to: A1}, b: {to: B}}
+    A1:
+      on: {next: {to: A2}, cancel: {to: R}}
+    A2:
+      on: {back: {to: A1}, done: {to: B}, cancel: {to: R}}
+    B:
+      on: {ok: {to: R}, cancel: {to: R}}

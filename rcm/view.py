@@ -499,9 +499,9 @@ def view_file(d: ComponentDef, name: str) -> Path:
 
 class PreviewRuntime(Runtime):
     """Runs a script and records the view-model after every step."""
-    def __init__(self, spec):
+    def __init__(self, spec, clock=None):
         self.frames = []
-        super().__init__(spec)
+        super().__init__(spec, clock)
 
     def _end(self):
         super()._end()
@@ -512,10 +512,13 @@ class PreviewRuntime(Runtime):
 
 
 def preview(spec, script, out):
-    from .runtime import load_yaml
-    rt = PreviewRuntime(spec)
-    for step in load_yaml(Path(script).read_text()) or []:
-        if "view" in step:
+    from .runtime import load_yaml, start_clock
+    steps = load_yaml(Path(script).read_text()) or []
+    rt = PreviewRuntime(spec, start_clock(steps))
+    for step in steps:
+        if "clock" in step:
+            rt.set_clock(step["clock"])
+        elif "view" in step:
             rt.send(step["view"], step.get("with"), "view")
         elif "port" in step:
             rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])

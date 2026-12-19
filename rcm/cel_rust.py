@@ -257,6 +257,8 @@ class Translator:
 
     def call(self, c):
         fn = c.function
+        if fn == "now":                        # content/07-notation.md: not in this target's Ctx yet
+            raise Unsupported("now(): this target does not provide the step's wall-clock time yet")
         if fn == "@not_strictly_false":       # the loop condition of all / exists
             return self.expr(c.args[0])
         args = [self.expr(a) for a in c.args]

@@ -1,0 +1,18 @@
+# A witness that the mail client is not a tree (content/23-structure.md): with the 60 s sync timer
+# (Fresh) and the 10 s retry timer (Failed) both pending, Retry cancels the retry and keeps the sync,
+# and from the same configuration Refresh cancels the sync and keeps the retry.
+- {port: Net.up}
+- port: Server.fetched
+  with: {req: 1, messages: [{id: 1, folder: inbox, sender: Alex, to: me, subject: Hello, body: Hi.}]}
+- view: New
+- {view: To, with: {to: sam@example.com}, target: Compose}
+- {view: Subject, with: {subject: Status update}, target: Compose}
+- {view: Body, with: {body: "All done here."}, target: Compose}
+- {view: Send, target: Compose}
+- port: Server.failed
+  with: {id: 1, reason: 550 mailbox unavailable}
+- view: Retry
+- port: Server.failed
+  with: {id: 1, reason: 550 mailbox unavailable}
+- view: Refresh
+- advance: 10000

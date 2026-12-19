@@ -19,7 +19,7 @@ A component is one YAML file. Structure is portable and is shared by every imple
 | `invariants` | Conditions that must hold after every step |
 | `root` | The statechart |
 
-A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}`, `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component, or `replicate: {component, over, key, props?}` for one child per item of a list (chapter *Replicate: kitchen timers*).
+A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}` (`ms` is a whole number written in the spec, never computed), `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component, or `replicate: {component, over, key, props?}` for one child per item of a list (chapter *Replicate: kitchen timers*).
 
 A **branch** is `{if: condition, do: actions, to: Target}`, where every part is optional. A branch without `to` is an internal transition. Branches listed under one event are tried in order. With `history: true` the branch enters its target through the target's history: the states that were active in it when it was last left (only its child for `shallow`, every atomic state inside it for `deep`), or its initial states if it has no history yet.
 
@@ -35,6 +35,14 @@ An **action** is one of these:
 - `{clear: State}`, which forgets the history of that state and of every state inside it (Harel's `clh`).
 
 `with` is either a function returning the payload or a literal.
+
+> **Functions must be pure.** A guard, action or payload function computes its result from its inputs only: the data, the event payload, props, the configuration and the time of the step. It may not read the system clock, random numbers, files, the environment or the network, and it may not keep state between calls. Reading the clock inside an action (`time.time()`, `Date.now()`) is the most common slip. Use `now()` instead. For anything else, ask a port and store the answer. `rcm` scans native Python implementations and rejects a spec that breaks this rule (chapter *A structure theorem*, section *Purity, ports and time*).
+
+**`now()`** returns the wall-clock time of the current step: the time its event arrived, or a timer's due time. It is Unix time in UTC, to the millisecond, and every function in the step sees the same value.
+- **In CEL** it is the built-in function `now()`, of type `timestamp`. It compares with stored times (`now() > d.due`), subtracts to a `duration`, and takes a time zone in calendar functions (`now().getDayOfWeek("Europe/Paris")`).
+- **In Python** it is `c.now()`, which returns a UTC `datetime`.
+- **In the data** a time is a `google.protobuf.Timestamp` field, kept in its JSON form (`"2026-12-19T09:30:00Z"`). A Python function may return a `datetime`, and `rcm` converts it.
+- **The clock can jump.** Timers run on elapsed time and are never moved. Use `after:` to time things, and `now()` for dates.
 
 The Mastermind and HMI specs on this page are the complete examples. The HMI uses all of it: four parallel regions, a nested `Workout` component with props and an output, timers, internal events, ports and invariants.
 
@@ -91,7 +99,7 @@ The HMI spec is still untyped (v0). Both forms run side by side.
 - a validator for undeclared events, unknown targets and missing functions;
 - invariants checked after every step.
 
-The outside world is a **script**: view intents, port events, and `advance: ms` for the virtual clock. Each run produces a JSON-lines **trace**: event, source, fired transitions, commands sent, data changed, and the active configuration of every component. The trace is compared with a stored golden trace.
+The outside world is a **script**: view intents, port events, `advance: ms` for the virtual clock, and `clock: "2026-12-19T09:30:00Z"` for the wall clock. As the first step, `clock` sets the start date. Later, it makes the wall clock jump. Without one the wall clock starts at the Unix epoch, and traces leave it out. Otherwise every trace step records its wall time as `wall`. Each run produces a JSON-lines **trace**: event, source, fired transitions, commands sent, data changed, and the active configuration of every component. The trace is compared with a stored golden trace.
 
 ```
 python3 -m rcm all            # run every script, compare with golden traces

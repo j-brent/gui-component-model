@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections import deque
 from pathlib import Path
 
-from .runtime import ComponentDef, Runtime, load_yaml
+from .runtime import ComponentDef, Runtime, load_yaml, start_clock
 
 SLICE_MS = 50
 
@@ -136,11 +136,16 @@ class Loopback:
 
 def run_live(app_spec, sim_spec, script):
     """Plays a live script: view steps go to the app, sim steps to the simulator, time in slices."""
-    app, sim = Runtime(app_spec), Runtime(sim_spec)
+    steps = load_yaml(Path(script).read_text()) or []
+    app, sim = Runtime(app_spec, start_clock(steps)), Runtime(sim_spec, start_clock(steps))
     lb = Loopback(app, sim)
     lb.pump()
     fails = []
-    for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
+    for i, step in enumerate(steps):
+        if "clock" in step:                  # one wall clock for the app and its simulated world
+            app.set_clock(step["clock"])
+            sim.set_clock(step["clock"])
+            continue
         if "view" in step:
             app.send(step["view"], step.get("with") or {}, "view", target=step.get("target"))
             # a press that does nothing is usually a mistake in the script; `idle: true` marks one

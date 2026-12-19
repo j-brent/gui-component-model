@@ -1,0 +1,13 @@
+# now() in a native Python implementation, without types (tests/test_rules.py, section 12).
+component: Stamp
+data:
+  log: {type: list, init: []}
+events: {Note: {}}
+functions:
+  note: "log += [now(), the date of now()]"
+implementation: {python: stamp.py}
+root:
+  initial: A
+  states:
+    A:
+      on: {Note: {do: note}}

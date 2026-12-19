@@ -1,0 +1,8 @@
+- {clock: "2026-12-19T09:30:00Z"}
+- {view: Create}
+- {view: SetDue, with: {at: "2026-12-31T23:00:00Z"}}
+- {advance: 30000}
+- {view: Check}
+- {clock: "2027-01-01T08:00:00Z"}
+- {advance: 30000}
+- {view: Check}

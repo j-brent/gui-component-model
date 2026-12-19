@@ -1,0 +1,12 @@
+# An action that reads the clock: rejected when the spec loads (rcm/runtime.py, impurities).
+component: Impure
+data:
+  stamp: {type: int, init: 0}
+events: {go: {}}
+functions: {stampNow: "stamp := the wall-clock time"}
+implementation: {python: impure.py}
+root:
+  initial: A
+  states:
+    A:
+      on: {go: {do: stampNow}}

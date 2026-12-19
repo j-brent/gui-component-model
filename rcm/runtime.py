@@ -8,6 +8,7 @@ timers owned by states, region write conflicts are errors.
 """
 from __future__ import annotations
 
+import ast
 import copy
 import heapq
 import importlib.util
@@ -86,6 +87,33 @@ def _actions(v):
     return v if isinstance(v, list) else [v]
 
 
+# Guards, actions and payload functions are pure: their result depends only on their inputs (data, event
+# payload, props, configuration). A native implementation module may not reach anything else: no clock, no
+# randomness, no files, network or environment, no state kept between calls. Calling `time.time()` or
+# `datetime.now()` inside an action is the most common slip; ask a port for the time instead. This scan is a
+# static check of the module's source, so it catches the usual slips, not every possible one.
+IMPURE_MODULES = {"time", "datetime", "random", "secrets", "uuid", "os", "sys", "io", "socket", "subprocess",
+                  "threading", "multiprocessing", "asyncio", "urllib", "http", "requests", "pathlib", "shutil",
+                  "tempfile", "sqlite3", "signal", "zoneinfo", "calendar", "locale", "builtins", "importlib"}
+IMPURE_CALLS = {"open", "input", "exec", "eval", "compile", "__import__", "globals", "setattr", "delattr"}
+
+
+def impurities(path: Path) -> list[str]:
+    """What in a native implementation module could make a function impure, as 'line N: reason'."""
+    out = []
+    for node in ast.walk(ast.parse(Path(path).read_text(), str(path))):
+        mods = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+        for m in mods:
+            if m.split(".")[0] in IMPURE_MODULES:
+                out.append(f"line {node.lineno}: imports '{m}'")
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
+            out.append(f"line {node.lineno}: '{type(node).__name__.lower()}' keeps state between calls")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in IMPURE_CALLS:
+            out.append(f"line {node.lineno}: calls '{node.func.id}'")
+    return out
+
+
 class ComponentDef:
     def __init__(self, path: Path, cache: dict | None = None):
         self.path = Path(path)
@@ -117,8 +145,10 @@ class ComponentDef:
         self.derived = spec.get("derived") or {}
         impl = (spec.get("implementation") or {}).get("python")
         self.fns = {}
+        self._impure = []
         if impl:
             p = self.path.parent / impl
+            self._impure = [f"{impl} {w}: functions must be pure" for w in impurities(p)]
             s = importlib.util.spec_from_file_location(f"fns_{self.name}", p)
             mod = importlib.util.module_from_spec(s)
             s.loader.exec_module(mod)
@@ -174,7 +204,7 @@ class ComponentDef:
         return n
 
     def _validate(self):
-        errs = list(self._cel_errors)
+        errs = list(self._cel_errors) + self._impure
         child_outputs = set()
         for n in self.nodes.values():
             if n.kind == "xor" and n.initial not in [c.name for c in n.children]:
@@ -198,6 +228,12 @@ class ComponentDef:
                     errs += self._check_branch(n, b)
             for b in n.always + n.after:
                 errs += self._check_branch(n, b)
+            for b in n.after:
+                # a duration is a literal in the spec, the same on every entry; computed durations would let a
+                # leaf carry time across a move, which content/23-structure.md (Ports and time) rules out
+                ms = b.get("ms")
+                if not isinstance(ms, int) or isinstance(ms, bool) or ms <= 0:
+                    errs.append(f"{n.name}: `after: ms` must be a positive whole number of milliseconds, got {ms!r}")
             for a in n.entry + n.exit:
                 errs += self._check_action(n, a)
         for name, c in self.invariants.items():

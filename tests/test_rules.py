@@ -333,4 +333,22 @@ r = classify(ROOT / "specs/hmi/hmi.yaml", sorted((ROOT / "specs/hmi/scripts").gl
 check("classify: the HMI's login timer outlives signing in (a span), and its 22 configurations are 22 modes",
       ("", "Login", 0) in r["spans"] and r["modes"] == r["configurations"] == 22)
 
+# 11. Functions are pure, and timer durations are literals (content/23-structure.md, Ports and time).
+P = F / "purity"
+try:
+    ComponentDef(P / "impure.yaml")
+    check("purity: an action module that reads the clock is rejected", False)
+except SpecError as e:
+    m = str(e)
+    check("purity: an action module that reads the clock is rejected",
+          "imports 'time'" in m and "'global' keeps state between calls" in m)
+try:
+    ComponentDef(P / "computed-after.yaml")
+    check("purity: a timer duration computed from data is rejected", False)
+except SpecError as e:
+    check("purity: a timer duration computed from data is rejected", "`after: ms` must be a positive whole" in str(e))
+from rcm.runtime import impurities  # noqa: E402
+clean = [q for q in sorted(ROOT.glob("specs/*/*.py")) + sorted(F.glob("*.py")) if impurities(q)]
+check("purity: every function module in the repository passes the scan", not clean)
+
 sys.exit(0 if ok else 1)

@@ -1,0 +1,12 @@
+# A timer whose duration is computed from data: rejected when the spec loads (content/23-structure.md).
+component: ComputedAfter
+data:
+  deadline: {type: int, init: 0}
+events: {go: {}}
+root:
+  initial: A
+  states:
+    A:
+      after: {ms: deadline - now, to: B}
+      on: {go: {to: B}}
+    B: {}

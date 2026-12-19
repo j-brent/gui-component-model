@@ -11,7 +11,7 @@ The answers are four results and a tool. They combine three independent proposal
 
 | Result | Says | Status |
 |---|---|---|
-| **T0** Cheap universality | With a clock port and extra data, every component is one state | Proven, trivial |
+| **T0** Cheap universality | With a port that wakes the program at a requested time, and extra data, every component is one state | Proven, trivial |
 | **T1** Modes | The modes and the moves between them are properties of behaviour | Proven, easy |
 | **T2** Span | A timer that outlives a change of mode rules out a flat statechart | Proven (dense time) |
 | **T3** Cross | Two timers that can each be cancelled while the other runs rule out a tree | Proven for step-level equivalence; a conjecture for effect-level equivalence |
@@ -45,7 +45,7 @@ Handlers and timers belong to states, so the offer is always a function of the c
 
 Two specs are the **same application** when every timed input script gives the same effect-level observations.
 
-**Built-in assumptions.** Data and commands are observed, so a spec can't hide an extra field or a clock request: either one would show as a difference. Harel's "extra variable" is excluded by the equivalence itself. Timer durations are constants. Time is **dense**: an input can come at any real time, and the interpreter's integer milliseconds are a sampling of that (see *Discrete time*).
+**Built-in assumptions.** Data and commands are observed, so a spec can't hide an extra field or a clock request: either one would show as a difference. Harel's "extra variable" is excluded by the equivalence itself. Functions are pure and timer durations are literals (see *Purity, ports and time*). Time is **dense**: an input can come at any real time, and the interpreter's integer milliseconds are a sampling of that (see *Discrete time*).
 
 **Lifetimes.** A pending timer has an owner state. It ends in one of two ways:
 - **fired**: it expires and its branch runs;
@@ -57,12 +57,14 @@ Two specs are the **same application** when every timed input script gives the s
 
 ## T0: cheap universality
 
-**Theorem.** Allow extra data fields and a clock port, and ignore them in the observation. Then every component equals a component with one state.
+**Theorem.** Allow extra data fields and a port that wakes the program at a time it asks for, and ignore both in the observation. Then every component equals a component with one state.
 
 **Proof.**
 1. Store the configuration in a data field.
-2. Store every timer as a deadline field plus a request to the clock port, tagged with a generation number. An old reply carries an old generation and is ignored, which is the "latest wins" pattern of the image app.
+2. Store every timer as a deadline field plus a wake-up request to that port, tagged with a generation number. An old reply carries an old generation and is ignored, which is the "latest wins" pattern of the image app.
 3. Write one branch per event that runs the step rule on these fields. ∎
+
+A port that only answers "what time is it?" is not enough: it never wakes the program, so it can't stand in for a timer.
 
 **Why it matters.** This is the Redux or Elm form of every program. Because it always exists, the fact that "every GUI fits the model" carries no information. The results below hold only because the equivalence observes data and commands. Ignoring them is exactly what T0 needs.
 
@@ -138,13 +140,50 @@ Let Flat be one exclusive root with atomic children, Tree have exclusive states 
 
 - **Effect level:** T2 gives Flat ⊊ Tree, and T4 gives Statechart ⊊ Replicated.
 - **Step level:** T3 also gives Tree ⊊ Statechart.
-- **With T0's extra data and clock:** all four classes are equal.
+- **With T0's extra data and wake-up port:** all four classes are equal.
 
 This is the same picture as Kosaraju's hierarchy of goto-free programs: strict without auxiliary variables, collapsed with them.
 
 **What forces structure is only lifetimes.** Shared branches, entry and exit actions, history and cross-level transitions all compile away into a flat statechart with the same data (chapter *From a flat statechart to a nested one*, and Böhm–Jacopini's construction for single entry). Only timers, and the child components that own them, carry structure that behaviour can see.
 
-**What forces structure depends on how time is modelled.** Timers scoped to states give the hierarchy above. With a clock any transition can reset, as in timed automata, a flat chart could reset a clock on entry to a group, and hierarchy would only be economy. With the time readable as data, everything is T0.
+**What forces structure depends on how time is modelled.** Timers scoped to states give the hierarchy above. With a clock any transition can reset, as in timed automata, a flat chart could reset a clock on entry to a group, and hierarchy would only be economy. With a port that wakes the program, and its traffic left out of the comparison, everything is T0. A port that only tells the time changes nothing.
+
+## Purity, ports and time
+
+The results hold for every spec the notation accepts, as long as two rules hold. Only the second is about time. The first is general; time is just where it is most often broken.
+
+**Rule 1: functions are pure.** Guards, actions and payload functions compute their result from their inputs only: the data, the event payload, props and the configuration. Everything else reaches the program as an event, from a port or a timer, and the trace records it. A function that reads anything else has an input the trace doesn't show. Replaying a script then stops giving the same run, and "the same observations for every script", which every result here compares, stops meaning anything.
+
+The most common slip is reading the clock inside an action, as `time.time()`, `datetime.now()` or `Date.now()`. Others are random numbers, files, environment variables, the network, and state kept between calls. The fix is the same for all of them: ask a port, and store the answer in the data.
+
+**Rule 2: the program's own timing is written as literal timers.** Timers are the only thing that makes a program act when no event arrives, and the structure the theorems detect lives in their lifetimes. A literal duration is the same on every entry, so a state that is entered can't continue a timer that started before it. That is what makes a span impossible for a flat chart (T2).
+
+A duration computed when the timer starts, such as `after: {ms: deadline - now}`, breaks this, even though it is computed only once. Each state can then arm "the time left", and a flat chart can imitate a group timer:
+
+```yaml
+TypingA: {entry: setDeadline, after: {ms: deadline - now}, on: {Edit: TypingB}}
+TypingB: {after: {ms: deadline - now}, on: {Edit: TypingA}}
+```
+
+Moving from A to B 100 ms in arms 200 ms, so the timer fires at 300 ms, as the group's timer would. This needs a start time in the data. Programs may keep one, and any program can be given one, so the classification would then measure what the data holds, not the structure.
+
+**What a port may do.** Anything: what crosses a port is observed, so it can't hide a difference. What a port does is outside the theorems, though.
+
+| Use | Allowed | Effect on the results |
+|---|---|---|
+| Ask a port for something (the time, a file, a random number) and store the answer | Yes | None: the answer is an input, and the trace records it |
+| Keep times, dates and durations in the data | Yes | None |
+| A port that sends events later (an alarm, a ticker, polling) | Yes | That timing is outside T2–T4. `rcm classify` sees only `after` timers, so it may report "no witness" for a program whose structure is carried by port events |
+| Read the clock, or anything else, inside a function | No | Breaks rule 1 |
+| Compute an `after` duration | No | Breaks rule 2 |
+
+**A clock port.** The model needs none. A program that wants the time declares one, for example a command `Clock.query` and an event `Clock.time {t}`. That needs no change to the model, and the hierarchy still holds: such a port can't wake the program, so it can't replace a timer. T0 needs more than this: a port that wakes the program at a requested time, *and* its traffic and fields left out of the comparison.
+
+**How `rcm` enforces the rules.** A spec that breaks either rule is rejected when it loads.
+- Native Python implementations are scanned. Importing `time`, `datetime`, `random`, `os` or a similar module, `global` or `nonlocal`, and calls such as `open` or `eval` are reported. This is a scan of the source: it catches the usual slips, not every possible one.
+- CEL bodies are pure by construction.
+- The C++ and Rust implementations are not scanned. The golden traces catch an impurity once it shows in the data.
+- `after: ms` must be a positive whole number.
 
 ## What the repository's programs show
 

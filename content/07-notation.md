@@ -19,7 +19,7 @@ A component is one YAML file. Structure is portable and is shared by every imple
 | `invariants` | Conditions that must hold after every step |
 | `root` | The statechart |
 
-A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}`, `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component, or `replicate: {component, over, key, props?}` for one child per item of a list (chapter *Replicate: kitchen timers*).
+A **state** may have `states` (children; exclusive by default), `parallel: true`, `initial`, `entry`, `exit`, `on: {Event: branch or [branches]}`, `always: [branches]`, `after: {ms, …branch}` (`ms` is a whole number written in the spec, never computed), `history: shallow` or `history: deep`, and `component` plus `props` to nest a child component, or `replicate: {component, over, key, props?}` for one child per item of a list (chapter *Replicate: kitchen timers*).
 
 A **branch** is `{if: condition, do: actions, to: Target}`, where every part is optional. A branch without `to` is an internal transition. Branches listed under one event are tried in order. With `history: true` the branch enters its target through the target's history: the states that were active in it when it was last left (only its child for `shallow`, every atomic state inside it for `deep`), or its initial states if it has no history yet.
 
@@ -35,6 +35,8 @@ An **action** is one of these:
 - `{clear: State}`, which forgets the history of that state and of every state inside it (Harel's `clh`).
 
 `with` is either a function returning the payload or a literal.
+
+> **Functions must be pure.** A guard, action or payload function computes its result from its inputs only: the data, the event payload, props and the configuration. It may not read the clock, random numbers, files, the environment or the network, and it may not keep state between calls. Reading the clock inside an action (`time.time()`, `Date.now()`) is the most common slip. Ask a port instead, and store the answer. `rcm` scans native Python implementations and rejects a spec that breaks this rule (chapter *A structure theorem*, section *Purity, ports and time*).
 
 The Mastermind and HMI specs on this page are the complete examples. The HMI uses all of it: four parallel regions, a nested `Workout` component with props and an output, timers, internal events, ports and invariants.
 

@@ -384,6 +384,7 @@ class _Rt(Runtime):
     def __init__(self, d):
         self.d = d
         self.now = 0
+        self._init_wall()
         self.timers = []
         self.seq = 0
         self.trace = []

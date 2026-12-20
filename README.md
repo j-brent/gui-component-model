@@ -19,6 +19,8 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `viz/` – the generated model views, one page per spec; `content/graphs/` – the graphs the explainer draws its statecharts from
 - `tests/test_viz.py` – checks of the graph export and the views (`--browser` also opens every page in Chromium)
 - `rcm/nest.py` – `python3 -m rcm nest SPEC` nests a flat statechart and checks that the traces stay the same; rules and criteria in `content/22-flat-to-nested.md`
+- `rcm/topology.py` – `python3 -m rcm topology SPEC` reports a flat statechart's entry structure (dominator regions), exit structure (carrier sets that cross) and the cost vector of candidate nestings; see `content/24-topology.md`
+- `rcm/classify.py` – `python3 -m rcm classify SPEC` finds a component's modes and the structure its behaviour forces, with witnesses replayed from the scripts; the theorems are in `content/23-structure.md`
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all`, `python3 tests/test_rules.py` and `python3 tests/test_viz.py`.
 

@@ -28,12 +28,18 @@
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
                                                     (exit 1: a trace differs; 3: no script, nothing checked)
+  python -m rcm classify SPEC.yaml [SCRIPT.yaml ...] [--json]
+                                                    modes, and the structure the behaviour forces
+                                                    (content/23-structure.md)
+  python -m rcm topology SPEC.yaml [--rest STATE] [--candidate "G=A,B;H=C,D" ...] [--json]
+                                                    entry and exit structure of a flat statechart, and the
+                                                    cost vector of candidate nestings (content/24-topology.md)
 """
 import json
 import sys
 from pathlib import Path
 
-from .runtime import ComponentDef, Runtime, load_yaml
+from .runtime import ComponentDef, Runtime, load_yaml, start_clock
 
 
 def tree(d, n=None, ind=""):
@@ -48,10 +54,13 @@ def tree(d, n=None, ind=""):
 
 
 def run(spec, script):
-    rt = Runtime(spec)
+    steps = load_yaml(Path(script).read_text()) or []
+    rt = Runtime(spec, clock=start_clock(steps))
     fails = []
-    for i, step in enumerate(load_yaml(Path(script).read_text()) or []):
-        if "view" in step:
+    for i, step in enumerate(steps):
+        if "clock" in step:
+            rt.set_clock(step["clock"])
+        elif "view" in step:
             rt.send(step["view"], step.get("with"), "view", step.get("target"))
         elif "port" in step:
             rt.send(step["port"], step.get("with"), "port:" + step["port"].split(".")[0])
@@ -97,6 +106,12 @@ def verify(spec, script, golden, update=False):
 
 def main(argv):
     cmd, *args = argv or ["all"]
+    if cmd == "classify":
+        from .classify import main as classify_main
+        return classify_main(args)
+    if cmd == "topology":
+        from .topology import main as topology_main
+        return topology_main(args)
     if cmd == "nest":
         from .nest import main as nest_main
         return nest_main(args)

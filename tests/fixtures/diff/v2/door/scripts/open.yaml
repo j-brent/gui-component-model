@@ -1,0 +1,9 @@
+- {view: Open}
+- {advance: 2500}
+- {view: Close}
+- {view: Lock}
+- {view: Open}
+- {view: Unlock}
+- {view: Open}
+- {port: Motor.done}
+- {view: Close}

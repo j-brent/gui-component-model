@@ -1,0 +1,97 @@
+/* the compare page (rcm/viz/compare.js): diff marks are shapes and badges, never a new hue */
+.ext{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.seg2{display:inline-flex;gap:0}
+.seg2 .btn{border-radius:0;margin-left:-1px}
+.seg2 .btn:first-child{border-radius:8px 0 0 8px;margin-left:0}.seg2 .btn:last-child{border-radius:0 8px 8px 0}
+.seg2 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.btn.sm{min-height:28px;padding:2px 8px;font-size:12px;margin:2px 2px 0 0}
+.verdict{display:inline-block;border-radius:999px;padding:4px 12px;font-weight:600;border:1.5px solid currentColor}
+.verdict.sm{padding:2px 10px;font-size:12.5px}
+.vd-compatible{color:var(--ink)}.vd-breaking{color:var(--rose)}
+.vd{font-size:11.5px;border:1px solid currentColor;border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.om{display:inline-block;min-width:1.4em;font-weight:700}
+.lens .k-changed{color:var(--ink);font-weight:600}
+
+/* marks, everywhere: + added (a solid double edge and a + badge), − removed (dashed, faded,
+   struck), ~ changed (a halo and a ~ badge), the old form of a changed transition (dashed, faded) */
+.cmp-diff .st.df-add,.cmp-diff .comp.df-add{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+.cmp-diff .st.df-del,.cmp-diff .comp.df-del{border-style:dashed!important;border-color:var(--mute)!important;opacity:.6}
+.cmp-diff .st.atomic.df-del{background:transparent;border:1.5px dashed var(--mute)}
+.cmp-diff .df-del>.lbl,.cmp-diff .row.df-del,.cmp-diff .row.df-was,.cmp-diff .fld.df-del,.cmp-diff .chip.df-del,.cmp-diff .tc.df-del,.cmp-diff .tc.df-was,.cmp-diff li.df-del{text-decoration:line-through;opacity:.6}
+.cmp-diff .st.df-chg,.cmp-diff .comp.df-chg,.cmp-diff .card.df-chg,.cmp-diff .fld.df-chg,.cmp-diff .pin.df-chg,.cmp-diff .vpin.df-chg{box-shadow:0 0 0 2px var(--bg),0 0 0 4px color-mix(in srgb,var(--ink) 55%,transparent),0 0 14px 2px color-mix(in srgb,var(--ink) 35%,transparent)}
+.cmp-diff .st.df-chg.df-add{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+.cmp-diff .st.df-add>.lbl::after,.cmp-diff .st.df-del>.lbl::after,.cmp-diff .st.df-chg>.lbl::after,.cmp-diff .comp.df-chg>.hd::after,.cmp-diff .comp.df-add>.hd::after,
+.cmp-diff .fld.df-add::after,.cmp-diff .fld.df-del::after,.cmp-diff .fld.df-chg::after,.cmp-diff .pin.df-chg span::after,.cmp-diff .vpin.df-chg::after,.cmp-diff .chip.df-add::after,.cmp-diff .chip.df-del::after,.cmp-diff .chip.df-chg::after,.cmp-diff .card.df-chg h4::after{
+  display:inline-grid;place-items:center;min-width:16px;height:16px;border-radius:999px;background:var(--ink);color:var(--bg);font:700 11px/1 Inter,sans-serif;margin-left:6px;padding:0 3px;text-decoration:none}
+.cmp-diff .df-add>.lbl::after,.cmp-diff .comp.df-add>.hd::after,.cmp-diff .fld.df-add::after,.cmp-diff .chip.df-add::after{content:"+"}
+.cmp-diff .df-del>.lbl::after,.cmp-diff .fld.df-del::after,.cmp-diff .chip.df-del::after{content:"−"}
+.cmp-diff .st.df-chg:not(.df-add)>.lbl::after,.cmp-diff .comp.df-chg>.hd::after,.cmp-diff .fld.df-chg::after,.cmp-diff .pin.df-chg span::after,.cmp-diff .vpin.df-chg::after,.cmp-diff .chip.df-chg::after,.cmp-diff .card.df-chg h4::after{content:"~"}
+.cmp-diff .row.df-add::before,.cmp-diff .tc.df-add::before{content:"+ ";font-weight:700}
+.cmp-diff .row.df-chg::before,.cmp-diff .tc.df-new::before{content:"~ ";font-weight:700}
+.cmp-diff .tc.df-del::before,.cmp-diff .tc.df-was::before,.cmp-diff .row.df-del::before,.cmp-diff .row.df-was::before{content:"− ";font-weight:700}
+.cmp-diff .mx th.sn.df-add::after{content:" +";font-weight:700}.cmp-diff .mx th.sn.df-chg::after{content:" ~";font-weight:700}
+.cmp-diff .mx th.sn.df-del{text-decoration:line-through;opacity:.6}
+.cmp-diff .mx th.ev.df-add,.cmp-diff .mx th.ev.df-chg{font-weight:700;text-decoration:underline}.cmp-diff .mx th.ev.df-del{text-decoration:line-through;opacity:.6}
+/* svg: arrows and shapes of the other views */
+.cmp-diff svg .df-add{stroke-width:3.2}
+.cmp-diff svg path.df-del,.cmp-diff svg path.df-was,.cmp-diff svg rect.df-del{stroke-dasharray:6 4;opacity:.55}
+.cmp-diff svg text.df-del,.cmp-diff svg text.df-was{text-decoration:line-through;opacity:.6}
+.cmp-diff svg text.df-add{font-weight:700}
+.cmp-diff svg .df-chg{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--ink) 70%,transparent))}
+.cmp-diff svg.ov path.df-was{stroke:var(--mute)}
+
+/* before and after: the other version's parts are hidden in place, so nothing moves */
+.cmp-before .df-add,.cmp-before .df-new,.cmp-after .df-del,.cmp-after .df-was{visibility:hidden}
+.cmp-before tr.df-add-row,.cmp-after tr.df-del-row{visibility:collapse}
+/* compact (the end points of a morph): the other version's parts take no room */
+.cmp-compact.cmp-before .df-add,.cmp-compact.cmp-before .df-new,.cmp-compact.cmp-after .df-del,.cmp-compact.cmp-after .df-was{display:none}
+.chart [data-k]{will-change:auto}
+
+/* Changes view */
+.cmp-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:12px 16px;background:var(--panel);border-radius:14px}
+.cmp-head .verdict{font-size:17px}
+.cmp-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:1300px){.cmp-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cmp-cols h2{font:600 18px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 8px}
+.cmp-cols h3{font:600 15px/1.2 Inter,sans-serif;margin:14px 0 6px;color:var(--mute)}
+.cmp-cols h4{font:600 13px/1.2 Inter,sans-serif;margin:10px 0 4px;color:var(--mute)}
+.outline{font-size:13px;background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:18px}
+.ol{padding:1px 0;line-height:1.45}.ol[data-sel]{cursor:pointer}.ol[data-sel]:hover{background:var(--line)}
+ul.cl{list-style:none;padding:0;margin:0;font-size:13.5px}
+ul.cl li{padding:3px 0;border-bottom:1px solid var(--line)}ul.cl li[data-sel]{cursor:pointer}ul.cl li[data-sel]:hover{background:var(--line)}
+.cmap text{font-size:12px}
+.cmap .cm-n rect{fill:var(--atom);stroke:none}
+.cmap .cm-n{cursor:pointer}
+.cmap .cm-n.gone rect{fill:none;stroke:var(--mute);stroke-dasharray:4 3}.cmap .cm-n.gone text{text-decoration:line-through;fill:var(--mute)}
+.cmap .cm-n.new rect{fill:none;stroke:var(--ink);stroke-width:1.8}
+.cmap .cm-l{fill:none;stroke:var(--mute);stroke-width:1.2;opacity:.6}
+.cmap .cm-l.fan{stroke:var(--ink);stroke-width:2.4;opacity:1}
+.cmap .cm-l.ren{stroke:var(--ink);stroke-width:2;stroke-dasharray:5 3;opacity:1}
+/* Behaviour view */
+.bh{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.bh{grid-template-columns:220px minmax(0,1fr)}}
+.scs{display:flex;flex-direction:column;gap:6px}
+.sc{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.sc.on{border-color:var(--ink)}
+table.bt{border-collapse:collapse;font-size:12.5px;width:100%}
+.bt th,.bt td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.bt th{color:var(--mute);font-weight:500}
+.bt .fx{color:var(--rose)}.bt .cfg{color:var(--mute);font-size:11.5px;margin-top:2px}
+.bt tr.v-same td,.bt tr.v-mapped td{opacity:.6}
+.bt tr.v-differ td,.bt tr.v-error td{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.vb{display:inline-block;border-radius:999px;padding:0 8px;font-size:11.5px;border:1px solid var(--line);margin-bottom:3px}
+.vb-differ,.vb-error{border:1.5px solid var(--ink);font-weight:700}
+/* Screens view */
+.screens{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.screens:not(.one){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pane .device{background:#f4f2f6;color:#1a1a1a;border-radius:14px;padding:14px;min-height:200px;overflow:auto;font-size:14px}
+.device .a2-col{display:flex;flex-direction:column;gap:8px;align-items:center}
+.device .a2-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.device .a2-list{display:flex;flex-direction:column;gap:6px;width:100%}
+.device .a2-h2{font-size:20px}.device .a2-h3{font-size:16px}.device .a2-cap{font-size:12px;color:#5a5560}
+.device .a2-btn{border:1px solid #8a7a92;border-radius:8px;background:#fff;color:#1a1a1a;padding:5px 10px;font:inherit}
+.device .a2-btn:disabled{opacity:.45}
+.device .a2-tf{font:inherit;border:1px solid #8a7a92;border-radius:6px;padding:4px 6px;background:#fff;color:#1a1a1a;width:100%}
+.device .a2-stage{position:relative;overflow:hidden;flex:none}
+.device .a2-ph{color:#8a7a92;font-style:italic}
+.device .a2-diff{outline:2.5px dashed #1a0f1f;outline-offset:2px}

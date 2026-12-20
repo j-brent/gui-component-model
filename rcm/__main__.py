@@ -19,6 +19,10 @@
   python -m rcm contract SPEC.yaml [OUT_DIR]        write each component's view contract (JSON Schema)
   python -m rcm expand SPEC.yaml VIEW OUT.json      the view with user-defined view components expanded
   python -m rcm graph  SPEC.yaml [OUT.json]         every primitive of the spec and their links, as JSON
+  python -m rcm diff   OLD.yaml NEW.yaml | SPEC.yaml --from REV [--to REV]
+      [--html OUT.html] [--json OUT.json] [--changelog OUT.md] [--scripts GLOB ...]
+                                                    what changed between two versions: typed changes,
+                                                    behaviour on the same scripts, a compare page
   python -m rcm viz    SPEC.yaml OUT.html [--scripts GLOB ...] [--title TEXT] [--json]
                                                     a self-contained page of model views: chart, sequence,
                                                     state x event, ports, data, region graph, interfaces
@@ -149,6 +153,9 @@ def main(argv):
                 print("  " + e)
             bad += bool(errs)
         return 1 if bad else 0
+    if cmd == "diff":
+        from .viz.compare import main as dmain
+        return dmain(args)
     if cmd == "graph":
         from .viz.graph import main as gmain
         return gmain(args)

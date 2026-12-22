@@ -77,12 +77,12 @@ out_of_scope:                              # name: why
 | `commands` | A model command, or `{command, with}` |
 | `observe` | A view-model path; `*` takes the rest of the path from every item of a list. Or `{path, values, else}`, to translate a value. Or `{in: {State: value}, else}`, where the first active state wins |
 | `with` | `$.a.b` reads the app's payload and `{from: $.a.b, values: {…}, else: …}` translates it. Anything else is literal. Without `with`, the whole payload is passed on |
-| `out_of_scope` | Names left out on purpose, with the reason. A payload field is written `event.field` |
+| `out_of_scope` | Names left out on purpose, with the reason. A payload field is written `event.field`. Transitions can be listed too, for `rcm coverage` |
 | `tolerance_ms` | How far a timer may be off; 1 if not given |
 
 Every model name in the map is checked against the spec, so a misspelt state or event is an error and not a silent gap.
 
-**A name in neither place is not modelled yet.** The comparer lists it after every run. That list is what remains to be done.
+**A name in neither place is not modelled yet.** The comparer lists it after every run. The list holds only what was recorded; chapter *Coverage of the recordings* finds the rest.
 
 ## The three results
 

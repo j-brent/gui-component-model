@@ -170,8 +170,9 @@ class Map:
         if type(self.tolerance) is not int or self.tolerance < 0:
             self.errs.append("tolerance_ms is a whole number of milliseconds, 0 or more")
         scope = m.get("out_of_scope") or {}
-        self._keys("out_of_scope", scope, set(SECTIONS))
+        self._keys("out_of_scope", scope, {*SECTIONS, "transitions"})
         self.skip = {s: set((scope.get(s) or {})) for s in SECTIONS}
+        self.skip_transitions = set(scope.get("transitions") or {})      # read by rcm/coverage.py
         self.config = m.get("config")
         if self.config is not None:
             self._event("config", self.config)
@@ -292,7 +293,8 @@ class Comparison:
         self.offset = 0                  # model time - app time
         self.slack = 0                   # ms the model was held back to keep the app's order
         self.rt = None
-        self.done = 0
+        self.done = 0                    # entries that match
+        self.steps = 0                   # trace steps up to the end of the last of them
         self.at = None
         self.status, self.why = "match", ""
         i = 0
@@ -300,7 +302,7 @@ class Comparison:
             while i < len(self.entries):
                 self.at = self.entries[i]
                 i += self._entry(i)
-                self.done = i
+                self.done, self.steps = i, len(self.rt.trace)
             self.at = None
             if not self.compared:
                 raise Stop("not modelled yet", "no command or observation in this recording is mapped, so nothing was compared")
@@ -566,6 +568,21 @@ class Comparison:
         return head + "".join(f"- {js(s)}\n" for s in self.script)
 
 
+def compare_all(spec, map_path, paths):
+    """(map, one Comparison per recording); a folder stands for the .jsonl files in it."""
+    files = []
+    for r in map(Path, paths):
+        found = sorted(r.glob("*.jsonl")) if r.is_dir() else [r]
+        if not found:
+            raise InputError(f"{r}: no .jsonl files")
+        files += found
+    mp = Map(map_path, ComponentDef(spec))
+    return mp, [Comparison(spec, mp, f) for f in files]
+
+
+UNUSABLE = (InputError, SpecError, OSError, UnicodeDecodeError)
+
+
 def main(argv):
     args = list(argv)
     script = None
@@ -581,17 +598,10 @@ def main(argv):
         return 2
     spec, map_path, *rest = args
     try:
-        files = []
-        for r in map(Path, rest):
-            found = sorted(r.glob("*.jsonl")) if r.is_dir() else [r]
-            if not found:
-                raise InputError(f"{r}: no .jsonl files")
-            files += found
-        if script and len(files) != 1:
+        _, results = compare_all(spec, map_path, rest)
+        if script and len(results) != 1:
             raise InputError("--script takes one recording")
-        mp = Map(map_path, ComponentDef(spec))
-        results = [Comparison(spec, mp, f) for f in files]
-    except (InputError, SpecError, OSError, UnicodeDecodeError) as e:
+    except UNUSABLE as e:
         print(e, file=sys.stderr)
         return 2
     gaps = {}

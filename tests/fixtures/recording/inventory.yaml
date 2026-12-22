@@ -1,0 +1,15 @@
+# Every input, output and visible value of app.py, found by reading it: name: where.
+config:
+  server: put()
+  theme: read, never used
+  max_retries: on_reply()
+  read_only: on_text_changed(), save(), visible()
+events:
+  text.changed: on_text_changed()
+  save.clicked: save()
+  count.clicked: on_count()
+  http.reply: on_reply()
+  autosave: save(), by timer
+  retry: put(), by timer
+commands: [http.put]
+observe: [text, status, words, save.enabled]

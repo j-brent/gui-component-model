@@ -28,6 +28,9 @@
                                                     compare recordings of a real app with the model
                                                     (content/26-recordings.md; exit 1: a mismatch, 2: a
                                                     file that can't be used, 3: something not modelled yet)
+  python -m rcm coverage SPEC.yaml MAP.yaml RECORDING.jsonl|FOLDER ... [--inventory INVENTORY.yaml] [--json OUT.json]
+                                                    what the recordings do not cover: parts of the app that are
+                                                    not modelled, transitions no recording reaches
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
@@ -113,6 +116,9 @@ def main(argv):
     if cmd == "compare":
         from .compare import main as compare_main
         return compare_main(args)
+    if cmd == "coverage":
+        from .coverage import main as coverage_main
+        return coverage_main(args)
     if cmd == "classify":
         from .classify import main as classify_main
         return classify_main(args)

@@ -10,7 +10,7 @@ The method has been tried on a small app written for the purpose (chapter *Recor
 
 **1. Set the boundary.** List everything outside the app: files, network, devices, clock, random numbers and settings. Each becomes a port. Treat a complex widget, such as a text editor or a 3D viewport, as an opaque leaf: model what goes in and out, not the inside.
 
-**2. Inventory the configuration.** Find every value read at launch, its default and where it is used. Sort each one by its effect:
+**2. Inventory the configuration.** Find every value read at launch, its default and where it is used. List them in an inventory file (chapter *Coverage of the recordings*), and sort each one by its effect:
 
 | Effect | Example | In the model |
 |---|---|---|
@@ -41,7 +41,7 @@ The format is in *Recordings and the comparer*.
 
 **7. Start with a tiny model:** startup, the main screen and one action. Get it to match a recording before going further. This tests the whole loop while mistakes are cheap.
 
-**8. List the slices and put them in order.** Outline the top-level screens and modes, then rank the user's tasks by importance and risk. A good slice is one task, such as *open a file*, including its failure and cancel paths.
+**8. List the slices and put them in order.** Outline the top-level screens and modes, add the app's events, commands and visible values to the inventory, then rank the user's tasks by importance and risk. A good slice is one task, such as *open a file*, including its failure and cancel paths.
 
 **9. Repeat this loop for each slice:**
 
@@ -62,7 +62,7 @@ The format is in *Recordings and the comparer*.
 
 **12. Explore at random.** Send random valid events to both the app and the model. Shorten each mismatch to a minimal case and keep it as a test.
 
-**13. Measure what is missing.** Count the events, handlers, commands and configuration values that are not modelled, and the transitions that no recording reaches. Stop when the rest is out of scope on purpose and written down.
+**13. Measure what is missing.** `python3 -m rcm coverage` lists the events, commands, visible values and configuration values that are not modelled, and the transitions that no recording reaches. Stop when the rest is out of scope on purpose and written down.
 
 **14. Run the comparison in CI.** A change to the app that alters its behaviour must then update the model too.
 
@@ -104,6 +104,7 @@ Inside `Main`, a guard reads a value as `props.readOnly`. Every script starts wi
 | `rcm viz` | Ready. Use it to review the model with people who know the app |
 | Recording format, map and `rcm compare` | Ready (chapter *Recordings and the comparer*) |
 | Recorder | Write one for each app or toolkit. The example app has one of about 20 lines |
-| Random exploration (step 12) and a coverage report over the recordings (step 13) | Missing. `rcm compare` does list the names it did not compare |
+| `rcm coverage` (step 13) | Ready (chapter *Coverage of the recordings*). You write the inventory of the app |
+| Random exploration (step 12) | Missing |
 
 **Golden traces are not app recordings.** `rcm` writes golden traces from the model, so they show that the model has changed, not that it matches the app. Keep the recordings in a folder of their own, and never regenerate them from the model.

@@ -1,0 +1,8 @@
+# What `rcm explore` may do to app.py. Simplest value first: findings are cut down towards it.
+config:
+  max_retries: [2, 0, 1]
+  read_only: [false, true]
+events:
+  text.changed: {payload: {text: ["a", "", "b"]}}
+  save.clicked: {needs: {save.enabled: true}}        # nobody can click a disabled button
+  http.reply: {answers: http.put, payload: {status: [200, 503]}}

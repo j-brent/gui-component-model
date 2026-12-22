@@ -23,7 +23,7 @@
       "additionalProperties": false,
       "properties": {
         "t": {"type": "integer", "minimum": 0, "description": "Milliseconds since launch; never decreases"},
-        "source": {"enum": ["start", "view", "port", "timer"], "description": "The first entry is the launch (start); no other is"},
+        "source": {"enum": ["start", "view", "port", "timer", "end"], "description": "The first entry is the launch (start); no other is. An end entry may close the recording: nothing more happened until then"},
         "event": {"type": "string", "minLength": 1},
         "payload": {"type": "object"},
         "commands": {

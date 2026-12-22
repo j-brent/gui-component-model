@@ -31,6 +31,10 @@
   python -m rcm coverage SPEC.yaml MAP.yaml RECORDING.jsonl|FOLDER ... [--inventory INVENTORY.yaml] [--json OUT.json]
                                                     what the recordings do not cover: parts of the app that are
                                                     not modelled, transitions no recording reaches
+  python -m rcm explore SPEC.yaml MAP.yaml EXPLORE.yaml --app "COMMAND" [--runs N] [--length N] [--seed N]
+      [--recordings FOLDER] [--out FOLDER]          random inputs to a real app and the model: the first
+                                                    differences, each cut down to a short recording
+                                                    (content/28-exploring.md)
   python -m rcm nest   SPEC.yaml [--group NAME=A,B,...] [-o OUT.yaml] [--verify SCRIPT.yaml ...]
                                                     nest a flat statechart (content/22-flat-to-nested.md) and
                                                     check that every script gives the same trace
@@ -119,6 +123,9 @@ def main(argv):
     if cmd == "coverage":
         from .coverage import main as coverage_main
         return coverage_main(args)
+    if cmd == "explore":
+        from .explore import main as explore_main
+        return explore_main(args)
     if cmd == "classify":
         from .classify import main as classify_main
         return classify_main(args)

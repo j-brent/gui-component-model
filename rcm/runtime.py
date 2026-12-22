@@ -744,8 +744,9 @@ class Runtime:
         self.wall_source = None
         self.wall = self.wall_base
 
-    def __init__(self, spec_path, clock=None):
-        self.d = ComponentDef(spec_path)
+    def __init__(self, spec, clock=None):
+        """spec: the path of a spec, or a ComponentDef that is already loaded."""
+        self.d = spec if isinstance(spec, ComponentDef) else ComponentDef(spec)
         self.now = 0
         self._init_wall(clock)
         self.timers = []

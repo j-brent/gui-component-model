@@ -78,7 +78,7 @@ def load_inventory(path):
 
 def _recorded(entries):
     """The app's names in these entries, by section."""
-    return {"events": {e["event"] for e in entries if e["source"] != "start"},
+    return {"events": {e["event"] for e in entries if e["source"] not in ("start", "end")},
             "commands": {c["command"] for e in entries for c in e.get("commands") or []},
             "observe": {k for e in entries for k in e.get("seen") or {}}}
 

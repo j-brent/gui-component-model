@@ -39,7 +39,7 @@ check("the committed recordings are what app.py records",
 
 
 def compare(rec, spec=FIX / "app.yaml", mp=FIX / "map.yaml"):
-    return Comparison(spec, Map(mp, ComponentDef(spec)), rec)
+    return Comparison(Map(mp, ComponentDef(spec)), rec)
 
 
 res = {n: compare(REC / f"{n}.jsonl") for n in app.SCENARIOS}
@@ -110,6 +110,10 @@ check("two timers in one millisecond match in either order",
 early = {"t": 1000, "source": "view", "event": "poke", "seen": {"pokes": 1}}
 r = timed([early, A, B])
 check("an input recorded just before a timer of the same millisecond comes first", r.status == "match", r.report())
+quiet = [{"t": 1500, "source": "end", "event": "end"}]
+r = timed(quiet)
+check("an end entry catches a timer that fires in the model only", r.status == "mismatch" and r.at["event"] == "end", r.report())
+check("... and matches if there is none", timed([A, B, *quiet]).status == "match")
 r = timed([T(1000, "a", a=True, b=True), {"t": 1500, "source": "view", "event": "poke"}])
 check("a model timer the app did not record is fine if nothing shows at that point", r.status == "match", r.report())
 r = timed([{"t": 1500, "source": "view", "event": "poke", "seen": {"pokes": 1}}])
@@ -184,6 +188,7 @@ def bad_rec(*rows):
 check("recordings: a missing header, start entry or config, time going back and unknown keys are refused with their line",
       ":1:" in bad_rec(START) and "start entry" in bad_rec(HEAD) and "config" in bad_rec({"recording": 1, "app": "t"}, START)
       and ":4: t goes back" in bad_rec(HEAD, START, A, T(900, "b")) and ":2:" in bad_rec(HEAD, {**START, "sceen": 1})
+      and ":4: nothing can follow" in bad_rec(HEAD, START, {"t": 1, "source": "end", "event": "end"}, A)
       and ":2: the first entry" in bad_rec(HEAD, A) and ":3: not JSON" in bad_rec(HEAD, START, "{"))
 bad = TMP / "bad-map.yaml"
 bad.write_text("event: {}\nevents: {a: Edti, b: {timer: Busy}, c: {event: Save, when: {id: 1}}}\ncommands: {p: Server.putt}\n"

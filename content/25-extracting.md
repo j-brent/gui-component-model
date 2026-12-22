@@ -60,7 +60,7 @@ The format is in *Recordings and the comparer*.
 
 ## Finish and keep it correct
 
-**12. Explore at random.** Send random valid events to both the app and the model. Shorten each mismatch to a minimal case and keep it as a test.
+**12. Explore at random.** `python3 -m rcm explore` sends random valid events to both the app and the model, and cuts each mismatch down to a short recording. Keep it with the others as a test.
 
 **13. Measure what is missing.** `python3 -m rcm coverage` lists the events, commands, visible values and configuration values that are not modelled, and the transitions that no recording reaches. Stop when the rest is out of scope on purpose and written down.
 
@@ -105,6 +105,6 @@ Inside `Main`, a guard reads a value as `props.readOnly`. Every script starts wi
 | Recording format, map and `rcm compare` | Ready (chapter *Recordings and the comparer*) |
 | Recorder | Write one for each app or toolkit. The example app has one of about 20 lines |
 | `rcm coverage` (step 13) | Ready (chapter *Coverage of the recordings*). You write the inventory of the app |
-| Random exploration (step 12) | Missing |
+| `rcm explore` (step 12) | Ready (chapter *Exploring at random*). The app needs a way to be driven, about 20 lines on top of the recorder |
 
 **Golden traces are not app recordings.** `rcm` writes golden traces from the model, so they show that the model has changed, not that it matches the app. Keep the recordings in a folder of their own, and never regenerate them from the model.

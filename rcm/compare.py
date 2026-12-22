@@ -35,32 +35,38 @@ class InputError(Exception):
 
 
 class Stop(Exception):
-    def __init__(self, status, why):
+    """about: what differs, without the values, so that two findings can be told apart (rcm/explore.py)."""
+
+    def __init__(self, status, why, about=""):
         super().__init__(why)
-        self.status, self.why = status, why
+        self.status, self.why, self.about = status, why, about
 
 
 def js(v):
     return json.dumps(v, ensure_ascii=False)
 
 
-def mismatch(why):
-    return Stop("mismatch", why)
+def mismatch(why, about=""):
+    return Stop("mismatch", why, about)
 
 
 # ------------------------------------------------------------------ recordings
 
 def load_recording(path):
+    return parse_recording(Path(path).read_text(encoding="utf-8"), path)
+
+
+def parse_recording(text, path):
     """(header, entries); every entry gets its line number as `line`."""
     from jsonschema import Draft202012Validator
     schema = json.loads(SCHEMA.read_text())
     checks = {k: Draft202012Validator({"$ref": f"#/$defs/{k}", "$defs": schema["$defs"]}) for k in ("header", "entry")}
     rows = []
-    for n, text in enumerate(Path(path).read_text(encoding="utf-8").split("\n"), 1):
-        if not text.strip():
+    for n, line in enumerate(text.split("\n"), 1):
+        if not line.strip():
             continue
         try:
-            row = json.loads(text)
+            row = json.loads(line)
         except json.JSONDecodeError as e:
             raise InputError(f"{path}:{n}: not JSON: {e}") from None
         for err in checks["entry" if rows else "header"].iter_errors(row):
@@ -69,6 +75,8 @@ def load_recording(path):
         if rows:
             if (row["source"] == "start") != (len(rows) == 1):
                 raise InputError(f"{path}:{n}: the first entry, and only that one, has source start")
+            if rows[-1].get("source") == "end":
+                raise InputError(f"{path}:{n}: nothing can follow the end entry")
             if len(rows) > 1 and row["t"] < rows[-1]["t"]:
                 raise InputError(f"{path}:{n}: t goes back from {rows[-1]['t']} to {row['t']}")
             row["line"] = n
@@ -283,9 +291,10 @@ def same(a, b):
 class Comparison:
     """One recording against the model. `status`, `why` and `at` (the entry it stopped at) hold the result."""
 
-    def __init__(self, spec, mp, path):
-        self.spec, self.map, self.path = spec, mp, path
-        self.header, self.entries = load_recording(path)
+    def __init__(self, mp, path, recording=None):
+        """recording: (header, entries), if it is already loaded."""
+        self.map, self.path = mp, path
+        self.header, self.entries = recording or load_recording(path)
         self.gaps = {}                   # what was left out of the comparison: kind -> names
         self.script = []
         self.compared = Counter()
@@ -296,7 +305,7 @@ class Comparison:
         self.done = 0                    # entries that match
         self.steps = 0                   # trace steps up to the end of the last of them
         self.at = None
-        self.status, self.why = "match", ""
+        self.status, self.why, self.about = "match", "", ""
         i = 0
         try:
             while i < len(self.entries):
@@ -307,9 +316,9 @@ class Comparison:
             if not self.compared:
                 raise Stop("not modelled yet", "no command or observation in this recording is mapped, so nothing was compared")
         except Stop as s:
-            self.status, self.why = s.status, s.why
+            self.status, self.why, self.about = s.status, s.why, s.about
         except RunError as e:
-            self.status, self.why = "mismatch", f"the model fails: {e}"
+            self.status, self.why, self.about = "mismatch", f"the model fails: {e}", "model fails"
 
     def gap(self, kind, name):
         self.gaps.setdefault(kind, set()).add(name)
@@ -319,6 +328,9 @@ class Comparison:
         e = self.entries[i]
         if e["source"] == "start":
             return self._start(e)
+        if e["source"] == "end":                 # a timer due just now may not have fired in the app yet
+            self._run_until(e["t"] + self.offset - self.map.tolerance, i)
+            return 1
         rule = self._rule(e)
         t = e["t"] + self.offset
         if rule and "timer" in rule:
@@ -331,7 +343,7 @@ class Comparison:
         return 1
 
     def _start(self, e):
-        self.rt = Runtime(self.spec, clock=self.header.get("clock"))
+        self.rt = Runtime(self.map.d, clock=self.header.get("clock"))
         if "clock" in self.header:
             self.script.append({"clock": self.header["clock"]})
         self.offset = -e["t"]
@@ -428,7 +440,8 @@ class Comparison:
         try:
             self._check_steps(steps, [], "the app recorded nothing")
         except Stop as s:
-            raise mismatch(f"the model's timer '{name}' fired at t={due - self.offset}, before this entry; {s.why}") from None
+            raise mismatch(f"the model's timer '{name}' fired at t={due - self.offset}, before this entry; {s.why}",
+                           f"unrecorded {name}") from None
 
     def _timers(self, i, rule, t):
         """The app's timers of one millisecond, against the model's."""
@@ -453,7 +466,7 @@ class Comparison:
             if due is None or due > t + near:
                 names = ", ".join(missing)
                 raise mismatch(f"the app's timer fired, but the model's '{names}' did not: " + (
-                    "no timer is running" if due is None else f"its next timer is due at t={due - self.offset}"))
+                    "no timer is running" if due is None else f"its next timer is due at t={due - self.offset}"), f"missing {names}")
             self._advance(due)
         self.offset += self.rt.now - t
         self.slack = 0
@@ -511,11 +524,11 @@ class Comparison:
             a, b = app.get(port, []), model.get(port, [])
             self.compared["commands"] += len(a)
             if len(a) != len(b) or not all(x[0] == y[0] and same(x[1], y[1]) for x, y in zip(a, b)):
-                raise mismatch(f"commands on {port}: the app sent {text(a)}; the model sent {text(b)}")
+                raise mismatch(f"commands on {port}: the app sent {text(a)}; the model sent {text(b)}", f"commands on {port}")
 
     def _observations(self, app_says):
         vm = json.loads(json.dumps(view_model(self.rt.root)))
-        diffs = []
+        diffs, about = [], ""
         for name, want in self.seen.items():
             if name in self.map.skip["observe"]:
                 continue
@@ -527,6 +540,7 @@ class Comparison:
                 hit = [v for s, v in o["in"].items() if self.rt.is_in(self.rt.root, s)]
                 if not hit and "else" not in o:
                     diffs.append(f"{name}: the app shows {js(want)}; the map gives no value for {self.config()}")
+                    about = about or name
                     continue
                 got = hit[0] if hit else o["else"]
             else:
@@ -534,12 +548,14 @@ class Comparison:
                     got = lookup(o, view_value(vm, o["path"]), o["path"])
                 except Stop as s:
                     diffs.append(f"{name}: {s.why}")
+                    about = about or name
                     continue
             self.compared["observations"] += 1
             if not same(want, got):
                 diffs.append(f"{name}: the app shows {js(want)}, the model {js(got)}")
+                about = about or name
         if diffs:
-            raise mismatch(("" if app_says == "the app shows" else app_says + ". ") + "; ".join(diffs))
+            raise mismatch(("" if app_says == "the app shows" else app_says + ". ") + "; ".join(diffs), about)
 
     def config(self):
         return "; ".join((f"{k}: " if k else "") + ", ".join(v) for k, v in self.rt.snapshot().items() if v)
@@ -577,7 +593,7 @@ def compare_all(spec, map_path, paths):
             raise InputError(f"{r}: no .jsonl files")
         files += found
     mp = Map(map_path, ComponentDef(spec))
-    return mp, [Comparison(spec, mp, f) for f in files]
+    return mp, [Comparison(mp, f) for f in files]
 
 
 UNUSABLE = (InputError, SpecError, OSError, UnicodeDecodeError)

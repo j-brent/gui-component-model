@@ -23,7 +23,8 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `rcm/classify.py` – `python3 -m rcm classify SPEC` finds a component's modes and the structure its behaviour forces, with witnesses replayed from the scripts; the theorems are in `content/23-structure.md`
 - `rcm/compare.py` – `python3 -m rcm compare SPEC MAP RECORDING...` compares recordings of a real app with a model that may cover only part of it; `rcm/recording.schema.json` is the recording format; see `content/25-extracting.md` and `content/26-recordings.md`
 - `rcm/coverage.py` – `python3 -m rcm coverage SPEC MAP RECORDING... --inventory INVENTORY` reports which parts of the app are not modelled and which transitions no recording reaches; see `content/27-coverage.md`
-- `tests/test_compare.py`, `tests/test_coverage.py` – checks of the comparer and the coverage report, on a small app, its recordings and its extracted model in `tests/fixtures/recording/`
+- `rcm/explore.py` – `python3 -m rcm explore SPEC MAP EXPLORE --app COMMAND` sends random valid inputs to a real app and compares it with the model; see `content/28-exploring.md`
+- `tests/test_compare.py`, `tests/test_coverage.py`, `tests/test_explore.py` – checks of the comparer, the coverage report and the exploration, on a small app, its recordings and its extracted model in `tests/fixtures/recording/`
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all`, `python3 tests/test_rules.py` and `python3 tests/test_viz.py`.
 

@@ -30,7 +30,7 @@ A recording is a JSON Lines file. The first line is a header, and every other li
 | `config` (header) | Every configuration value read at launch; `{}` if there are none |
 | `clock`, `version`, `scenario` (header, optional) | The date and time at `t` = 0, the app's version, what was done |
 | `t` | Whole milliseconds since launch. It never goes back |
-| `source` | `start` (the first entry, the launch), `view`, `port` or `timer` |
+| `source` | `start` (the first entry, the launch), `view`, `port` or `timer`. An optional last entry with `end` says that nothing more happened until then |
 | `event`, `payload` | What arrived |
 | `commands` | What the app asked of the outside world while it handled the event, in order |
 | `seen` | What the user can see afterwards. A name keeps its value until it is reported again, so an entry may hold everything or only what changed. `null` means not shown |

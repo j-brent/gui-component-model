@@ -2,6 +2,7 @@
 existing app of content/25-extracting.md and records itself in the format of rcm/recording.schema.json.
 
   python3 tests/fixtures/recording/app.py OUT_DIR      play every scenario and write its recording
+  python3 tests/fixtures/recording/app.py --drive      take inputs from `rcm explore` (content/28-exploring.md)
 """
 import json
 import sys
@@ -174,6 +175,30 @@ def record(name):
     return "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in app.rec.lines)
 
 
+def drive():
+    """One input per line on stdin; the entries it caused, then {"ready": true}, on stdout."""
+    app, sent = None, 0
+    for line in sys.stdin:
+        x = json.loads(line)
+        if "play" in x:
+            app = NotesApp("driven", **x["config"])
+        elif "wait" in x:
+            app.wait(x["wait"])
+        elif x["event"] == "text.changed":
+            app.type(**x["payload"])
+        elif x["event"] == "http.reply":
+            app.reply(**x["payload"])
+        else:
+            app.click(x["event"].removesuffix(".clicked"))
+        for entry in app.rec.lines[sent:]:
+            print(json.dumps(entry))
+        sent = len(app.rec.lines)
+        print(json.dumps({"ready": True}), flush=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--drive":
+        drive()
+        sys.exit()
     for n in SCENARIOS:
         (Path(sys.argv[1]) / f"{n}.jsonl").write_text(record(n), encoding="utf-8")

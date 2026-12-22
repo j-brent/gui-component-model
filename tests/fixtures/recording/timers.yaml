@@ -1,0 +1,21 @@
+# Two timers that fire in the same millisecond, and one that repeats: for tests/test_compare.py.
+component: Timers
+data: {pokes: 0}
+events: {Poke: {}, Go: {}}
+implementation: {python: timers.py}
+functions: {poke: "pokes += 1"}
+root:
+  parallel: true
+  states:
+    A:
+      initial: WaitA
+      states: {WaitA: {after: {ms: 1000, to: DoneA}}, DoneA: {}}
+    B:
+      initial: WaitB
+      states: {WaitB: {after: {ms: 1000, to: DoneB}}, DoneB: {}}
+    C:
+      initial: Off
+      on: {Poke: {do: poke}}
+      states:
+        Off: {on: {Go: {to: Tick}}}
+        Tick: {after: {ms: 500, to: Tick}}

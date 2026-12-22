@@ -4,7 +4,7 @@ Suppose an application already exists. It is large, its behaviour depends on con
 
 The main idea is to **record what the real app does, replay the same inputs through the model, and compare the two after every small addition**. The source suggests what the model should be. The recordings decide whether it is right.
 
-The method has not been tried on a real application yet, and two of its tools do not exist (see *What exists and what is missing*).
+The method has been tried on a small app written for the purpose (chapter *Recordings and the comparer*), not yet on a real application. The recorder has to be written for each app (see *What exists and what is missing*).
 
 ## Set up the feedback loop
 
@@ -16,7 +16,7 @@ The method has not been tried on a real application yet, and two of its tools do
 |---|---|---|
 | Looks only | Theme, font | Left out: it belongs to the environment |
 | How to reach something | Server address, folder | Left out: the port's adapter uses it |
-| A number or limit | Timeout, maximum retries | A read-only value |
+| A number or limit | Maximum retries, timeout | A read-only value. A configurable timeout needs a clock port, because `after` takes only a fixed number of milliseconds |
 | Changes behaviour | Feature flag, user role | A read-only value, used in guards or to choose a state |
 
 **3. Freeze one baseline configuration.** Choose a common one and save it with fixed test data. Use only this one until step 10.
@@ -30,10 +30,12 @@ The method has not been tried on a real application yet, and two of its tools do
 - the commands sent out;
 - the visible result: current screen, open dialogs, enabled buttons and key values.
 
-**6. Build the comparer.** It turns a recording into a script for the model, runs it and reports the first difference. It needs three results: *match*, *mismatch* and *not modelled yet*. Without the third, a partial model either fails all the time or hides its gaps.
+The format is in *Recordings and the comparer*.
 
-- Compare only what can be observed in both: commands, and the visible result mapped to states and data. The app cannot supply the model's internal names, such as those in `fired`.
-- Stop comparing a recording at its first input that is not modelled. After it the model may be in the wrong state, so later results mean nothing.
+**6. Write the map and run the comparer.** The map says what the app's names are in the model. `python3 -m rcm compare` replays a recording through the model and reports the first difference. A recording ends as *match*, *mismatch* or *not modelled yet*. Without the third result, a partial model would either fail all the time or hide its gaps.
+
+- It compares only what can be observed in both: commands, and the visible result mapped to states and data. The app cannot supply the model's internal names, such as those in `fired`.
+- It stops at the first input that the map does not name. After it the model may be in the wrong state, so later results mean nothing.
 
 ## Build the model in small slices
 
@@ -47,7 +49,7 @@ The method has not been tried on a real application yet, and two of its tools do
 2. **Read** the handlers involved. Look for hidden modes: flags like `isSaving`, conditions on what is enabled or visible, timers and callbacks.
 3. **Sort** what you find with the rule for state vs data (*The formalism*). It is a state if it changes which events are accepted, which panels exist, or which timers and ports are active. Otherwise it is data. Values that can be calculated are not stored.
 4. **Add** the events, states, transitions, data and port messages. Logic that is hard to translate can stay a native function with a one-line contract.
-5. **Check** with `python3 -m rcm check SPEC`, then compare *all* recordings, not only the new one.
+5. **Check** with `python3 -m rcm check SPEC`, then add the new names to the map and compare *all* recordings, not only the new one.
 6. **Explain each mismatch.** Either the model is wrong, the recorder missed something, or the app has a bug. Model the app as it is, and keep a separate list of suspected bugs.
 7. **Predict** the result of a scenario you have not recorded, then try it in the app. This catches a model that only fits its examples.
 8. **Commit** the model and the recordings together.
@@ -100,7 +102,8 @@ Inside `Main`, a guard reads a value as `props.readOnly`. Every script starts wi
 |---|---|
 | Notation, scripts, invariants, `rcm check` | Ready |
 | `rcm viz` | Ready. Use it to review the model with people who know the app |
-| Recorder | Missing. It is specific to each app or toolkit |
-| Comparer | Missing. `rcm verify` needs an exact match with a trace the interpreter wrote. The interpreter already marks an event that no active component declares as `ignored`, which is a start for *not modelled yet* |
+| Recording format, map and `rcm compare` | Ready (chapter *Recordings and the comparer*) |
+| Recorder | Write one for each app or toolkit. The example app has one of about 20 lines |
+| Random exploration (step 12) and a coverage report over the recordings (step 13) | Missing. `rcm compare` does list the names it did not compare |
 
 **Golden traces are not app recordings.** `rcm` writes golden traces from the model, so they show that the model has changed, not that it matches the app. Keep the recordings in a folder of their own, and never regenerate them from the model.

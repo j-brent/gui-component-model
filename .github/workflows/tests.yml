@@ -9,7 +9,7 @@
 #              makes the patch; patch-pr.yml, which can write, runs none. Not for pull requests from
 #              forks, whose token can't push, nor for regen/ branches.
 #   python  the reference interpreter: tests/test_rules.py, the golden traces (rcm all) and the
-#           model views (tests/test_viz.py)
+#           model views (tests/test_viz.py), and the comparer of app recordings (tests/test_compare.py)
 #   qml     the Python + QML apps (PySide6, offscreen): tests/test_qt_host.py, tests/test_qml_replays.py,
 #           and the live-mode checks of tests/test_live_sim.py against the reference loopback
 #   cpp     the generated C++/QML apps, built for the desktop with Qt 6.4 and protobuf 3.21 from
@@ -82,6 +82,7 @@ jobs:
               - rcm/**
               - tests/test_rules.py
               - tests/test_viz.py
+              - tests/test_compare.py
               - tests/fixtures/**
             generated:
               - *common
@@ -210,6 +211,8 @@ jobs:
         run: python3 -m rcm all
       - name: Model views (graph export, detail traces, generated pages)
         run: python3 tests/test_viz.py
+      - name: Comparer of app recordings
+        run: python3 tests/test_compare.py
 
   qml:
     needs: changes

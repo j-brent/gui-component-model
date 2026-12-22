@@ -1,0 +1,15 @@
+# The note app of app.py, extracted: waits for the launch configuration, then runs Notes with it.
+component: App
+types: {proto: notes.proto, package: notes, record: AppData}
+data: {settings: null}
+ports:
+  Config: {events: {loaded: Settings}}
+components: {Notes: notes.yaml}
+functions:
+  keepSettings: {kind: action, in: {ev: Settings}, contract: "settings := ev", cel: '{"settings": ev}'}
+  notesProps: {kind: payload, in: {d: AppData}, out: Settings, contract: "-> settings", cel: 'd.settings'}
+root:
+  initial: Booting
+  states:
+    Booting: {on: {Config.loaded: {do: keepSettings, to: Running}}}
+    Running: {component: Notes, props: notesProps}

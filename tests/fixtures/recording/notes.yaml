@@ -1,0 +1,59 @@
+# The editor of app.py. Its flags became states: is_saving is Busy, waiting_to_retry is Waiting, and a
+# running autosave timer is Edited.
+component: Notes
+types: {proto: notes.proto, package: notes, record: NotesData}
+props: Settings
+data: {text: "", saved: "", sent: "", failures: 0, error: ""}
+events: {Edit: Text, Save: Empty}
+ports:
+  Server: {commands: {put: Put}, events: {stored: Empty, refused: Empty}}
+functions:
+  canEdit:  {kind: guard, in: {props: Settings}, contract: "not read-only", cel: '!props.read_only'}
+  canSave:  {kind: guard, in: {d: NotesData, props: Settings}, contract: "not read-only, and text != saved",
+             cel: '!props.read_only && d.text != d.saved'}
+  dirty:    {kind: guard, in: {d: NotesData}, contract: "text != saved", cel: 'd.text != d.saved'}
+  mayRetry: {kind: guard, in: {d: NotesData, props: Settings}, contract: "failures < max_retries",
+             cel: 'd.failures < props.max_retries'}
+  setText:  {kind: action, in: {ev: Text}, contract: "text := ev.text; error := \"\"", cel: '{"text": ev.text, "error": ""}'}
+  begin:    {kind: action, contract: "failures := 0; error := \"\"", cel: '{"failures": 0, "error": ""}'}
+  send:     {kind: action, in: {d: NotesData}, contract: "sent := text", cel: '{"sent": d.text}'}
+  putReq:   {kind: payload, in: {d: NotesData}, out: Put, contract: "-> {sent}", cel: '{"text": d.sent}'}
+  stored:   {kind: action, in: {d: NotesData}, contract: "saved := sent", cel: '{"saved": d.sent}'}
+  countFailure: {kind: action, in: {d: NotesData}, contract: "failures += 1", cel: '{"failures": d.failures + 1}'}
+  giveUp:   {kind: action, contract: "error := could not save", cel: '{"error": "Could not save"}'}
+  info:     {kind: payload, in: {d: NotesData, props: Settings, state: map}, out: Info,
+             contract: "-> {dirty, can_save, status: what the status line says}",
+             cel: '{"dirty": d.text != d.saved,
+                    "can_save": !state.Busy && !props.read_only && d.text != d.saved,
+                    "status": state.Waiting ? "Retrying…" : state.Busy ? "Saving…" : d.error != "" ? d.error : d.text != d.saved ? "Edited" : "Saved"}'}
+derived: {info: info}
+root:
+  initial: Idle
+  states:
+    Idle:
+      initial: Quiet
+      on:
+        Edit: {if: canEdit, do: setText, to: Edited}
+        Save: {if: canSave, do: begin, to: Busy}
+      states:
+        Quiet: {}
+        Edited:                          # an autosave is due
+          after: {ms: 3000, to: Due}
+        Due:
+          always:
+            - {if: canSave, do: begin, to: Busy}
+            - {to: Quiet}
+    Busy:
+      initial: Sending
+      on: {Edit: {do: setText}}
+      states:
+        Sending:
+          entry: [send, {emit: Server.put, with: putReq}]
+          on:
+            Server.stored: {do: stored, to: Stored}
+            Server.refused:
+              - {if: mayRetry, do: countFailure, to: Waiting}
+              - {do: giveUp, to: Quiet}
+        Waiting: {after: {ms: 1000, to: Sending}}
+    Stored:
+      always: [{if: dirty, to: Edited}, {to: Quiet}]

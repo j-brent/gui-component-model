@@ -1,0 +1,7 @@
+{"recording": 1, "app": "notes", "scenario": "retries-none", "config": {"server": "https://notes.example", "theme": "light", "max_retries": 0, "read_only": false}}
+{"t": 0, "source": "start", "event": "launch", "seen": {"text": "", "status": "Saved", "words": null, "save.enabled": false}}
+{"t": 0, "source": "view", "event": "text.changed", "payload": {"text": "Call Ana"}, "seen": {"text": "Call Ana", "status": "Edited", "save.enabled": true}}
+{"t": 0, "source": "view", "event": "save.clicked", "commands": [{"command": "http.put", "payload": {"url": "https://notes.example/note", "body": "Call Ana"}}], "seen": {"status": "Saving…", "save.enabled": false}}
+{"t": 150, "source": "port", "event": "http.reply", "payload": {"status": 503}, "seen": {"status": "Could not save", "save.enabled": true}}
+{"t": 1150, "source": "view", "event": "save.clicked", "commands": [{"command": "http.put", "payload": {"url": "https://notes.example/note", "body": "Call Ana"}}], "seen": {"status": "Saving…", "save.enabled": false}}
+{"t": 1250, "source": "port", "event": "http.reply", "payload": {"status": 200}, "seen": {"status": "Saved"}}

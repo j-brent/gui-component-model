@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "App recording, version 1",
+  "description": "A recording is JSON Lines: the first line is a header, every other line an entry. All names are the app's own.",
+  "oneOf": [{"$ref": "#/$defs/header"}, {"$ref": "#/$defs/entry"}],
+  "$defs": {
+    "header": {
+      "type": "object",
+      "required": ["recording", "app", "config"],
+      "additionalProperties": false,
+      "properties": {
+        "recording": {"const": 1, "description": "The format version"},
+        "app": {"type": "string"},
+        "version": {"type": "string", "description": "The app's version or commit"},
+        "scenario": {"type": "string", "description": "What was done, in a sentence"},
+        "clock": {"type": "string", "format": "date-time", "description": "The wall-clock time at t = 0, if the app shows or uses it"},
+        "config": {"type": "object", "description": "Every configuration value read at launch; {} if there are none"}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["t", "source", "event"],
+      "additionalProperties": false,
+      "properties": {
+        "t": {"type": "integer", "minimum": 0, "description": "Milliseconds since launch; never decreases"},
+        "source": {"enum": ["start", "view", "port", "timer"], "description": "The first entry is the launch (start); no other is"},
+        "event": {"type": "string", "minLength": 1},
+        "payload": {"type": "object"},
+        "commands": {
+          "type": "array",
+          "description": "What the app asked of the outside world while it handled this event, in order",
+          "items": {
+            "type": "object",
+            "required": ["command"],
+            "additionalProperties": false,
+            "properties": {"command": {"type": "string", "minLength": 1}, "payload": {"type": "object"}}
+          }
+        },
+        "seen": {
+          "type": "object",
+          "description": "What the user can see once the event is handled, as name: value. A name keeps its value until an entry reports it again, so an entry may report everything or only what changed; null means not shown"
+        }
+      }
+    }
+  }
+}

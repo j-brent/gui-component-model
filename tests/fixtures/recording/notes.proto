@@ -1,0 +1,17 @@
+// Types of the model extracted from app.py.
+syntax = "proto3";
+package notes;
+
+message Empty {}
+message Settings { int32 max_retries = 1; bool read_only = 2; }
+message AppData { Settings settings = 1; }
+message NotesData {
+  string text = 1;
+  string saved = 2;      // the text the server holds
+  string sent = 3;       // the text of the request on its way
+  int32 failures = 4;
+  string error = 5;
+}
+message Text { string text = 1; }
+message Put { string text = 1; }
+message Info { bool dirty = 1; bool can_save = 2; string status = 3; }

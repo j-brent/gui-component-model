@@ -1,0 +1,4 @@
+{"recording": 1, "app": "notes", "scenario": "read-only", "config": {"server": "https://notes.example", "theme": "light", "max_retries": 2, "read_only": true}}
+{"t": 0, "source": "start", "event": "launch", "seen": {"text": "", "status": "Saved", "words": null, "save.enabled": false}}
+{"t": 0, "source": "view", "event": "text.changed", "payload": {"text": "x"}}
+{"t": 0, "source": "view", "event": "save.clicked"}

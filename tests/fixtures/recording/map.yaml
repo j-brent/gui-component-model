@@ -1,0 +1,24 @@
+# The names in the recordings of app.py -> the model in app.yaml.
+config: {event: Config.loaded, with: {max_retries: $.max_retries, read_only: $.read_only}}
+
+events:
+  text.changed: Edit
+  save.clicked: Save
+  autosave: {timer: Edited}
+  retry: {timer: Waiting}
+  http.reply:
+    - {when: {$.status: 200}, event: Server.stored, with: {}}
+    - {event: Server.refused, with: {}}
+
+commands:
+  http.put: {command: Server.put, with: {text: $.body}}
+
+observe:
+  text: /children/Running/data/text
+  status: /children/Running/derived/info/status
+  save.enabled: /children/Running/derived/info/can_save
+
+out_of_scope:                            # name: why
+  config: {server: used only by the adapter of the port Server, theme: looks only}
+  events: {http.reply.status: only success or failure matters}
+  commands: {http.put.url: made by the adapter of the port Server}

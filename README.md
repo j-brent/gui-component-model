@@ -21,6 +21,8 @@ A minimal formalism for GUI programs (statecharts for modes, one data record, pu
 - `rcm/nest.py` – `python3 -m rcm nest SPEC` nests a flat statechart and checks that the traces stay the same; rules and criteria in `content/22-flat-to-nested.md`
 - `rcm/topology.py` – `python3 -m rcm topology SPEC` reports a flat statechart's entry structure (dominator regions), exit structure (carrier sets that cross) and the cost vector of candidate nestings; see `content/24-topology.md`
 - `rcm/classify.py` – `python3 -m rcm classify SPEC` finds a component's modes and the structure its behaviour forces, with witnesses replayed from the scripts; the theorems are in `content/23-structure.md`
+- `rcm/compare.py` – `python3 -m rcm compare SPEC MAP RECORDING...` compares recordings of a real app with a model that may cover only part of it; `rcm/recording.schema.json` is the recording format; see `content/25-extracting.md` and `content/26-recordings.md`
+- `tests/test_compare.py` – checks of the comparer, on a small app, its recordings and its extracted model in `tests/fixtures/recording/`
 
 Setup: `pip install -r requirements.txt`, then `python3 -m rcm all`, `python3 tests/test_rules.py` and `python3 tests/test_viz.py`.
 
